@@ -1,0 +1,518 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidCharacterSlotId(slotId) {
+      return slotId is string && slotId.matches('^slot_([1-9]|1[0-5])$');
+    }
+
+    function isValidSimulationId(simId) {
+      return simId is string && simId.matches('^(supplies|combat|hunt)_([1-9]|[1-9][0-9]|100)$');
+    }
+
+    function isAllowedCharacterSlot(userId, slotId) {
+      return slotId == 'slot_1' || (
+        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
+            slotId.matches('^slot_[1-5]$')
+          ) ||
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
+            slotId.matches('^slot_([1-9]|1[0-5])$')
+          )
+        )
+      );
+    }
+
+    function isAllowedSimulationSlot(userId, simId) {
+      return simId.matches('^(supplies|combat|hunt)_1$') || (
+        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
+            simId.matches('^(supplies|combat|hunt)_([1-9]|1[0-9]|2[0-5])$')
+          ) ||
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
+            simId.matches('^(supplies|combat|hunt)_([1-9]|[1-9][0-9]|100)$')
+          )
+        )
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap, no existing()/diff() inside)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPotionEntry(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz']) &&
+        item.keys().hasOnly(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz', 'notes', 'isCustom']) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 80 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 80 &&
+        item.shortName is string && item.shortName.size() >= 1 && item.shortName.size() <= 16 &&
+        item.category in ['mana', 'health', 'spirit'] &&
+        item.minLevel is number && item.minLevel >= 1 && item.minLevel <= 5000 &&
+        item.vocations is list && item.vocations.size() >= 1 && item.vocations.size() <= 10 &&
+        item.vocations[0] is string && item.vocations[0].size() <= 60 &&
+        item.vocationTags is list && item.vocationTags.size() >= 1 && item.vocationTags.size() <= 4 &&
+        item.vocationTags[0] in ['mage', 'knight', 'paladin'] &&
+        item.priceGp is number && item.priceGp >= 0 && item.priceGp <= 100000000 &&
+        item.manaMin is number && item.manaMin >= 0 && item.manaMin <= 100000 &&
+        item.manaMax is number && item.manaMax >= 0 && item.manaMax <= 100000 &&
+        item.hpMin is number && item.hpMin >= 0 && item.hpMin <= 100000 &&
+        item.hpMax is number && item.hpMax >= 0 && item.hpMax <= 100000 &&
+        item.weightOz is number && item.weightOz >= 0 && item.weightOz <= 1000 &&
+        (!('notes' in item) || (item.notes is string && item.notes.size() <= 240)) &&
+        (!('isCustom' in item) || item.isCustom is bool);
+    }
+
+    function isValidElementSensitivities(sens) {
+      return sens is map &&
+        sens.keys().hasAll(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
+        sens.keys().hasOnly(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
+        sens.Physical is number && sens.Physical >= 0 && sens.Physical <= 500 &&
+        sens.Earth is number && sens.Earth >= 0 && sens.Earth <= 500 &&
+        sens.Fire is number && sens.Fire >= 0 && sens.Fire <= 500 &&
+        sens.Death is number && sens.Death >= 0 && sens.Death <= 500 &&
+        sens.Energy is number && sens.Energy >= 0 && sens.Energy <= 500 &&
+        sens.Holy is number && sens.Holy >= 0 && sens.Holy <= 500 &&
+        sens.Ice is number && sens.Ice >= 0 && sens.Ice <= 500 &&
+        sens.Healing is number && sens.Healing >= 0 && sens.Healing <= 500;
+    }
+
+    function isValidRunePrices(runes) {
+      return runes is map &&
+        runes.keys().hasAll(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
+        runes.keys().hasOnly(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
+        runes.gfb is number && runes.gfb >= 0 && runes.gfb <= 100000 &&
+        runes.avalanche is number && runes.avalanche >= 0 && runes.avalanche <= 100000 &&
+        runes.stoneShower is number && runes.stoneShower >= 0 && runes.stoneShower <= 100000 &&
+        runes.sd is number && runes.sd >= 0 && runes.sd <= 100000;
+    }
+
+    function isValidCombatStats(stats) {
+      return stats is map &&
+        stats.keys().hasAll([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
+          'aoeTargets', 'referenceManaPotionId', 'runePrices'
+        ]) &&
+        stats.keys().hasOnly([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
+          'aoeTargets', 'referenceManaPotionId', 'runePrices'
+        ]) &&
+        stats.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        stats.level is number && stats.level >= 1 && stats.level <= 5000 &&
+        stats.magicLevel is number && stats.magicLevel >= 0 && stats.magicLevel <= 1000 &&
+        stats.meleeSkill is number && stats.meleeSkill >= 1 && stats.meleeSkill <= 1000 &&
+        stats.distanceSkill is number && stats.distanceSkill >= 1 && stats.distanceSkill <= 1000 &&
+        stats.weaponAttack is number && stats.weaponAttack >= 1 && stats.weaponAttack <= 500 &&
+        stats.knightWeaponMode in ['physical', 'elemental-100', 'imbuement-50'] &&
+        stats.knightWeaponElement in ['Fire', 'Ice', 'Energy', 'Earth', 'Death'] &&
+        stats.critChancePct is number && stats.critChancePct >= 0 && stats.critChancePct <= 100 &&
+        stats.critExtraDmgPct is number && stats.critExtraDmgPct >= 0 && stats.critExtraDmgPct <= 500 &&
+        stats.wheelBonusPct is number && stats.wheelBonusPct >= 0 && stats.wheelBonusPct <= 500 &&
+        isValidElementSensitivities(stats.elementSensitivities) &&
+        stats.monsterMitigationPct is number && stats.monsterMitigationPct >= 0 && stats.monsterMitigationPct <= 100 &&
+        stats.serverMultiplierPct is number && stats.serverMultiplierPct >= 1 && stats.serverMultiplierPct <= 10000 &&
+        stats.aoeTargets is number && stats.aoeTargets >= 1 && stats.aoeTargets <= 50 &&
+        stats.referenceManaPotionId is string && stats.referenceManaPotionId.size() >= 1 && stats.referenceManaPotionId.size() <= 80 &&
+        isValidRunePrices(stats.runePrices);
+    }
+
+    function isValidUiPrefs(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
+        prefs.keys().hasOnly(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
+        prefs.theme in ['obsidian-gold', 'midnight-slate', 'amoled-black', 'clean-daylight'] &&
+        prefs.serverPreset in ['global', 'rubinot', 'custom'] &&
+        prefs.animatedCover is bool &&
+        prefs.sidebarCollapsed is bool &&
+        prefs.locale in ['pt-BR', 'en-US', 'es-ES'];
+    }
+
+    function isValidWorkspaceState(data) {
+      return data.keys().hasAll(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.potions is list &&
+        data.potions.size() >= 1 &&
+        data.potions.size() <= 40 &&
+        isValidPotionEntry(data.potions[0]) &&
+        isValidCombatStats(data.combatStats) &&
+        isValidUiPrefs(data.uiPrefs) &&
+        (!('activeCharacterSlot' in data) || (data.activeCharacterSlot is string && data.activeCharacterSlot.matches('^(slot_([1-9]|1[0-5])|local)$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCharacterProfile(data, slotId) {
+      return data.keys().hasAll([
+          'ownerId', 'slotIndex', 'name', 'serverPreset', 'vocation', 'level',
+          'magicLevel', 'meleeSkill', 'distanceSkill', 'weaponAttack',
+          'knightWeaponMode', 'knightWeaponElement', 'critChancePct',
+          'critExtraDmgPct', 'wheelBonusPct', 'serverMultiplierPct',
+          'referenceManaPotionId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'slotIndex', 'name', 'serverPreset', 'vocation', 'level',
+          'magicLevel', 'meleeSkill', 'distanceSkill', 'weaponAttack',
+          'knightWeaponMode', 'knightWeaponElement', 'critChancePct',
+          'critExtraDmgPct', 'wheelBonusPct', 'serverMultiplierPct',
+          'referenceManaPotionId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.slotIndex is int &&
+        data.slotIndex >= 1 &&
+        data.slotIndex <= 15 &&
+        slotId == ('slot_' + string(data.slotIndex)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.serverPreset in ['global', 'rubinot', 'custom'] &&
+        data.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        data.level is number && data.level >= 1 && data.level <= 5000 &&
+        data.magicLevel is number && data.magicLevel >= 0 && data.magicLevel <= 1000 &&
+        data.meleeSkill is number && data.meleeSkill >= 1 && data.meleeSkill <= 1000 &&
+        data.distanceSkill is number && data.distanceSkill >= 1 && data.distanceSkill <= 1000 &&
+        data.weaponAttack is number && data.weaponAttack >= 1 && data.weaponAttack <= 500 &&
+        data.knightWeaponMode in ['physical', 'elemental-100', 'imbuement-50'] &&
+        data.knightWeaponElement in ['Fire', 'Ice', 'Energy', 'Earth', 'Death'] &&
+        data.critChancePct is number && data.critChancePct >= 0 && data.critChancePct <= 100 &&
+        data.critExtraDmgPct is number && data.critExtraDmgPct >= 0 && data.critExtraDmgPct <= 500 &&
+        data.wheelBonusPct is number && data.wheelBonusPct >= 0 && data.wheelBonusPct <= 500 &&
+        data.serverMultiplierPct is number && data.serverMultiplierPct >= 1 && data.serverMultiplierPct <= 10000 &&
+        data.referenceManaPotionId is string && data.referenceManaPotionId.size() >= 1 && data.referenceManaPotionId.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSuppliesSimPayload(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'calcPotionId', 'calcQty', 'priceSource', 'customUnitPrice',
+          'capMode', 'capOz', 'huntHours', 'targetPoints',
+          'simPotionAId', 'simPotionBId'
+        ]) &&
+        p.keys().hasOnly([
+          'calcPotionId', 'calcQty', 'priceSource', 'customUnitPrice',
+          'capMode', 'capOz', 'huntHours', 'targetPoints',
+          'simPotionAId', 'simPotionBId'
+        ]) &&
+        p.calcPotionId is string && p.calcPotionId.size() >= 1 && p.calcPotionId.size() <= 80 &&
+        p.calcQty is number && p.calcQty >= 0 && p.calcQty <= 1000000 &&
+        p.priceSource in ['npc', 'market'] &&
+        p.customUnitPrice is number && p.customUnitPrice >= -1 && p.customUnitPrice <= 100000000 &&
+        p.capMode in ['by-cap', 'by-target'] &&
+        p.capOz is number && p.capOz >= 1 && p.capOz <= 1000000 &&
+        p.huntHours is number && p.huntHours >= 0.1 && p.huntHours <= 100 &&
+        p.targetPoints is number && p.targetPoints >= 0 && p.targetPoints <= 100000000 &&
+        p.simPotionAId is string && p.simPotionAId.size() >= 1 && p.simPotionAId.size() <= 80 &&
+        p.simPotionBId is string && p.simPotionBId.size() >= 1 && p.simPotionBId.size() <= 80;
+    }
+
+    function isValidCombatSimPayload(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'rotationMode', 'humanDelaySec', 'aoeTargets', 'monsterMitigationPct',
+          'creaturePresetId', 'elementSensitivities', 'rotationIds',
+          'runePrices', 'dpsAoe', 'totalGpPerHour'
+        ]) &&
+        p.keys().hasOnly([
+          'rotationMode', 'humanDelaySec', 'aoeTargets', 'monsterMitigationPct',
+          'creaturePresetId', 'elementSensitivities', 'rotationIds',
+          'runePrices', 'dpsAoe', 'totalGpPerHour'
+        ]) &&
+        p.rotationMode in ['rtc', 'fixed'] &&
+        p.humanDelaySec is number && p.humanDelaySec >= 0 && p.humanDelaySec <= 5 &&
+        p.aoeTargets is number && p.aoeTargets >= 1 && p.aoeTargets <= 50 &&
+        p.monsterMitigationPct is number && p.monsterMitigationPct >= 0 && p.monsterMitigationPct <= 100 &&
+        p.creaturePresetId is string && p.creaturePresetId.size() <= 60 &&
+        isValidElementSensitivities(p.elementSensitivities) &&
+        p.rotationIds is list && p.rotationIds.size() <= 10 &&
+        isValidRunePrices(p.runePrices) &&
+        p.dpsAoe is number && p.dpsAoe >= 0 && p.dpsAoe <= 100000000 &&
+        p.totalGpPerHour is number && p.totalGpPerHour >= 0 && p.totalGpPerHour <= 1000000000;
+    }
+
+    function isValidHuntSimPayload(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'presetId', 'huntName', 'vocation', 'grossXpPerHourKk',
+          'grossLootPerHourGp', 'extraCostPerHourGp', 'huntMinutes',
+          'availableCapOz', 'supplyPotionId', 'rotationCostPerHourGp',
+          'dpsAoe', 'netProfitPerHourGp', 'costPer1kkXpGp'
+        ]) &&
+        p.keys().hasOnly([
+          'presetId', 'huntName', 'vocation', 'grossXpPerHourKk',
+          'grossLootPerHourGp', 'extraCostPerHourGp', 'huntMinutes',
+          'availableCapOz', 'supplyPotionId', 'rotationCostPerHourGp',
+          'dpsAoe', 'netProfitPerHourGp', 'costPer1kkXpGp'
+        ]) &&
+        p.presetId is string && p.presetId.size() <= 60 &&
+        p.huntName is string && p.huntName.size() >= 1 && p.huntName.size() <= 60 &&
+        p.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        p.grossXpPerHourKk is number && p.grossXpPerHourKk >= 0 && p.grossXpPerHourKk <= 500 &&
+        p.grossLootPerHourGp is number && p.grossLootPerHourGp >= 0 && p.grossLootPerHourGp <= 1000000000 &&
+        p.extraCostPerHourGp is number && p.extraCostPerHourGp >= 0 && p.extraCostPerHourGp <= 1000000000 &&
+        p.huntMinutes is number && p.huntMinutes >= 1 && p.huntMinutes <= 1440 &&
+        p.availableCapOz is number && p.availableCapOz >= 1 && p.availableCapOz <= 1000000 &&
+        p.supplyPotionId is string && p.supplyPotionId.size() >= 1 && p.supplyPotionId.size() <= 80 &&
+        p.rotationCostPerHourGp is number && p.rotationCostPerHourGp >= 0 && p.rotationCostPerHourGp <= 1000000000 &&
+        p.dpsAoe is number && p.dpsAoe >= 0 && p.dpsAoe <= 100000000 &&
+        p.netProfitPerHourGp is number && p.netProfitPerHourGp >= -1000000000 && p.netProfitPerHourGp <= 1000000000 &&
+        p.costPer1kkXpGp is number && p.costPer1kkXpGp >= 0 && p.costPer1kkXpGp <= 1000000000;
+    }
+
+    function isValidSavedSimulation(data, simId) {
+      return data.keys().hasAll([
+          'ownerId', 'tool', 'slotIndex', 'title', 'characterSlotId',
+          'characterName', 'summaryMetric', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'tool', 'slotIndex', 'title', 'characterSlotId',
+          'characterName', 'summaryMetric', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.tool in ['supplies', 'combat', 'hunt'] &&
+        data.slotIndex is int &&
+        data.slotIndex >= 1 &&
+        data.slotIndex <= 100 &&
+        simId == (data.tool + '_' + string(data.slotIndex)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.characterSlotId is string && data.characterSlotId.matches('^(slot_([1-9]|1[0-5])|local)$') &&
+        data.characterName is string && data.characterName.size() <= 40 &&
+        data.summaryMetric is string && data.summaryMetric.size() <= 80 &&
+        (
+          (data.tool == 'supplies' && isValidSuppliesSimPayload(data.payload)) ||
+          (data.tool == 'combat' && isValidCombatSimPayload(data.payload)) ||
+          (data.tool == 'hunt' && isValidHuntSimPayload(data.payload))
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. User Profile Collection (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // 5. Subscription Tier Subcollection (Strictly Read-Only to Client)
+      match /subscription/{planId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          planId == 'plan' &&
+          isOwner(userId);
+        allow list: if false;
+        allow write: if false;
+      }
+
+      // 6. Workspace State Subcollection (Master Gate + Action-Based Updates)
+      match /workspace/{workspaceId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+
+        allow list: if isVerifiedUser() &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          workspaceId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          workspaceId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+      }
+
+      // 7. Indexed Character Slots (Enforced Against Plan Tier)
+      match /characters/{slotId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidCharacterSlotId(slotId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+
+        allow list: if isVerifiedUser() &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidCharacterSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCharacterProfile(incoming(), slotId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          isAllowedCharacterSlot(userId, slotId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidCharacterSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCharacterProfile(incoming(), slotId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().slotIndex == existing().slotIndex &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          isAllowedCharacterSlot(userId, slotId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'serverPreset', 'vocation', 'level', 'magicLevel',
+            'meleeSkill', 'distanceSkill', 'weaponAttack', 'knightWeaponMode',
+            'knightWeaponElement', 'critChancePct', 'critExtraDmgPct',
+            'wheelBonusPct', 'serverMultiplierPct', 'referenceManaPotionId',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidCharacterSlotId(slotId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+      }
+
+      // 8. Indexed Saved Simulations (Enforced Against Plan Tier)
+      match /simulations/{simId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidSimulationId(simId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+
+        allow list: if isVerifiedUser() &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidSimulationId(simId) &&
+          isOwner(userId) &&
+          isValidSavedSimulation(incoming(), simId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          isAllowedSimulationSlot(userId, simId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidSimulationId(simId) &&
+          isOwner(userId) &&
+          isValidSavedSimulation(incoming(), simId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().tool == existing().tool &&
+          incoming().slotIndex == existing().slotIndex &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          isAllowedSimulationSlot(userId, simId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'characterSlotId', 'characterName', 'summaryMetric',
+            'payload', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidSimulationId(simId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+      }
+    }
+  }
+}

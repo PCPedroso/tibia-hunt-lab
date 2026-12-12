@@ -1,3 +1,5 @@
+import type { LocaleId } from '@/lib/i18n/types';
+
 export type PotionCategory = 'mana' | 'health' | 'spirit';
 
 export type VocationKey = 'all' | 'mage' | 'knight' | 'paladin';
@@ -246,37 +248,47 @@ export function computePotionMetrics(potion: PotionItem): PotionMetrics {
   };
 }
 
-export function formatUnitCost(value: number | null): string {
+export function formatUnitCost(
+  value: number | null,
+  locale: LocaleId = 'pt-BR',
+): string {
   if (value === null || !Number.isFinite(value)) return '—';
-  return `${value.toLocaleString('pt-BR', {
+  return `${value.toLocaleString(locale, {
     minimumFractionDigits: 3,
     maximumFractionDigits: 3,
   })} gp`;
 }
 
-export function formatNumber(value: number, decimals = 0): string {
+export function formatNumber(
+  value: number,
+  decimals = 0,
+  locale: LocaleId = 'pt-BR',
+): string {
   if (!Number.isFinite(value)) return '0';
-  return value.toLocaleString('pt-BR', {
+  return value.toLocaleString(locale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
 }
 
-export function formatGpCompact(gp: number): string {
+export function formatGpCompact(
+  gp: number,
+  locale: LocaleId = 'pt-BR',
+): string {
   if (!Number.isFinite(gp) || gp < 0) return '0 gp';
   if (gp >= 1_000_000) {
-    return `${(gp / 1_000_000).toLocaleString('pt-BR', {
+    return `${(gp / 1_000_000).toLocaleString(locale, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}kk`;
   }
   if (gp >= 1_000) {
-    return `${(gp / 1_000).toLocaleString('pt-BR', {
+    return `${(gp / 1_000).toLocaleString(locale, {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     })}k`;
   }
-  return `${Math.round(gp).toLocaleString('pt-BR')} gp`;
+  return `${Math.round(gp).toLocaleString(locale)} gp`;
 }
 
 export function formatDurationSeconds(totalSeconds: number): string {

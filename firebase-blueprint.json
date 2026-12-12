@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user private profile document storing basic Google identity metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Google account display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google email address (PII restricted strictly to owner)."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional Google avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "UserSubscriptionPlan": {
+      "title": "UserSubscriptionPlan",
+      "description": "Read-only subscription tier document controlled exclusively by backend/Admin webhooks.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["free", "pro", "elite"]
+        },
+        "maxCharacters": {
+          "type": "integer",
+          "enum": [1, 5, 15]
+        },
+        "maxSimsPerTool": {
+          "type": "integer",
+          "enum": [1, 25, 100]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "tier", "maxCharacters", "maxSimsPerTool", "updatedAt"]
+    },
+    "UserWorkspaceState": {
+      "title": "UserWorkspaceState",
+      "description": "Synchronized Tibia HuntLab workspace state including potion pricing, active character stats, active slot pointer, and UI preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "potions": {
+          "type": "array",
+          "description": "Bounded list (1 to 40 items) of default and custom potion definitions with edited Market prices."
+        },
+        "combatStats": {
+          "type": "object",
+          "description": "Active character combat attributes, elemental sensitivities matrix, server scale, and rune prices."
+        },
+        "uiPrefs": {
+          "type": "object",
+          "description": "User interface preferences including theme, server preset, animated cover, sidebar state, and locale."
+        },
+        "activeCharacterSlot": {
+          "type": "string",
+          "pattern": "^(slot_([1-9]|1[0-5])|local)$",
+          "description": "Currently selected character slot identifier or 'local'."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "potions", "combatStats", "uiPrefs", "createdAt", "updatedAt"]
+    },
+    "CharacterProfile": {
+      "title": "CharacterProfile",
+      "description": "Indexed character slot storing vocation, server preset, level, skills, weapon attack, and potion reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slotIndex": { "type": "integer", "minimum": 1, "maximum": 15 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "serverPreset": { "type": "string", "enum": ["global", "rubinot", "custom"] },
+        "vocation": { "type": "string", "enum": ["ms", "ed", "ek", "rp"] },
+        "level": { "type": "number", "minimum": 1, "maximum": 5000 },
+        "magicLevel": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "meleeSkill": { "type": "number", "minimum": 1, "maximum": 1000 },
+        "distanceSkill": { "type": "number", "minimum": 1, "maximum": 1000 },
+        "weaponAttack": { "type": "number", "minimum": 1, "maximum": 500 },
+        "knightWeaponMode": { "type": "string", "enum": ["physical", "elemental-100", "imbuement-50"] },
+        "knightWeaponElement": { "type": "string", "enum": ["Fire", "Ice", "Energy", "Earth", "Death"] },
+        "critChancePct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "critExtraDmgPct": { "type": "number", "minimum": 0, "maximum": 500 },
+        "wheelBonusPct": { "type": "number", "minimum": 0, "maximum": 500 },
+        "serverMultiplierPct": { "type": "number", "minimum": 1, "maximum": 10000 },
+        "referenceManaPotionId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "slotIndex",
+        "name",
+        "serverPreset",
+        "vocation",
+        "level",
+        "magicLevel",
+        "meleeSkill",
+        "distanceSkill",
+        "weaponAttack",
+        "knightWeaponMode",
+        "knightWeaponElement",
+        "critChancePct",
+        "critExtraDmgPct",
+        "wheelBonusPct",
+        "serverMultiplierPct",
+        "referenceManaPotionId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedSimulation": {
+      "title": "SavedSimulation",
+      "description": "Named indexed simulation snapshot for Supplies, Combat Rotation, or Hunt Evaluator.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tool": { "type": "string", "enum": ["supplies", "combat", "hunt"] },
+        "slotIndex": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "characterSlotId": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "characterName": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "summaryMetric": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "tool",
+        "slotIndex",
+        "title",
+        "characterSlotId",
+        "characterName",
+        "summaryMetric",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile document per authenticated user. Strictly isolated by owner UID."
+    },
+    "/users/{userId}/subscription/{planId}": {
+      "schema": { "$ref": "#/entities/UserSubscriptionPlan" },
+      "description": "Server-managed subscription tier document ('plan'). Read-only to owner."
+    },
+    "/users/{userId}/workspace/{workspaceId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceState" },
+      "description": "Subcollection storing the user's synchronized workspace snapshot (document ID 'state')."
+    },
+    "/users/{userId}/characters/{slotId}": {
+      "schema": { "$ref": "#/entities/CharacterProfile" },
+      "description": "Indexed character slots (slot_1..slot_15) enforced against subscription tier."
+    },
+    "/users/{userId}/simulations/{simId}": {
+      "schema": { "$ref": "#/entities/SavedSimulation" },
+      "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N) enforced against subscription tier."
+    }
+  }
+}

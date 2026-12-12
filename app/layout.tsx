@@ -1,34 +1,41 @@
 import type { Metadata } from 'next';
-import { Outfit, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import {
+  Schibsted_Grotesk,
+  Commissioner,
+  Spline_Sans_Mono,
+} from 'next/font/google';
 import './globals.css';
+import { I18nProvider } from '@/lib/i18n/context';
+import { AuthProvider } from '@/lib/firebase/auth-context';
+import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 
-const outfit = Outfit({
+const schibstedGrotesk = Schibsted_Grotesk({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-outfit',
+  weight: ['600', '700'],
+  variable: '--font-schibsted',
   display: 'swap',
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const commissioner = Commissioner({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
+  variable: '--font-commissioner',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const splineSansMono = Spline_Sans_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-mono',
+  variable: '--font-spline-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Tibia HuntLab — Eficiência de Hunt, Rotações e Suprimentos',
+  title: 'Tibia HuntLab — Hub de Decisão e Eficiência de Hunt',
   description:
-    'Ferramenta de análise e otimização de hunts para Tibia e servidores alternativos: compare poções por custo e peso (oz), simule rotações de magias, avalie fraquezas elementais e calcule o gasto real por hora.',
+    'Ferramenta tática de análise e otimização de hunts para Tibia e RubinOT: compare poções por custo e peso (oz), simule rotações no RTC Caster, avalie fraquezas elementais e calcule o gasto real por hora.',
   openGraph: {
-    title: 'Tibia HuntLab — Eficiência de Hunt, Rotações e Suprimentos',
+    title: 'Tibia HuntLab — Hub de Decisão e Eficiência de Hunt',
     description:
       'Analise custo por ponto de mana e vida, simule rotações de dano e descubra quais hunts e suprimentos entregam mais eficiência no Tibia ou OTServer.',
     type: 'website',
@@ -49,13 +56,19 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${outfit.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark`}
+      data-theme="obsidian-gold"
+      suppressHydrationWarning
+      className={`${schibstedGrotesk.variable} ${commissioner.variable} ${splineSansMono.variable} dark`}
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#0C0E14] text-[#ECEEF4] font-sans antialiased selection:bg-[#D4A24C]/25 selection:text-[#F6D38A]"
+        className="min-h-screen bg-[var(--thl-bg)] text-[var(--thl-text)] font-sans antialiased selection:bg-[var(--thl-accent)]/25"
       >
-        {children}
+        <AppErrorBoundary>
+          <I18nProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </I18nProvider>
+        </AppErrorBoundary>
       </body>
     </html>
   );

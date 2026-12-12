@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { PotionCategory, PotionItem } from '@/lib/potions';
+import { useI18n } from '@/lib/i18n/context';
 
 interface AddCustomPotionModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export function AddCustomPotionModal({
   onClose,
   onAddPotion,
 }: AddCustomPotionModalProps) {
+  const { dict } = useI18n();
   const [name, setName] = useState('');
   const [category, setCategory] = useState<PotionCategory>('mana');
   const [priceGp, setPriceGp] = useState<number>(100);
@@ -52,11 +54,11 @@ export function AddCustomPotionModal({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Informe o nome da poção ou suprimento.');
+      setError(dict.modal.errNameRequired);
       return;
     }
     if (manaMax + hpMax <= 0) {
-      setError('A recuperação média de mana ou vida precisa ser maior que zero.');
+      setError(dict.modal.errRecoveryZero);
       return;
     }
 
@@ -66,7 +68,7 @@ export function AddCustomPotionModal({
       shortName: trimmed.slice(0, 6).toUpperCase(),
       category,
       minLevel: Math.max(1, minLevel),
-      vocations: ['Customizada'],
+      vocations: [dict.supplies.vocationCustom],
       vocationTags: ['mage', 'knight', 'paladin'],
       priceGp: Math.max(0, priceGp),
       manaMin: Math.max(0, manaMin),
@@ -74,7 +76,6 @@ export function AddCustomPotionModal({
       hpMin: Math.max(0, hpMin),
       hpMax: Math.max(0, hpMax),
       weightOz: Math.max(0.1, weightOz),
-      notes: 'Item customizado do usuário.',
       isCustom: true,
     };
 
@@ -91,19 +92,19 @@ export function AddCustomPotionModal({
       aria-modal="true"
       aria-labelledby="custom-potion-modal-title"
     >
-      <div className="w-full max-w-lg bg-[#131620] border border-[#272D3F] rounded-xl p-6 space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-[#222736]">
+      <div className="w-full max-w-lg bg-[var(--thl-card)] border border-[var(--thl-border)] rounded-xl p-6 space-y-5 shadow-xl">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--thl-border)]">
           <h3
             id="custom-potion-modal-title"
-            className="font-display text-lg font-semibold text-[#F4F5F8]"
+            className="font-display text-lg font-semibold text-[var(--thl-text)]"
           >
-            Adicionar Poção Customizada
+            {dict.modal.title}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela"
-            className="p-2 rounded-lg text-[#8B93AA] hover:text-[#ECEEF4] hover:bg-[#1B2030] transition-colors cursor-pointer"
+            aria-label={dict.modal.closeAria}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -113,27 +114,27 @@ export function AddCustomPotionModal({
           <div>
             <label
               htmlFor="custom-potion-name"
-              className="block text-xs font-medium text-[#9AA2B8] mb-1.5"
+              className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
             >
-              Nome do frasco / item
+              {dict.modal.itemNameLabel}
             </label>
             <input
               id="custom-potion-name"
               type="text"
-              placeholder="Ex: Custom Super Mana Potion"
+              placeholder={dict.modal.itemNamePlaceholder}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] text-sm text-[#ECEEF4] placeholder:text-[#5B6278] focus:outline-none focus:border-[#D4A24C]"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] placeholder:text-[var(--thl-text-muted)]/60 focus:outline-none focus:border-[var(--thl-accent)]"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="custom-potion-category"
-                className="block text-xs font-medium text-[#9AA2B8] mb-1.5"
+                className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
               >
-                Categoria
+                {dict.modal.categoryLabel}
               </label>
               <select
                 id="custom-potion-category"
@@ -141,19 +142,19 @@ export function AddCustomPotionModal({
                 onChange={(e) =>
                   handleCategoryChange(e.target.value as PotionCategory)
                 }
-                className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               >
-                <option value="mana">Mana</option>
-                <option value="health">Vida (HP)</option>
-                <option value="spirit">Spirit (Híbrida)</option>
+                <option value="mana">{dict.modal.catMana}</option>
+                <option value="health">{dict.modal.catHealth}</option>
+                <option value="spirit">{dict.modal.catSpirit}</option>
               </select>
             </div>
             <div>
               <label
                 htmlFor="custom-potion-price"
-                className="block text-xs font-medium text-[#9AA2B8] mb-1.5"
+                className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
               >
-                Preço (gp)
+                {dict.modal.priceLabel}
               </label>
               <input
                 id="custom-potion-price"
@@ -161,15 +162,15 @@ export function AddCustomPotionModal({
                 min={0}
                 value={priceGp}
                 onChange={(e) => setPriceGp(Number(e.target.value) || 0)}
-                className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#F4D08A] focus:outline-none focus:border-[#D4A24C]"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-accent)] focus:outline-none focus:border-[var(--thl-accent)]"
               />
             </div>
             <div>
               <label
                 htmlFor="custom-potion-weight"
-                className="block text-xs font-medium text-[#9AA2B8] mb-1.5"
+                className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
               >
-                Peso (oz)
+                {dict.modal.weightLabel}
               </label>
               <input
                 id="custom-potion-weight"
@@ -178,18 +179,18 @@ export function AddCustomPotionModal({
                 step={0.1}
                 value={weightOz}
                 onChange={(e) => setWeightOz(Number(e.target.value) || 1)}
-                className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
                 htmlFor="custom-potion-level"
-                className="block text-xs font-medium text-[#9AA2B8] mb-1.5"
+                className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
               >
-                Nível mínimo
+                {dict.modal.minLevelLabel}
               </label>
               <input
                 id="custom-potion-level"
@@ -197,11 +198,11 @@ export function AddCustomPotionModal({
                 min={1}
                 value={minLevel}
                 onChange={(e) => setMinLevel(Number(e.target.value) || 1)}
-                className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               />
             </div>
-            <div className="flex items-end pb-2 text-xs text-[#6E768E]">
-              Para média fixa, informe o mesmo valor em Mín e Máx.
+            <div className="flex items-end pb-2 text-xs text-[var(--thl-text-muted)]">
+              {dict.modal.fixedAvgHint}
             </div>
           </div>
 
@@ -210,9 +211,9 @@ export function AddCustomPotionModal({
               <div>
                 <label
                   htmlFor="custom-mana-min"
-                  className="block text-xs font-medium text-sky-300/90 mb-1.5"
+                  className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
                 >
-                  Mana mínima
+                  {dict.modal.manaMinLabel}
                 </label>
                 <input
                   id="custom-mana-min"
@@ -220,15 +221,15 @@ export function AddCustomPotionModal({
                   min={0}
                   value={manaMin}
                   onChange={(e) => setManaMin(Number(e.target.value) || 0)}
-                  className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="custom-mana-max"
-                  className="block text-xs font-medium text-sky-300/90 mb-1.5"
+                  className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
                 >
-                  Mana máxima
+                  {dict.modal.manaMaxLabel}
                 </label>
                 <input
                   id="custom-mana-max"
@@ -236,7 +237,7 @@ export function AddCustomPotionModal({
                   min={0}
                   value={manaMax}
                   onChange={(e) => setManaMax(Number(e.target.value) || 0)}
-                  className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
                 />
               </div>
             </div>
@@ -247,9 +248,9 @@ export function AddCustomPotionModal({
               <div>
                 <label
                   htmlFor="custom-hp-min"
-                  className="block text-xs font-medium text-rose-300/90 mb-1.5"
+                  className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
                 >
-                  Vida mínima
+                  {dict.modal.hpMinLabel}
                 </label>
                 <input
                   id="custom-hp-min"
@@ -257,15 +258,15 @@ export function AddCustomPotionModal({
                   min={0}
                   value={hpMin}
                   onChange={(e) => setHpMin(Number(e.target.value) || 0)}
-                  className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="custom-hp-max"
-                  className="block text-xs font-medium text-rose-300/90 mb-1.5"
+                  className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
                 >
-                  Vida máxima
+                  {dict.modal.hpMaxLabel}
                 </label>
                 <input
                   id="custom-hp-max"
@@ -273,27 +274,27 @@ export function AddCustomPotionModal({
                   min={0}
                   value={hpMax}
                   onChange={(e) => setHpMax(Number(e.target.value) || 0)}
-                  className="w-full h-10 px-3 rounded-lg bg-[#0C0E14] border border-[#272D3F] font-mono tabular-nums text-sm text-[#ECEEF4] focus:outline-none focus:border-[#D4A24C]"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
                 />
               </div>
             </div>
           )}
 
-          {error && <p className="text-xs text-rose-400">{error}</p>}
+          {error && <p className="text-xs text-rose-500">{error}</p>}
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#222736]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--thl-border)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-[#9AA2B8] hover:text-[#ECEEF4] hover:bg-[#1B2030] transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer"
             >
-              Cancelar
+              {dict.common.cancel}
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#D4A24C] hover:bg-[#E0B15E] text-[#0C0E14] text-sm font-semibold transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
             >
-              Adicionar poção
+              {dict.modal.submitBtn}
             </button>
           </div>
         </form>

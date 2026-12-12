@@ -1,15 +1,80 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-display: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root,
+html[data-theme="obsidian-gold"] {
+  --thl-bg: #0c0e14;
+  --thl-sidebar: #10131b;
+  --thl-card: #131620;
+  --thl-card-high: #1a1e2b;
+  --thl-border: #1f2430;
+  --thl-text: #f1f3f9;
+  --thl-text-muted: #9ca3af;
+  --thl-accent: #d4a24c;
+  --thl-on-accent: #1c1302;
+  --thl-accent-soft: #3a2b10;
+  --thl-accent-mist: rgba(212, 162, 76, 0.22);
+  --thl-accent-mist-fade: rgba(212, 162, 76, 0.04);
+  color-scheme: dark;
+}
+
+html[data-theme="midnight-slate"] {
+  --thl-bg: #0f172a;
+  --thl-sidebar: #0b1222;
+  --thl-card: #1e293b;
+  --thl-card-high: #263549;
+  --thl-border: #334155;
+  --thl-text: #f1f5f9;
+  --thl-text-muted: #94a3b8;
+  --thl-accent: #38bdf8;
+  --thl-on-accent: #0f172a;
+  --thl-accent-soft: #0c2d48;
+  --thl-accent-mist: rgba(56, 189, 248, 0.2);
+  --thl-accent-mist-fade: rgba(56, 189, 248, 0.04);
+  color-scheme: dark;
+}
+
+html[data-theme="amoled-black"] {
+  --thl-bg: #000000;
+  --thl-sidebar: #05070a;
+  --thl-card: #090b10;
+  --thl-card-high: #12161f;
+  --thl-border: #1f2430;
+  --thl-text: #f1f3f9;
+  --thl-text-muted: #9ca3af;
+  --thl-accent: #d4a24c;
+  --thl-on-accent: #1c1302;
+  --thl-accent-soft: #2e210b;
+  --thl-accent-mist: rgba(212, 162, 76, 0.2);
+  --thl-accent-mist-fade: rgba(212, 162, 76, 0.03);
+  color-scheme: dark;
+}
+
+html[data-theme="clean-daylight"] {
+  --thl-bg: #f6f7f9;
+  --thl-sidebar: #ffffff;
+  --thl-card: #ffffff;
+  --thl-card-high: #eef0f4;
+  --thl-border: #e5e7eb;
+  --thl-text: #111827;
+  --thl-text-muted: #4b5563;
+  --thl-accent: #8a6114;
+  --thl-on-accent: #ffffff;
+  --thl-accent-soft: #fbebd0;
+  --thl-accent-mist: rgba(138, 97, 20, 0.14);
+  --thl-accent-mist-fade: rgba(138, 97, 20, 0.03);
+  color-scheme: light;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
   }
 
   /* Remove spin arrows on numeric inputs for crisp inline editing */
@@ -26,4 +91,44 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Arcane Cover Background */
+@keyframes arcaneDrift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.24;
+  }
+}
+
+.arcane-mist {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  background: radial-gradient(
+    65% 80% at 85% 20%,
+    var(--thl-accent-mist) 0%,
+    var(--thl-accent-mist-fade) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.arcane-cover-active .arcane-mist {
+  opacity: 1;
+  animation: arcaneDrift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcane-cover-active .arcane-mist {
+    animation: none;
+    opacity: 0.25;
+  }
 }
