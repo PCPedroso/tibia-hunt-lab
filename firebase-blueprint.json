@@ -92,7 +92,7 @@
         },
         "combatStats": {
           "type": "object",
-          "description": "Active character combat attributes, elemental sensitivities matrix, server scale, and rune prices."
+          "description": "Active character combat attributes, elemental sensitivities matrix, server scale, rune prices, and optional pull scenario weights."
         },
         "uiPrefs": {
           "type": "object",
@@ -125,7 +125,7 @@
         "slotIndex": { "type": "integer", "minimum": 1, "maximum": 15 },
         "name": { "type": "string", "minLength": 1, "maxLength": 40 },
         "serverPreset": { "type": "string", "enum": ["global", "rubinot", "custom"] },
-        "vocation": { "type": "string", "enum": ["ms", "ed", "ek", "rp"] },
+        "vocation": { "type": "string", "enum": ["ms", "ed", "ek", "rp", "em"] },
         "level": { "type": "number", "minimum": 1, "maximum": 5000 },
         "magicLevel": { "type": "number", "minimum": 0, "maximum": 1000 },
         "meleeSkill": { "type": "number", "minimum": 1, "maximum": 1000 },
@@ -165,17 +165,20 @@
     },
     "SavedSimulation": {
       "title": "SavedSimulation",
-      "description": "Named indexed simulation snapshot for Supplies, Combat Rotation, or Hunt Evaluator.",
+      "description": "Named indexed simulation snapshot for Supplies, Combat Rotation (with Bloco A character snapshot, RTC slots, and creature matrix), Hunt Evaluator (with optional linkedCombatSimId), or Real Hunt Reports.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "tool": { "type": "string", "enum": ["supplies", "combat", "hunt"] },
+        "tool": { "type": "string", "enum": ["supplies", "combat", "hunt", "reports"] },
         "slotIndex": { "type": "integer", "minimum": 1, "maximum": 100 },
         "title": { "type": "string", "minLength": 1, "maxLength": 60 },
         "characterSlotId": { "type": "string", "minLength": 1, "maxLength": 20 },
         "characterName": { "type": "string", "minLength": 0, "maxLength": 40 },
         "summaryMetric": { "type": "string", "minLength": 0, "maxLength": 80 },
-        "payload": { "type": "object" },
+        "payload": {
+          "type": "object",
+          "description": "Tool-specific payload. Combat simulations include optional characterSnapshot (Bloco A attributes), manaGpPerHour, runeGpPerHour, and RTC slots. Hunt simulations include optional linkedCombatSimId. Real Hunt Reports include optional linkedCombatSimId, linkedCombatSnapshot (Bloco A + RTC Caster at import time), linkedCombatTitle, and linkedCombatChanged."
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -212,7 +215,7 @@
     },
     "/users/{userId}/simulations/{simId}": {
       "schema": { "$ref": "#/entities/SavedSimulation" },
-      "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N) enforced against subscription tier."
+      "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N, reports_1..N) enforced against subscription tier."
     }
   }
 }

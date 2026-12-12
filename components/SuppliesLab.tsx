@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Image from 'next/image';
 import {
   Droplet,
   Heart,
@@ -216,11 +217,13 @@ export function SuppliesLab({
     const hasM = potion.vocationTags.includes('mage');
     const hasK = potion.vocationTags.includes('knight');
     const hasP = potion.vocationTags.includes('paladin');
-    if (hasM && hasK && hasP) return dict.supplies.vocationAll;
+    const hasMonk = potion.vocationTags.includes('monk');
+    if (hasM && hasK && hasP && hasMonk) return dict.supplies.vocationAll;
     const parts: string[] = [];
     if (hasM) parts.push('MS · ED');
     if (hasK) parts.push('EK');
     if (hasP) parts.push('RP');
+    if (hasMonk) parts.push('EM');
     return parts.join(' · ');
   };
 
@@ -798,10 +801,27 @@ export function SuppliesLab({
                 >
                   {(
                     [
-                      { id: 'all', label: dict.supplies.filterAll },
-                      { id: 'mage', label: dict.supplies.filterMages },
-                      { id: 'knight', label: dict.supplies.filterKnight },
-                      { id: 'paladin', label: dict.supplies.filterPaladin },
+                      { id: 'all', label: dict.supplies.filterAll, icons: [] },
+                      {
+                        id: 'mage',
+                        label: dict.supplies.filterMages,
+                        icons: ['/assets/icons/ms.png', '/assets/icons/ed.png'],
+                      },
+                      {
+                        id: 'knight',
+                        label: dict.supplies.filterKnight,
+                        icons: ['/assets/icons/ek.png'],
+                      },
+                      {
+                        id: 'paladin',
+                        label: dict.supplies.filterPaladin,
+                        icons: ['/assets/icons/rp.png'],
+                      },
+                      {
+                        id: 'monk',
+                        label: dict.supplies.filterMonk,
+                        icons: ['/assets/icons/monk.png'],
+                      },
                     ] as const
                   ).map((voc) => {
                     const active = vocationFilter === voc.id;
@@ -810,13 +830,32 @@ export function SuppliesLab({
                         key={voc.id}
                         type="button"
                         onClick={() => setVocationFilter(voc.id)}
-                        className={`min-h-[36px] px-2.5 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                           active
                             ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
                             : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
                         }`}
                       >
-                        {voc.label}
+                        {voc.icons.length > 0 && (
+                          <span className="inline-flex items-center -space-x-1 shrink-0">
+                            {voc.icons.map((src) => (
+                              <span
+                                key={src}
+                                className="relative w-4 h-4 rounded-sm overflow-hidden border border-black/40 bg-black/20"
+                              >
+                                <Image
+                                  src={src}
+                                  alt=""
+                                  fill
+                                  sizes="16px"
+                                  unoptimized
+                                  className="object-cover"
+                                />
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        <span>{voc.label}</span>
                       </button>
                     );
                   })}

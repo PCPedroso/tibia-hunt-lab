@@ -7,8 +7,10 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import Image from 'next/image';
 import { MotionConfig, motion } from 'motion/react';
 import {
+  BarChart3,
   BookOpen,
   Check,
   ChevronDown,
@@ -59,7 +61,13 @@ import { SuppliesLab } from '@/components/SuppliesLab';
 import { AddCustomPotionModal } from '@/components/AddCustomPotionModal';
 import { SpellDamageCalculator } from '@/components/SpellDamageCalculator';
 import { HuntEvaluator } from '@/components/HuntEvaluator';
+import { RealReportsHub } from '@/components/RealReportsHub';
 import { CalculationSources } from '@/components/CalculationSources';
+import {
+  type RealHuntReport,
+  formatDurationExact,
+  normalizeHuntReport,
+} from '@/lib/realReports';
 import {
   CharacterEditorModal,
   PlansModal,
@@ -101,6 +109,11 @@ const STATS_STORAGE_EVENT = 'rubinot-combat-stats-storage';
 const UI_PREFS_KEY = 'thl-ui-prefs-v1';
 const UI_PREFS_EVENT = 'thl-ui-prefs-storage';
 const LAST_SYNCED_UID_KEY = 'thl-last-synced-uid-v1';
+const REAL_REPORTS_STORAGE_KEY = 'thl-real-reports-v1';
+const REAL_REPORTS_STORAGE_EVENT = 'thl-real-reports-storage';
+const TEMP_REAL_REPORT_TTL_MS = 15 * 60 * 1000;
+const HUNT_DRAFT_KEY = 'thl-hunt-draft-v1';
+const HUNT_DRAFT_EVENT = 'thl-hunt-draft-storage';
 
 interface UiPrefs {
   theme: ThemeId;
@@ -148,14 +161,27 @@ function writeJsonToStorage<T>(key: string, eventName: string, value: T) {
 
 const NAV_CONFIG: Array<{
   id: WorkspaceSection;
-  labelKey: 'navHome' | 'navSupplies' | 'navSpells' | 'navHunt' | 'navSources';
+  labelKey:
+    | 'navHome'
+    | 'navSupplies'
+    | 'navSpells'
+    | 'navHunt'
+    | 'navReports'
+    | 'navSources';
   mobileLabelKey:
     | 'navHome'
     | 'navSupplies'
     | 'navSpellsMobile'
     | 'navHuntMobile'
+    | 'navReportsMobile'
     | 'navSources';
-  topTitleKey: 'topHub' | 'topSupplies' | 'topSpells' | 'topHunt' | 'topSources';
+  topTitleKey:
+    | 'topHub'
+    | 'topSupplies'
+    | 'topSpells'
+    | 'topHunt'
+    | 'topReports'
+    | 'topSources';
   Icon: typeof Home;
 }> = [
   {
@@ -187,6 +213,13 @@ const NAV_CONFIG: Array<{
     Icon: MapIcon,
   },
   {
+    id: 'reports',
+    labelKey: 'navReports',
+    mobileLabelKey: 'navReportsMobile',
+    topTitleKey: 'topReports',
+    Icon: BarChart3,
+  },
+  {
     id: 'sources',
     labelKey: 'navSources',
     mobileLabelKey: 'navSources',
@@ -216,12 +249,28 @@ export function PotionLabWorkspace() {
     getServerNullSnapshot,
   );
 
+  const storedReportsRaw = useSyncExternalStore(
+    (cb) => subscribeKey(REAL_REPORTS_STORAGE_EVENT, cb),
+    () => getLocalStorageSnapshot(REAL_REPORTS_STORAGE_KEY),
+    getServerNullSnapshot,
+  );
+
   const potions = useMemo<PotionItem[]>(() => {
     if (!storedRaw) return DEFAULT_POTIONS;
     try {
       const parsed = JSON.parse(storedRaw) as PotionItem[];
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        const defaultsById = new Map(DEFAULT_POTIONS.map((d) => [d.id, d]));
+        return parsed.map((item) => {
+          if (item.isCustom) return item;
+          const builtin = defaultsById.get(item.id);
+          if (!builtin) return item;
+          return {
+            ...item,
+            vocations: builtin.vocations,
+            vocationTags: builtin.vocationTags,
+          };
+        });
       }
     } catch {
       // Fallback
@@ -271,6 +320,19 @@ export function PotionLabWorkspace() {
     return DEFAULT_UI_PREFS;
   }, [storedPrefsRaw]);
 
+  const localRealReports = useMemo<RealHuntReport[]>(() => {
+    if (!storedReportsRaw) return [];
+    try {
+      const parsed = JSON.parse(storedReportsRaw) as RealHuntReport[];
+      if (Array.isArray(parsed)) {
+        return parsed.filter((r) => r && typeof r === 'object' && Boolean(r.id));
+      }
+    } catch {
+      // Fallback
+    }
+    return [];
+  }, [storedReportsRaw]);
+
   const dirtyInSessionRef = useRef({
     potions: false,
     stats: false,
@@ -288,6 +350,12 @@ export function PotionLabWorkspace() {
   const [charactersState, setCharactersState] = useState<CharacterProfile[]>([]);
   const [activeCharacterSlotState, setActiveCharacterSlotState] = useState<string>('slot_1');
   const [simulationsState, setSimulationsState] = useState<SavedSimulation[]>([]);
+  const [temporaryRealReportState, setTemporaryRealReportState] = useState<{
+    uid: string;
+    report: RealHuntReport;
+    expiresAtMs: number;
+  } | null>(null);
+  const [temporaryReportExpired, setTemporaryReportExpired] = useState(false);
 
   const isCloudMatched = Boolean(uid && cloudUid === uid);
   const plan = isCloudMatched ? planState : DEFAULT_FREE_PLAN;
@@ -299,6 +367,13 @@ export function PotionLabWorkspace() {
   const simulations = useMemo(
     () => (isCloudMatched ? simulationsState : []),
     [isCloudMatched, simulationsState],
+  );
+  const activeTemporaryReportEntry = useMemo(
+    () =>
+      isCloudMatched && uid && temporaryRealReportState?.uid === uid
+        ? temporaryRealReportState
+        : null,
+    [isCloudMatched, uid, temporaryRealReportState],
   );
 
   const [isVisitorPromptOpen, setIsVisitorPromptOpen] = useState(false);
@@ -616,10 +691,57 @@ export function PotionLabWorkspace() {
 
         if (cancelled) return;
 
+        // Migrate a visitor's single local report once if their cloud report slots are still empty
+        let reconciledSims = loadedSims;
+        const hasCloudReports = loadedSims.some((s) => s.tool === 'reports');
+        if (!hasCloudReports && userPlan.maxSimsPerTool >= 1) {
+          try {
+            const rawLocalReps = getLocalStorageSnapshot(REAL_REPORTS_STORAGE_KEY);
+            if (rawLocalReps) {
+              const parsedLocalReps = JSON.parse(rawLocalReps) as RealHuntReport[];
+              const firstVisitorRep = Array.isArray(parsedLocalReps)
+                ? parsedLocalReps.find((r) => r && typeof r === 'object' && Boolean(r.id))
+                : undefined;
+              if (firstVisitorRep) {
+                const norm = normalizeHuntReport(firstVisitorRep);
+                const summary = `${formatDurationExact(firstVisitorRep.durationSeconds)} · ${Math.round(norm.dpsAvgReal)} DPS`;
+                const activeCharForMigration =
+                  ensuredChars.find(
+                    (c) => c.slotId === (result.merged.activeCharacterSlot || 'slot_1'),
+                  ) ?? ensuredChars[0];
+                const createdMigration = await saveSimulationSlot(
+                  uid,
+                  {
+                    simId: 'reports_1',
+                    tool: 'reports',
+                    slotIndex: 1,
+                    title: firstVisitorRep.title,
+                    characterSlotId: activeCharForMigration?.slotId ?? 'slot_1',
+                    characterName: activeCharForMigration?.name ?? '',
+                    summaryMetric: summary,
+                    payload: firstVisitorRep,
+                  },
+                  true,
+                );
+                reconciledSims = [...loadedSims, createdMigration];
+                writeJsonToStorage(
+                  REAL_REPORTS_STORAGE_KEY,
+                  REAL_REPORTS_STORAGE_EVENT,
+                  [],
+                );
+              }
+            }
+          } catch (migrationErr) {
+            console.error('Visitor report migration failed:', migrationErr);
+          }
+        }
+
+        if (cancelled) return;
+
         setCloudUid(uid);
         setPlanState(userPlan);
         setCharactersState(ensuredChars);
-        setSimulationsState(loadedSims);
+        setSimulationsState(reconciledSims);
 
         const desiredSlot = result.merged.activeCharacterSlot || 'slot_1';
         const matchedChar =
@@ -977,6 +1099,272 @@ export function PotionLabWorkspace() {
     setSimulationsState((prev) => prev.filter((s) => s.simId !== simId));
   };
 
+  // Automatically expire the temporary non-persisted report after TEMP_REAL_REPORT_TTL_MS
+  useEffect(() => {
+    if (!activeTemporaryReportEntry) return;
+    const remainingMs = activeTemporaryReportEntry.expiresAtMs - Date.now();
+    const timeoutId = window.setTimeout(
+      () => {
+        setTemporaryRealReportState(null);
+        setTemporaryReportExpired(true);
+      },
+      Math.max(0, remainingMs),
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [activeTemporaryReportEntry]);
+
+  const savedRealReports = useMemo<RealHuntReport[]>(() => {
+    if (!isCloudMatched) {
+      return [...localRealReports]
+        .sort((a, b) => b.createdAtMs - a.createdAtMs)
+        .slice(0, 1);
+    }
+    const cloudList: RealHuntReport[] = [];
+    for (const sim of simulations) {
+      if (sim.tool === 'reports') {
+        const rep = sim.payload as RealHuntReport;
+        if (rep && rep.id) {
+          cloudList.push(rep);
+        }
+      }
+    }
+    return cloudList.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  }, [isCloudMatched, simulations, localRealReports]);
+
+  const realReports = useMemo<RealHuntReport[]>(() => {
+    if (!activeTemporaryReportEntry) {
+      return savedRealReports;
+    }
+    return [
+      activeTemporaryReportEntry.report,
+      ...savedRealReports.filter(
+        (r) => r.id !== activeTemporaryReportEntry.report.id,
+      ),
+    ].sort((a, b) => b.createdAtMs - a.createdAtMs);
+  }, [savedRealReports, activeTemporaryReportEntry]);
+
+  const handleCreateRealReport = (report: RealHuntReport) => {
+    if (!uid) {
+      if (realReports.length >= 1) {
+        setIsVisitorPromptOpen(true);
+        return;
+      }
+      writeJsonToStorage(
+        REAL_REPORTS_STORAGE_KEY,
+        REAL_REPORTS_STORAGE_EVENT,
+        [report],
+      );
+      return;
+    }
+
+    const cloudReportSims = simulations.filter((s) => s.tool === 'reports');
+    if (cloudReportSims.length < plan.maxSimsPerTool) {
+      const occupiedForTool = cloudReportSims.map((s) => s.slotIndex);
+      const nextIdx = getNextAvailableSimSlotIndex(
+        occupiedForTool,
+        plan.maxSimsPerTool,
+      );
+      if (nextIdx !== null) {
+        const norm = normalizeHuntReport(report);
+        const summary = `${formatDurationExact(report.durationSeconds)} · ${Math.round(norm.dpsAvgReal)} DPS`;
+        const simId = `reports_${nextIdx}`;
+        const optimisticSim: SavedSimulation = {
+          simId,
+          tool: 'reports',
+          slotIndex: nextIdx,
+          title: report.title,
+          characterSlotId: activeCharacter.slotId,
+          characterName: activeCharacter.name,
+          summaryMetric: summary,
+          payload: report,
+          updatedAtMs: Date.now(),
+        };
+        setSimulationsState((prev) =>
+          [...prev.filter((s) => s.simId !== simId), optimisticSim].sort(
+            (a, b) => a.slotIndex - b.slotIndex,
+          ),
+        );
+        void saveSimulationSlot(
+          uid,
+          {
+            simId,
+            tool: 'reports',
+            slotIndex: nextIdx,
+            title: report.title,
+            characterSlotId: activeCharacter.slotId,
+            characterName: activeCharacter.name,
+            summaryMetric: summary,
+            payload: report,
+          },
+          true,
+        )
+          .then((created) => {
+            setSimulationsState((prev) =>
+              prev
+                .map((s) => (s.simId === created.simId ? created : s))
+                .sort((a, b) => a.slotIndex - b.slotIndex),
+            );
+          })
+          .catch((err) => {
+            console.error('Real report cloud save failed:', err);
+          });
+        return;
+      }
+    }
+
+    // Saved quota reached for logged-in user -> 1 temporary non-persisted report (session + TTL)
+    if (!activeTemporaryReportEntry) {
+      setTemporaryReportExpired(false);
+      setTemporaryRealReportState({
+        uid,
+        report,
+        expiresAtMs: Date.now() + TEMP_REAL_REPORT_TTL_MS,
+      });
+      return;
+    }
+
+    setIsPlansModalOpen(true);
+  };
+
+  const handleUpdateRealReport = (updated: RealHuntReport) => {
+    if (!uid) {
+      const nextLocal = localRealReports.map((r) =>
+        r.id === updated.id ? updated : r,
+      );
+      writeJsonToStorage(
+        REAL_REPORTS_STORAGE_KEY,
+        REAL_REPORTS_STORAGE_EVENT,
+        nextLocal,
+      );
+      return;
+    }
+
+    if (activeTemporaryReportEntry?.report.id === updated.id) {
+      setTemporaryRealReportState((prev) =>
+        prev && prev.uid === uid ? { ...prev, report: updated } : prev,
+      );
+      return;
+    }
+
+    const cloudSim = simulations.find(
+      (s) =>
+        s.tool === 'reports' &&
+        (s.payload as RealHuntReport | undefined)?.id === updated.id,
+    );
+    if (cloudSim) {
+      const norm = normalizeHuntReport(updated);
+      const summary = `${formatDurationExact(updated.durationSeconds)} · ${Math.round(norm.dpsAvgReal)} DPS`;
+      setSimulationsState((prev) =>
+        prev.map((s) =>
+          s.simId === cloudSim.simId
+            ? {
+                ...s,
+                title: updated.title,
+                characterSlotId: activeCharacter.slotId,
+                characterName: activeCharacter.name,
+                summaryMetric: summary,
+                payload: updated,
+                updatedAtMs: Date.now(),
+              }
+            : s,
+        ),
+      );
+      void saveSimulationSlot(
+        uid,
+        {
+          ...cloudSim,
+          title: updated.title,
+          characterSlotId: activeCharacter.slotId,
+          characterName: activeCharacter.name,
+          summaryMetric: summary,
+          payload: updated,
+        },
+        false,
+      )
+        .then((saved) => {
+          setSimulationsState((prev) =>
+            prev.map((s) => (s.simId === saved.simId ? saved : s)),
+          );
+        })
+        .catch((err) => {
+          console.error('Real report cloud update failed:', err);
+        });
+    }
+  };
+
+  const handleDeleteRealReport = (reportId: string) => {
+    if (!uid) {
+      const nextLocal = localRealReports.filter((r) => r.id !== reportId);
+      writeJsonToStorage(
+        REAL_REPORTS_STORAGE_KEY,
+        REAL_REPORTS_STORAGE_EVENT,
+        nextLocal,
+      );
+      return;
+    }
+
+    if (activeTemporaryReportEntry?.report.id === reportId) {
+      setTemporaryRealReportState(null);
+      return;
+    }
+
+    const cloudSim = simulations.find(
+      (s) =>
+        s.tool === 'reports' &&
+        (s.payload as RealHuntReport | undefined)?.id === reportId,
+    );
+    if (cloudSim) {
+      setSimulationsState((prev) =>
+        prev.filter((s) => s.simId !== cloudSim.simId),
+      );
+      void deleteSimulationSlot(uid, cloudSim.simId).catch((err) => {
+        console.error('Real report cloud delete failed:', err);
+      });
+    }
+  };
+
+  const handleApplyReportToHunt = (report: RealHuntReport) => {
+    const m = normalizeHuntReport(report);
+    let existingCap = 3200;
+    let existingPotion =
+      combatStats.referenceManaPotionId || 'great-mana-potion';
+    let existingLinkedCombatSimId: string | undefined;
+    try {
+      const rawDraft = getLocalStorageSnapshot(HUNT_DRAFT_KEY);
+      if (rawDraft) {
+        const parsedDraft = JSON.parse(rawDraft) as {
+          availableCapOz?: number;
+          supplyPotionId?: string;
+          linkedCombatSimId?: string;
+        };
+        if (typeof parsedDraft.availableCapOz === 'number') {
+          existingCap = parsedDraft.availableCapOz;
+        }
+        if (typeof parsedDraft.supplyPotionId === 'string') {
+          existingPotion = parsedDraft.supplyPotionId;
+        }
+        if (typeof parsedDraft.linkedCombatSimId === 'string') {
+          existingLinkedCombatSimId = parsedDraft.linkedCombatSimId;
+        }
+      }
+    } catch {
+      // Ignore draft parse errors
+    }
+
+    writeJsonToStorage(HUNT_DRAFT_KEY, HUNT_DRAFT_EVENT, {
+      presetId: 'custom',
+      huntName: report.title.slice(0, 60),
+      grossXpPerHourKk: Number(m.xpPerHourKkReal.toFixed(2)),
+      grossLootPerHourGp: Math.round(m.lootPerHourReal),
+      extraCostPerHourGp: Math.round(m.suppliesPerHourReal),
+      huntMinutes: Math.max(10, Math.round(report.durationSeconds / 60)),
+      availableCapOz: existingCap,
+      supplyPotionId: existingPotion,
+      linkedCombatSimId: report.linkedCombatSimId ?? existingLinkedCombatSimId,
+    });
+    handleNavigate('hunt');
+  };
+
   const navItems = useMemo(
     () =>
       NAV_CONFIG.map((item) => ({
@@ -986,6 +1374,11 @@ export function PotionLabWorkspace() {
         topTitle: dict.shell[item.topTitleKey],
       })),
     [dict.shell],
+  );
+
+  const mobileNavItems = useMemo(
+    () => navItems.filter((item) => item.id !== 'sources'),
+    [navItems],
   );
 
   const activeNavMeta =
@@ -1148,9 +1541,22 @@ export function PotionLabWorkspace() {
                 </span>
               </div>
 
-              <span className="font-mono text-xs font-medium tabular-nums text-[var(--thl-text)] block truncate">
-                {user ? activeCharacter.name : activeVocShort} · {serverDisplayLabel}
-              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="relative w-6 h-6 rounded overflow-hidden border border-[var(--thl-accent)]/60 shrink-0 bg-[var(--thl-bg)]">
+                  <Image
+                    src={VOCATION_META[combatStats.vocation].iconSrc}
+                    alt={VOCATION_META[combatStats.vocation].label}
+                    fill
+                    sizes="24px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+                <span className="font-mono text-xs font-medium tabular-nums text-[var(--thl-text)] block truncate">
+                  {user ? activeCharacter.name : activeVocShort} ·{' '}
+                  {serverDisplayLabel}
+                </span>
+              </div>
 
               {/* Quick Plan & Character Quota Row */}
               <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -1494,6 +1900,21 @@ export function PotionLabWorkspace() {
                       </select>
                     )}
 
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileAccountOpen(false);
+                          handleNavigate('sources');
+                        }}
+                        className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] flex items-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <BookOpen
+                          className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{dict.shell.footerSources}</span>
+                      </button>
+
                     {user ? (
                       <div className="pt-2.5 border-t border-[var(--thl-border)] flex flex-col gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1734,6 +2155,7 @@ export function PotionLabWorkspace() {
                 <SpellDamageCalculator
                   potions={potions}
                   stats={combatStats}
+                  serverPreset={uiPrefs.serverPreset}
                   onChangeStats={writeCombatStatsToStorage}
                   onResetStats={handleResetCombatStats}
                   onOpenSources={() => handleNavigate('sources')}
@@ -1773,6 +2195,29 @@ export function PotionLabWorkspace() {
                   onDeleteSimulation={handleDeleteSimulation}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
                 />
+              ) : activeSection === 'reports' ? (
+                <RealReportsHub
+                  reports={realReports}
+                  savedReportsCount={savedRealReports.length}
+                  temporaryReportId={activeTemporaryReportEntry?.report.id ?? null}
+                  temporaryReportExpiresAtMs={
+                    activeTemporaryReportEntry?.expiresAtMs ?? null
+                  }
+                  temporaryReportExpired={Boolean(isCloudMatched && temporaryReportExpired)}
+                  onDismissExpiredNotice={() => setTemporaryReportExpired(false)}
+                  potions={potions}
+                  combatStats={combatStats}
+                  serverPreset={uiPrefs.serverPreset}
+                  simulations={simulations}
+                  isSignedIn={Boolean(user)}
+                  plan={plan}
+                  onRequireAuth={() => setIsVisitorPromptOpen(true)}
+                  onOpenPlans={() => setIsPlansModalOpen(true)}
+                  onCreateReport={handleCreateRealReport}
+                  onUpdateReport={handleUpdateRealReport}
+                  onDeleteReport={handleDeleteRealReport}
+                  onApplyToHunt={handleApplyReportToHunt}
+                />
               ) : (
                 <CalculationSources />
               )}
@@ -1810,7 +2255,7 @@ export function PotionLabWorkspace() {
           aria-label={dict.shell.bottomNavAria}
           className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--thl-sidebar)] border-t border-[var(--thl-border)] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
         >
-          {navItems.map(({ id, mobileLabel, Icon }) => {
+          {mobileNavItems.map(({ id, mobileLabel, Icon }) => {
             const isActive = activeSection === id;
             return (
               <button

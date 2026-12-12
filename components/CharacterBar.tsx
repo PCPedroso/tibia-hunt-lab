@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Crown, Lock, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import Image from 'next/image';
+import { Crown, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
@@ -49,9 +50,11 @@ export function CharacterBar({
   const skillSummary =
     activeChar.vocation === 'ek'
       ? `Skill ${activeChar.meleeSkill}`
-      : activeChar.vocation === 'rp'
-        ? `Dist ${activeChar.distanceSkill} · ML ${activeChar.magicLevel}`
-        : `ML ${activeChar.magicLevel}`;
+      : activeChar.vocation === 'em'
+        ? `Fist ${activeChar.meleeSkill} · ML ${activeChar.magicLevel}`
+        : activeChar.vocation === 'rp'
+          ? `Dist ${activeChar.distanceSkill} · ML ${activeChar.magicLevel}`
+          : `ML ${activeChar.magicLevel}`;
 
   return (
     <section
@@ -60,9 +63,16 @@ export function CharacterBar({
     >
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
-          </span>
+          <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-[var(--thl-bg)] border border-[var(--thl-accent)]/60 shrink-0">
+            <Image
+              src={VOCATION_META[activeChar.vocation].iconSrc}
+              alt={VOCATION_META[activeChar.vocation].label}
+              fill
+              sizes="40px"
+              unoptimized
+              className="object-cover"
+            />
+          </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-medium text-[var(--thl-text-muted)]">

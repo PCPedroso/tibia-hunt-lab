@@ -42,7 +42,7 @@ service cloud.firestore {
     }
 
     function isValidSimulationId(simId) {
-      return simId is string && simId.matches('^(supplies|combat|hunt)_([1-9]|[1-9][0-9]|100)$');
+      return simId is string && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$');
     }
 
     function isAllowedCharacterSlot(userId, slotId) {
@@ -61,15 +61,15 @@ service cloud.firestore {
     }
 
     function isAllowedSimulationSlot(userId, simId) {
-      return simId.matches('^(supplies|combat|hunt)_1$') || (
+      return simId.matches('^(supplies|combat|hunt|reports)_1$') || (
         exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
           (
             get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
-            simId.matches('^(supplies|combat|hunt)_([1-9]|1[0-9]|2[0-5])$')
+            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|1[0-9]|2[0-5])$')
           ) ||
           (
             get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
-            simId.matches('^(supplies|combat|hunt)_([1-9]|[1-9][0-9]|100)$')
+            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$')
           )
         )
       );
@@ -104,7 +104,7 @@ service cloud.firestore {
         item.vocations is list && item.vocations.size() >= 1 && item.vocations.size() <= 10 &&
         item.vocations[0] is string && item.vocations[0].size() <= 60 &&
         item.vocationTags is list && item.vocationTags.size() >= 1 && item.vocationTags.size() <= 4 &&
-        item.vocationTags[0] in ['mage', 'knight', 'paladin'] &&
+        item.vocationTags[0] in ['mage', 'knight', 'paladin', 'monk'] &&
         item.priceGp is number && item.priceGp >= 0 && item.priceGp <= 100000000 &&
         item.manaMin is number && item.manaMin >= 0 && item.manaMin <= 100000 &&
         item.manaMax is number && item.manaMax >= 0 && item.manaMax <= 100000 &&
@@ -139,6 +139,26 @@ service cloud.firestore {
         runes.sd is number && runes.sd >= 0 && runes.sd <= 100000;
     }
 
+    function isValidPullScenarioBand(band) {
+      return band is map &&
+        band.keys().hasAll(['id', 'targetCount', 'weightPct']) &&
+        band.keys().hasOnly(['id', 'targetCount', 'weightPct']) &&
+        band.id in ['7plus', '4to6', '2to4', 'single'] &&
+        band.targetCount is number && band.targetCount >= 1 && band.targetCount <= 20 &&
+        band.weightPct is number && band.weightPct >= 0 && band.weightPct <= 100;
+    }
+
+    function isValidRtcPrioritySlot(slot) {
+      return slot is map &&
+        slot.keys().hasAll(['slotId', 'kind', 'spellId', 'minCreatures', 'priority']) &&
+        slot.keys().hasOnly(['slotId', 'kind', 'spellId', 'minCreatures', 'priority']) &&
+        slot.slotId is string && slot.slotId.size() >= 1 && slot.slotId.size() <= 24 &&
+        slot.kind in ['spell', 'rune'] &&
+        slot.spellId is string && slot.spellId.size() >= 1 && slot.spellId.size() <= 80 &&
+        slot.minCreatures is number && slot.minCreatures >= 1 && slot.minCreatures <= 20 &&
+        slot.priority is number && slot.priority >= 1 && slot.priority <= 10;
+    }
+
     function isValidCombatStats(stats) {
       return stats is map &&
         stats.keys().hasAll([
@@ -153,9 +173,10 @@ service cloud.firestore {
           'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
           'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
           'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
-          'aoeTargets', 'referenceManaPotionId', 'runePrices'
+          'aoeTargets', 'referenceManaPotionId', 'runePrices',
+          'pullScenarioMode', 'pullScenarios'
         ]) &&
-        stats.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        stats.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
         stats.level is number && stats.level >= 1 && stats.level <= 5000 &&
         stats.magicLevel is number && stats.magicLevel >= 0 && stats.magicLevel <= 1000 &&
         stats.meleeSkill is number && stats.meleeSkill >= 1 && stats.meleeSkill <= 1000 &&
@@ -171,7 +192,14 @@ service cloud.firestore {
         stats.serverMultiplierPct is number && stats.serverMultiplierPct >= 1 && stats.serverMultiplierPct <= 10000 &&
         stats.aoeTargets is number && stats.aoeTargets >= 1 && stats.aoeTargets <= 50 &&
         stats.referenceManaPotionId is string && stats.referenceManaPotionId.size() >= 1 && stats.referenceManaPotionId.size() <= 80 &&
-        isValidRunePrices(stats.runePrices);
+        isValidRunePrices(stats.runePrices) &&
+        (!('pullScenarioMode' in stats) || stats.pullScenarioMode in ['fixed', 'scenarios']) &&
+        (!('pullScenarios' in stats) || (
+          stats.pullScenarios is list &&
+          stats.pullScenarios.size() >= 1 &&
+          stats.pullScenarios.size() <= 4 &&
+          isValidPullScenarioBand(stats.pullScenarios[0])
+        ));
     }
 
     function isValidUiPrefs(prefs) {
@@ -224,7 +252,7 @@ service cloud.firestore {
         slotId == ('slot_' + string(data.slotIndex)) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
         data.serverPreset in ['global', 'rubinot', 'custom'] &&
-        data.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        data.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
         data.level is number && data.level >= 1 && data.level <= 5000 &&
         data.magicLevel is number && data.magicLevel >= 0 && data.magicLevel <= 1000 &&
         data.meleeSkill is number && data.meleeSkill >= 1 && data.meleeSkill <= 1000 &&
@@ -265,6 +293,35 @@ service cloud.firestore {
         p.simPotionBId is string && p.simPotionBId.size() >= 1 && p.simPotionBId.size() <= 80;
     }
 
+    function isValidCombatCharacterSnapshot(cs) {
+      return cs is map &&
+        cs.keys().hasAll([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'serverMultiplierPct', 'referenceManaPotionId'
+        ]) &&
+        cs.keys().hasOnly([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'serverMultiplierPct', 'referenceManaPotionId'
+        ]) &&
+        cs.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
+        cs.level is number && cs.level >= 1 && cs.level <= 5000 &&
+        cs.magicLevel is number && cs.magicLevel >= 0 && cs.magicLevel <= 1000 &&
+        cs.meleeSkill is number && cs.meleeSkill >= 1 && cs.meleeSkill <= 1000 &&
+        cs.distanceSkill is number && cs.distanceSkill >= 1 && cs.distanceSkill <= 1000 &&
+        cs.weaponAttack is number && cs.weaponAttack >= 1 && cs.weaponAttack <= 500 &&
+        cs.knightWeaponMode in ['physical', 'elemental-100', 'imbuement-50'] &&
+        cs.knightWeaponElement in ['Fire', 'Ice', 'Energy', 'Earth', 'Death'] &&
+        cs.critChancePct is number && cs.critChancePct >= 0 && cs.critChancePct <= 100 &&
+        cs.critExtraDmgPct is number && cs.critExtraDmgPct >= 0 && cs.critExtraDmgPct <= 500 &&
+        cs.wheelBonusPct is number && cs.wheelBonusPct >= 0 && cs.wheelBonusPct <= 500 &&
+        cs.serverMultiplierPct is number && cs.serverMultiplierPct >= 1 && cs.serverMultiplierPct <= 10000 &&
+        cs.referenceManaPotionId is string && cs.referenceManaPotionId.size() >= 1 && cs.referenceManaPotionId.size() <= 80;
+    }
+
     function isValidCombatSimPayload(p) {
       return p is map &&
         p.keys().hasAll([
@@ -275,7 +332,9 @@ service cloud.firestore {
         p.keys().hasOnly([
           'rotationMode', 'humanDelaySec', 'aoeTargets', 'monsterMitigationPct',
           'creaturePresetId', 'elementSensitivities', 'rotationIds',
-          'runePrices', 'dpsAoe', 'totalGpPerHour'
+          'runePrices', 'dpsAoe', 'totalGpPerHour',
+          'manaGpPerHour', 'runeGpPerHour', 'characterSnapshot',
+          'pullScenarioMode', 'pullScenarios', 'rtcSlots'
         ]) &&
         p.rotationMode in ['rtc', 'fixed'] &&
         p.humanDelaySec is number && p.humanDelaySec >= 0 && p.humanDelaySec <= 5 &&
@@ -286,7 +345,23 @@ service cloud.firestore {
         p.rotationIds is list && p.rotationIds.size() <= 10 &&
         isValidRunePrices(p.runePrices) &&
         p.dpsAoe is number && p.dpsAoe >= 0 && p.dpsAoe <= 100000000 &&
-        p.totalGpPerHour is number && p.totalGpPerHour >= 0 && p.totalGpPerHour <= 1000000000;
+        p.totalGpPerHour is number && p.totalGpPerHour >= 0 && p.totalGpPerHour <= 1000000000 &&
+        (!('manaGpPerHour' in p) || (p.manaGpPerHour is number && p.manaGpPerHour >= 0 && p.manaGpPerHour <= 1000000000)) &&
+        (!('runeGpPerHour' in p) || (p.runeGpPerHour is number && p.runeGpPerHour >= 0 && p.runeGpPerHour <= 1000000000)) &&
+        (!('characterSnapshot' in p) || isValidCombatCharacterSnapshot(p.characterSnapshot)) &&
+        (!('pullScenarioMode' in p) || p.pullScenarioMode in ['fixed', 'scenarios']) &&
+        (!('pullScenarios' in p) || (
+          p.pullScenarios is list &&
+          p.pullScenarios.size() >= 1 &&
+          p.pullScenarios.size() <= 4 &&
+          isValidPullScenarioBand(p.pullScenarios[0])
+        )) &&
+        (!('rtcSlots' in p) || (
+          p.rtcSlots is list &&
+          p.rtcSlots.size() >= 1 &&
+          p.rtcSlots.size() <= 10 &&
+          isValidRtcPrioritySlot(p.rtcSlots[0])
+        ));
     }
 
     function isValidHuntSimPayload(p) {
@@ -301,11 +376,12 @@ service cloud.firestore {
           'presetId', 'huntName', 'vocation', 'grossXpPerHourKk',
           'grossLootPerHourGp', 'extraCostPerHourGp', 'huntMinutes',
           'availableCapOz', 'supplyPotionId', 'rotationCostPerHourGp',
-          'dpsAoe', 'netProfitPerHourGp', 'costPer1kkXpGp'
+          'dpsAoe', 'netProfitPerHourGp', 'costPer1kkXpGp',
+          'linkedCombatSimId'
         ]) &&
         p.presetId is string && p.presetId.size() <= 60 &&
         p.huntName is string && p.huntName.size() >= 1 && p.huntName.size() <= 60 &&
-        p.vocation in ['ms', 'ed', 'ek', 'rp'] &&
+        p.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
         p.grossXpPerHourKk is number && p.grossXpPerHourKk >= 0 && p.grossXpPerHourKk <= 500 &&
         p.grossLootPerHourGp is number && p.grossLootPerHourGp >= 0 && p.grossLootPerHourGp <= 1000000000 &&
         p.extraCostPerHourGp is number && p.extraCostPerHourGp >= 0 && p.extraCostPerHourGp <= 1000000000 &&
@@ -315,7 +391,39 @@ service cloud.firestore {
         p.rotationCostPerHourGp is number && p.rotationCostPerHourGp >= 0 && p.rotationCostPerHourGp <= 1000000000 &&
         p.dpsAoe is number && p.dpsAoe >= 0 && p.dpsAoe <= 100000000 &&
         p.netProfitPerHourGp is number && p.netProfitPerHourGp >= -1000000000 && p.netProfitPerHourGp <= 1000000000 &&
-        p.costPer1kkXpGp is number && p.costPer1kkXpGp >= 0 && p.costPer1kkXpGp <= 1000000000;
+        p.costPer1kkXpGp is number && p.costPer1kkXpGp >= 0 && p.costPer1kkXpGp <= 1000000000 &&
+        (!('linkedCombatSimId' in p) || (p.linkedCombatSimId is string && p.linkedCombatSimId.size() >= 1 && p.linkedCombatSimId.size() <= 40));
+    }
+
+    function isValidReportSimPayload(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'id', 'title', 'sourceFormat', 'sessionStart', 'sessionEnd',
+          'sessionLengthRaw', 'durationSeconds', 'rawXpGain', 'xpGain',
+          'xpHourGame', 'rawXpHourGame', 'loot', 'supplies', 'balance',
+          'damage', 'damageHourGame', 'healing', 'healingHourGame',
+          'killedMonsters', 'lootedItems', 'createdAtMs'
+        ]) &&
+        p.keys().hasOnly([
+          'id', 'title', 'characterSlotId', 'characterName', 'vocation',
+          'sourceFormat', 'sessionStart', 'sessionEnd', 'sessionLengthRaw',
+          'durationSeconds', 'rawXpGain', 'xpGain', 'xpHourGame', 'rawXpHourGame',
+          'loot', 'supplies', 'balance', 'damage', 'damageHourGame', 'healing',
+          'healingHourGame', 'killedMonsters', 'lootedItems', 'analyserExtra',
+          'customItemPrices', 'linkedCombatSimId', 'linkedHuntSimId',
+          'linkedCombatSnapshot', 'linkedCombatTitle', 'linkedCombatChanged',
+          'createdAtMs'
+        ]) &&
+        p.id is string && p.id.size() >= 1 && p.id.size() <= 80 &&
+        p.title is string && p.title.size() >= 1 && p.title.size() <= 60 &&
+        p.sourceFormat in ['json', 'txt'] &&
+        p.durationSeconds is number && p.durationSeconds >= 1 && p.durationSeconds <= 86400 &&
+        p.killedMonsters is list && p.killedMonsters.size() <= 120 &&
+        p.lootedItems is list && p.lootedItems.size() <= 200 &&
+        (!('linkedCombatSnapshot' in p) || isValidCombatSimPayload(p.linkedCombatSnapshot)) &&
+        (!('linkedCombatTitle' in p) || (p.linkedCombatTitle is string && p.linkedCombatTitle.size() <= 80)) &&
+        (!('linkedCombatChanged' in p) || p.linkedCombatChanged is bool) &&
+        p.createdAtMs is number;
     }
 
     function isValidSavedSimulation(data, simId) {
@@ -329,7 +437,7 @@ service cloud.firestore {
         ]) &&
         isValidId(data.ownerId) &&
         data.ownerId == request.auth.uid &&
-        data.tool in ['supplies', 'combat', 'hunt'] &&
+        data.tool in ['supplies', 'combat', 'hunt', 'reports'] &&
         data.slotIndex is int &&
         data.slotIndex >= 1 &&
         data.slotIndex <= 100 &&
@@ -341,7 +449,8 @@ service cloud.firestore {
         (
           (data.tool == 'supplies' && isValidSuppliesSimPayload(data.payload)) ||
           (data.tool == 'combat' && isValidCombatSimPayload(data.payload)) ||
-          (data.tool == 'hunt' && isValidHuntSimPayload(data.payload))
+          (data.tool == 'hunt' && isValidHuntSimPayload(data.payload)) ||
+          (data.tool == 'reports' && isValidReportSimPayload(data.payload))
         ) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;

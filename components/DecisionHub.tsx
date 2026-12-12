@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import Image from 'next/image';
 import {
   ArrowRight,
   FlaskConical,
@@ -18,16 +19,24 @@ import {
 import {
   type CharacterCombatStats,
   SPELL_CATALOG,
+  VOCATION_META,
   type VocationId,
   buildOptimalRotationIds,
   computeSpellDamage,
+  simulateFixedTurnCycle,
   simulateRtcCasterRotation,
 } from '@/lib/spells';
 import { HUNT_CREATURE_PRESETS, evaluateHuntSession } from '@/lib/hunts';
 import { SERVER_PRESETS, type ServerPresetId } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n/context';
 
-export type WorkspaceSection = 'home' | 'potions' | 'spells' | 'hunt' | 'sources';
+export type WorkspaceSection =
+  | 'home'
+  | 'potions'
+  | 'spells'
+  | 'hunt'
+  | 'reports'
+  | 'sources';
 
 interface DecisionHubProps {
   potions: PotionItem[];
@@ -45,6 +54,7 @@ const VOCATIONS: Array<{ id: VocationId; label: string }> = [
   { id: 'ed', label: 'ED' },
   { id: 'ek', label: 'EK' },
   { id: 'rp', label: 'RP' },
+  { id: 'em', label: 'EM' },
 ];
 
 export function DecisionHub({
@@ -58,13 +68,15 @@ export function DecisionHub({
   onNavigate,
 }: DecisionHubProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const isRubinOt = serverPreset === 'rubinot';
   // Best mana potion for the active vocation (real-time from potions state)
   const bestSupply = useMemo(() => {
-    const tagMap: Record<VocationId, 'mage' | 'knight' | 'paladin'> = {
+    const tagMap: Record<VocationId, 'mage' | 'knight' | 'paladin' | 'monk'> = {
       ms: 'mage',
       ed: 'mage',
       ek: 'knight',
       rp: 'paladin',
+      em: 'monk',
     };
     const vocTag = tagMap[combatStats.vocation];
     const manaCandidates = potions
@@ -98,7 +110,7 @@ export function DecisionHub({
     return bestSupply?.metrics.costPerMana ?? 0.56;
   }, [potions, combatStats.referenceManaPotionId, bestSupply]);
 
-  // Real-time optimal RTC Caster simulation for active vocation & server scale
+  // Real-time optimal rotation preview for active vocation & server preset
   const combatSummary = useMemo(() => {
     const vocationSpells = SPELL_CATALOG.filter(
       (s) => s.vocation === combatStats.vocation,
@@ -107,8 +119,10 @@ export function DecisionHub({
       computeSpellDamage(spell, combatStats, referenceCostPerMana),
     );
     const optimalIds = buildOptimalRotationIds(computedSpells, combatStats);
-    return simulateRtcCasterRotation(optimalIds, computedSpells);
-  }, [combatStats, referenceCostPerMana]);
+    return isRubinOt
+      ? simulateRtcCasterRotation(optimalIds, computedSpells)
+      : simulateFixedTurnCycle(optimalIds, computedSpells, 0);
+  }, [combatStats, referenceCostPerMana, isRubinOt]);
 
   // Real-time Hunt Evaluator preview for active character on top spot (Asura Mirror)
   const huntPreview = useMemo(() => {
@@ -221,50 +235,97 @@ export function DecisionHub({
             </div>
           </div>
 
-          {/* Headline + Subtitle */}
-          <div className="max-w-3xl flex flex-col gap-2">
-            <h1 className="font-display text-[28px] leading-[34px] md:text-[40px] md:leading-[46px] font-bold tracking-[-0.02em] text-[var(--thl-text)] text-balance">
-              {dict.hub.headline}
-            </h1>
-            <p className="hidden md:block text-[14px] leading-[20px] text-[var(--thl-text-muted)] text-pretty max-w-prose">
-              {dict.hub.subtitle}
-            </p>
-          </div>
+          {/* Hero Split: Headline + Illustrated Vocation Selector Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 items-center">
+            <div className="lg:col-span-6 flex flex-col gap-3">
+              <h1 className="font-display text-[26px] leading-[32px] md:text-[36px] md:leading-[42px] font-bold tracking-[-0.02em] text-[var(--thl-text)] text-balance">
+                {dict.hub.headline}
+              </h1>
+              <p className="hidden md:block text-[14px] leading-[20px] text-[var(--thl-text-muted)] text-pretty max-w-prose">
+                {dict.hub.subtitle}
+              </p>
 
-          {/* Quick Profile Selector Bar */}
-          <div className="pt-3 md:pt-4 border-t border-[var(--thl-border)] flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4">
-            {/* Mobile: 4-col vocation + 3-col server */}
-            <div className="flex flex-col gap-2 md:hidden">
+              <div className="hidden md:flex items-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('spells')}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity duration-100 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Zap className="w-4 h-4" aria-hidden="true" />
+                  <span>{dict.hub.simulateRotationCta}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 flex flex-col gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[var(--thl-border)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+                  {dict.common.vocation}:{' '}
+                  <span className="text-[var(--thl-text)] font-semibold">
+                    {VOCATION_META[combatStats.vocation].label}
+                  </span>
+                </span>
+              </div>
+
               <div
                 role="tablist"
                 aria-label={dict.hub.ariaVocation}
-                className="grid grid-cols-4 gap-1.5"
+                className="grid grid-cols-5 gap-1.5 sm:gap-2.5"
               >
                 {VOCATIONS.map((voc) => {
+                  const meta = VOCATION_META[voc.id];
                   const selected = combatStats.vocation === voc.id;
+
                   return (
                     <button
                       key={voc.id}
                       type="button"
                       role="tab"
                       aria-selected={selected}
+                      aria-label={`${voc.label} — ${meta.label}`}
                       onClick={() => onSelectVocation(voc.id)}
-                      className={`min-h-[44px] rounded text-sm font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap ${
+                      className={`group relative aspect-[3/4] rounded-xl overflow-hidden text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)] bg-[var(--thl-bg)] ${
                         selected
-                          ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                          : 'bg-[var(--thl-bg)] text-[var(--thl-text-muted)] border border-[var(--thl-border)]'
+                          ? 'border-2 border-[var(--thl-accent)] shadow-[0_0_20px_-6px_var(--thl-accent)] opacity-100'
+                          : 'border border-[var(--thl-border)] opacity-75 hover:opacity-100 hover:border-[var(--thl-text-muted)]/60'
                       }`}
                     >
-                      {voc.label}
+                      <Image
+                        src={meta.imageSrc}
+                        alt={meta.label}
+                        fill
+                        sizes="(max-width: 768px) 19vw, 130px"
+                        unoptimized
+                        className={`object-cover object-top transition-transform duration-200 ${
+                          selected ? 'scale-[1.03]' : 'group-hover:scale-105'
+                        }`}
+                      />
+                      <div
+                        className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"
+                        aria-hidden="true"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 p-2 md:p-2.5 flex flex-col">
+                        <span
+                          className={`font-mono text-xs sm:text-sm font-bold tracking-wide leading-none ${
+                            selected ? 'text-[var(--thl-accent)]' : 'text-white'
+                          }`}
+                        >
+                          {voc.label}
+                        </span>
+                        <span className="hidden sm:block text-[10px] leading-tight text-zinc-200/90 truncate mt-1">
+                          {meta.label}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
+              {/* Mobile Server Preset Row */}
               <div
                 role="group"
                 aria-label={dict.hub.ariaServer}
-                className="grid grid-cols-3 gap-1.5"
+                className="grid grid-cols-3 gap-1.5 md:hidden pt-0.5"
               >
                 {SERVER_PRESETS.map((srv) => {
                   const selected = serverPreset === srv.id;
@@ -285,49 +346,6 @@ export function DecisionHub({
                   );
                 })}
               </div>
-            </div>
-
-            {/* Desktop: Inline Vocation Segmented Control + Primary CTA */}
-            <div className="hidden md:flex items-center gap-3">
-              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-                {dict.common.vocation}:
-              </span>
-              <div
-                role="tablist"
-                aria-label={dict.hub.ariaVocation}
-                className="inline-flex gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]"
-              >
-                {VOCATIONS.map((voc) => {
-                  const selected = combatStats.vocation === voc.id;
-                  return (
-                    <button
-                      key={voc.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => onSelectVocation(voc.id)}
-                      className={`min-h-[36px] px-4 rounded-sm text-sm font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap shrink-0 ${
-                        selected
-                          ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                          : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                      }`}
-                    >
-                      {voc.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="hidden md:flex items-center">
-              <button
-                type="button"
-                onClick={() => onNavigate('spells')}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity duration-100 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Zap className="w-4 h-4" aria-hidden="true" />
-                <span>{dict.hub.simulateRotationCta}</span>
-              </button>
             </div>
           </div>
         </div>
@@ -400,12 +418,14 @@ export function DecisionHub({
           </footer>
         </article>
 
-        {/* Card 2: Simulador de Combate & RTC */}
+        {/* Card 2: Simulador de Combate */}
         <article className="h-full flex flex-col justify-between gap-3 md:gap-4 p-4 md:p-6 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)]">
           <header className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[var(--thl-text)] leading-snug">
-                {dict.hub.cardCombatTitle}
+                {isRubinOt
+                  ? dict.hub.cardCombatTitle
+                  : dict.hub.cardCombatTitleStandard}
               </h2>
               <p className="hidden md:block text-[13px] text-[var(--thl-text-muted)]">
                 {formatMsg(dict.hub.cardCombatSub, {
@@ -467,7 +487,9 @@ export function DecisionHub({
 
           <footer className="hidden md:flex pt-3 border-t border-[var(--thl-border)] items-center justify-between">
             <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-              {dict.hub.cardCombatFooterLeft}
+              {isRubinOt
+                ? dict.hub.cardCombatFooterLeft
+                : dict.hub.cardCombatFooterLeftStandard}
             </span>
             <button
               type="button"
@@ -619,13 +641,17 @@ export function DecisionHub({
 
           <div className="pt-3 md:pt-0 md:pl-4 flex flex-col gap-1">
             <span className="font-mono text-xs font-medium text-[var(--thl-accent)]">
-              <span className="md:hidden">{dict.hub.step3LabelMobile}</span>
+              <span className="md:hidden">
+                {isRubinOt
+                  ? dict.hub.step3LabelMobile
+                  : dict.hub.step3LabelMobileStandard}
+              </span>
               <span className="hidden md:inline">
                 {dict.hub.step3LabelDesktop}
               </span>
             </span>
             <h3 className="hidden md:block text-base font-semibold text-[var(--thl-text)]">
-              {dict.hub.step3Title}
+              {isRubinOt ? dict.hub.step3Title : dict.hub.step3TitleStandard}
             </h3>
             <p className="text-[13px] leading-[18px] text-[var(--thl-text-muted)]">
               <span className="md:hidden">{dict.hub.step3BodyMobile}</span>

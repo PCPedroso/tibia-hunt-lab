@@ -1,0 +1,6 @@
+{
+  "summary":  "Plano de implementação da nova aba Relatórios Reais para importar sessões do Hunt Analyser (.json e .txt), capturar dados extras do Supply e Impact Analyser (texto, campos manuais ou foto via Gemini Vision no servidor), normalizar taxas por hora pela duração exata e comparar lado a lado com simulações salvas de Combate e Hunt.",
+  "updatedAt":  "2026-12-12T05:08:56.868617002Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

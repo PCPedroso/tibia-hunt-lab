@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import {
   AlertTriangle,
   ArrowDown,
@@ -28,37 +29,51 @@ import {
 } from '@/lib/potions';
 import {
   type CharacterCombatStats,
+  DEFAULT_PULL_SCENARIOS,
   DEFAULT_RUNE_PRICES,
   EXAMPLE_CREATURE_SENSITIVITIES,
   type ElementSensitivities,
   type ElementalWeaponType,
   type KnightWeaponMode,
   NEUTRAL_ELEMENT_SENSITIVITIES,
+  type PullScenarioBand,
+  type PullScenarioId,
+  type PullScenarioMode,
+  type RtcPrioritySlot,
   type RunePriceKey,
   SPELL_CATALOG,
   type SpellTargetType,
   VOCATION_META,
   type VocationId,
-  buildOptimalRotationIds,
+  buildOptimalRtcSlots,
   computeSpellDamage,
+  normalizePullScenarios,
   simulateFixedTurnCycle,
-  simulateRtcCasterRotation,
+  simulateRtcCasterScenarios,
 } from '@/lib/spells';
+import type { ServerPresetId } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n/context';
 import { CharacterBar } from '@/components/CharacterBar';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
 import { HUNT_CREATURE_PRESETS } from '@/lib/hunts';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
-import type {
-  CombatSimPayload,
-  SavedSimulation,
+import {
+  type CombatSimPayload,
+  type SavedSimulation,
+  extractCombatCharacterSnapshot,
 } from '@/lib/firebase/workspaceSync';
+import {
+  COMBAT_ROTATION_DRAFT_EVENT,
+  COMBAT_ROTATION_DRAFT_KEY,
+  type CombatRotationDraft,
+} from '@/lib/realReports';
 import { formatGpCompact } from '@/lib/potions';
 
 interface SpellDamageCalculatorProps {
   potions: PotionItem[];
   stats: CharacterCombatStats;
+  serverPreset?: ServerPresetId;
   onChangeStats: (next: CharacterCombatStats) => void;
   onResetStats: () => void;
   onOpenSources?: () => void;
@@ -144,9 +159,33 @@ const BESTIARY_ELEMENT_ORDER: Array<{
   },
 ];
 
+const CREATURE_THRESHOLD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+function subscribeCombatDraft(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener(COMBAT_ROTATION_DRAFT_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener(COMBAT_ROTATION_DRAFT_EVENT, onStoreChange);
+  };
+}
+
+function getCombatDraftSnapshot(): string | null {
+  try {
+    return window.localStorage.getItem(COMBAT_ROTATION_DRAFT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getServerNullDraft(): string | null {
+  return null;
+}
+
 export function SpellDamageCalculator({
   potions,
   stats,
+  serverPreset = 'global',
   onChangeStats,
   onResetStats,
   onOpenSources,
@@ -166,15 +205,94 @@ export function SpellDamageCalculator({
   onRequireAuth,
 }: SpellDamageCalculatorProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const isRubinOt = serverPreset === 'rubinot';
   const [sortBy, setSortBy] = useState<SpellSortKey>('dps-desc');
-  const [rotationMode, setRotationMode] = useState<RotationMode>('rtc');
   const [mobileTab, setMobileTab] = useState<MobileSimTab>('attributes');
-  const [manualRotationIds, setManualRotationIds] = useState<string[] | null>(
-    null,
-  );
-  const [humanDelaySec, setHumanDelaySec] = useState<number>(0);
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+
+  const rawDraftJson = useSyncExternalStore(
+    subscribeCombatDraft,
+    getCombatDraftSnapshot,
+    getServerNullDraft,
+  );
+
+  const activeDraft = useMemo<CombatRotationDraft | null>(() => {
+    if (!rawDraftJson) return null;
+    try {
+      const parsed = JSON.parse(rawDraftJson) as Partial<CombatRotationDraft>;
+      if (!parsed || parsed.vocation !== stats.vocation) return null;
+      return {
+        vocation: stats.vocation,
+        rotationMode: parsed.rotationMode === 'fixed' ? 'fixed' : 'rtc',
+        humanDelaySec:
+          typeof parsed.humanDelaySec === 'number' &&
+          Number.isFinite(parsed.humanDelaySec)
+            ? Math.max(0, Math.min(5, parsed.humanDelaySec))
+            : 0,
+        creaturePresetId:
+          typeof parsed.creaturePresetId === 'string'
+            ? parsed.creaturePresetId.slice(0, 60)
+            : '',
+        manualRtcState:
+          parsed.manualRtcState &&
+          typeof parsed.manualRtcState === 'object' &&
+          Array.isArray(parsed.manualRtcState.spellSlots) &&
+          Array.isArray(parsed.manualRtcState.runeSlots)
+            ? parsed.manualRtcState
+            : null,
+      };
+    } catch {
+      return null;
+    }
+  }, [rawDraftJson, stats.vocation]);
+
+  const rotationMode: RotationMode = activeDraft?.rotationMode ?? 'rtc';
+  const humanDelaySec = activeDraft?.humanDelaySec ?? 0;
+  const selectedPresetId = activeDraft?.creaturePresetId ?? '';
+  const manualRtcState = activeDraft?.manualRtcState ?? null;
+
+  const writeDraftPatch = useCallback(
+    (
+      patch: Partial<Omit<CombatRotationDraft, 'vocation'>>,
+      overrideVoc?: VocationId,
+    ) => {
+      const voc = overrideVoc ?? stats.vocation;
+      const base: CombatRotationDraft =
+        activeDraft && activeDraft.vocation === voc
+          ? activeDraft
+          : {
+              vocation: voc,
+              rotationMode: 'rtc',
+              humanDelaySec: 0,
+              creaturePresetId: '',
+              manualRtcState: null,
+            };
+      const next: CombatRotationDraft = {
+        ...base,
+        ...patch,
+        vocation: voc,
+      };
+      try {
+        window.localStorage.setItem(
+          COMBAT_ROTATION_DRAFT_KEY,
+          JSON.stringify(next),
+        );
+        window.dispatchEvent(new Event(COMBAT_ROTATION_DRAFT_EVENT));
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [activeDraft, stats.vocation],
+  );
+
+  const setRotationMode = (next: RotationMode) =>
+    writeDraftPatch({ rotationMode: next });
+  const setHumanDelaySec = (next: number) =>
+    writeDraftPatch({ humanDelaySec: next });
+  const setSelectedPresetId = (next: string) =>
+    writeDraftPatch({ creaturePresetId: next });
+  const setManualRtcState = (next: CombatRotationDraft['manualRtcState']) =>
+    writeDraftPatch({ manualRtcState: next });
 
   const manaPotions = useMemo(
     () => potions.filter((p) => p.manaMax > 0),
@@ -200,6 +318,16 @@ export function SpellDamageCalculator({
     [stats.vocation],
   );
 
+  const vocationNonRuneSpells = useMemo(
+    () => vocationSpells.filter((s) => !s.runeType),
+    [vocationSpells],
+  );
+
+  const vocationAoeRunes = useMemo(
+    () => vocationSpells.filter((s) => Boolean(s.runeType) && s.isAoE),
+    [vocationSpells],
+  );
+
   const computedSpells = useMemo(() => {
     const list = vocationSpells.map((spell) =>
       computeSpellDamage(spell, stats, costPerManaGp),
@@ -219,12 +347,41 @@ export function SpellDamageCalculator({
     });
   }, [vocationSpells, stats, costPerManaGp, sortBy]);
 
+  const pullScenarioMode: PullScenarioMode = stats.pullScenarioMode ?? 'fixed';
+
+  const normalizedPullScenarios = useMemo(
+    () => normalizePullScenarios(stats),
+    [stats],
+  );
+
+  const scenariosTotalPct = useMemo(
+    () =>
+      normalizedPullScenarios.reduce((sum, band) => sum + band.weightPct, 0),
+    [normalizedPullScenarios],
+  );
+
+  const weightedAvgTargets = useMemo(() => {
+    if (pullScenarioMode !== 'scenarios') return stats.aoeTargets;
+    if (scenariosTotalPct <= 0) return stats.aoeTargets;
+    return (
+      normalizedPullScenarios.reduce(
+        (sum, b) => sum + b.targetCount * b.weightPct,
+        0,
+      ) / scenariosTotalPct
+    );
+  }, [
+    pullScenarioMode,
+    normalizedPullScenarios,
+    scenariosTotalPct,
+    stats.aoeTargets,
+  ]);
+
   const handleVocationChange = (voc: VocationId) => {
     onChangeStats({
       ...stats,
       vocation: voc,
     });
-    setManualRotationIds(null);
+    setManualRtcState(null);
   };
 
   const updateField = <K extends keyof CharacterCombatStats>(
@@ -237,54 +394,299 @@ export function SpellDamageCalculator({
     });
   };
 
-  const optimalRotationIds = useMemo(
-    () => buildOptimalRotationIds(computedSpells, stats),
-    [computedSpells, stats],
+  const updatePullScenarioMode = (mode: PullScenarioMode) => {
+    onChangeStats({
+      ...stats,
+      pullScenarioMode: mode,
+      pullScenarios: normalizedPullScenarios,
+    });
+  };
+
+  const updatePullScenarioBand = (
+    bandId: PullScenarioId,
+    patch: Partial<Pick<PullScenarioBand, 'targetCount' | 'weightPct'>>,
+  ) => {
+    const next = normalizedPullScenarios.map((b) =>
+      b.id === bandId
+        ? {
+            ...b,
+            targetCount:
+              patch.targetCount !== undefined
+                ? Math.min(20, Math.max(1, Math.round(patch.targetCount)))
+                : b.targetCount,
+            weightPct:
+              patch.weightPct !== undefined
+                ? Math.min(100, Math.max(0, Math.round(patch.weightPct)))
+                : b.weightPct,
+          }
+        : b,
+    );
+    onChangeStats({
+      ...stats,
+      pullScenarioMode: 'scenarios',
+      pullScenarios: next,
+    });
+  };
+
+  const applyPullScenarioPreset = (preset: 'mixed' | 'fullbox' | 'single') => {
+    const next: PullScenarioBand[] =
+      preset === 'mixed'
+        ? DEFAULT_PULL_SCENARIOS.map((b) => ({ ...b }))
+        : preset === 'fullbox'
+          ? [
+              { id: '7plus', targetCount: 8, weightPct: 100 },
+              { id: '4to6', targetCount: 5, weightPct: 0 },
+              { id: '2to4', targetCount: 3, weightPct: 0 },
+              { id: 'single', targetCount: 1, weightPct: 0 },
+            ]
+          : [
+              { id: '7plus', targetCount: 8, weightPct: 0 },
+              { id: '4to6', targetCount: 5, weightPct: 0 },
+              { id: '2to4', targetCount: 3, weightPct: 0 },
+              { id: 'single', targetCount: 1, weightPct: 100 },
+            ];
+
+    onChangeStats({
+      ...stats,
+      pullScenarioMode: 'scenarios',
+      pullScenarios: next,
+    });
+  };
+
+  const normalizeScenariosTo100 = () => {
+    const total = scenariosTotalPct;
+    if (total <= 0) {
+      applyPullScenarioPreset('mixed');
+      return;
+    }
+    const scaled = normalizedPullScenarios.map((b) => ({
+      ...b,
+      weightPct: Math.round((b.weightPct / total) * 100),
+    }));
+    const diff = 100 - scaled.reduce((s, b) => s + b.weightPct, 0);
+    if (diff !== 0) {
+      const largestIdx = scaled.reduce(
+        (bestIdx, b, i, arr) =>
+          b.weightPct > arr[bestIdx].weightPct ? i : bestIdx,
+        0,
+      );
+      scaled[largestIdx].weightPct = Math.max(
+        0,
+        Math.min(100, scaled[largestIdx].weightPct + diff),
+      );
+    }
+    onChangeStats({
+      ...stats,
+      pullScenarioMode: 'scenarios',
+      pullScenarios: scaled,
+    });
+  };
+
+  const optimalRtcSlots = useMemo(
+    () => buildOptimalRtcSlots(computedSpells, stats, isRubinOt),
+    [computedSpells, stats, isRubinOt],
   );
 
-  const rotationIds = manualRotationIds ?? optimalRotationIds;
+  const activeManualSlots =
+    manualRtcState && manualRtcState.isRubinOt === isRubinOt
+      ? manualRtcState
+      : null;
 
-  const activeRotationIds = useMemo(
-    () => rotationIds.filter((id) => Boolean(id) && id !== 'none'),
-    [rotationIds],
-  );
+  const isManualMode = activeManualSlots !== null;
 
-  const rtcResult = useMemo(
-    () => simulateRtcCasterRotation(activeRotationIds, computedSpells),
-    [activeRotationIds, computedSpells],
-  );
+  const currentSpellSlots = activeManualSlots
+    ? activeManualSlots.spellSlots
+    : optimalRtcSlots.spellSlots;
+  const currentRuneSlots = activeManualSlots
+    ? activeManualSlots.runeSlots
+    : optimalRtcSlots.runeSlots;
 
-  const fixedResult = useMemo(
+  const combinedSlots = useMemo(
     () =>
-      simulateFixedTurnCycle(
-        activeRotationIds,
-        computedSpells,
-        humanDelaySec,
-      ),
-    [activeRotationIds, computedSpells, humanDelaySec],
+      isRubinOt
+        ? [...currentSpellSlots, ...currentRuneSlots]
+        : currentSpellSlots,
+    [isRubinOt, currentSpellSlots, currentRuneSlots],
   );
 
-  const moveRotationSlot = (index: number, direction: -1 | 1) => {
+  const rtcMultiResult = useMemo(
+    () => simulateRtcCasterScenarios(combinedSlots, computedSpells, stats),
+    [combinedSlots, computedSpells, stats],
+  );
+
+  const activeOrderedIds = useMemo(
+    () =>
+      [...combinedSlots]
+        .sort((a, b) => {
+          if (a.priority !== b.priority) return a.priority - b.priority;
+          if (a.kind !== b.kind) return a.kind === 'spell' ? -1 : 1;
+          return a.slotId.localeCompare(b.slotId);
+        })
+        .map((s) => s.spellId)
+        .filter((id) => Boolean(id) && id !== 'none'),
+    [combinedSlots],
+  );
+
+  const effectiveRotationMode: RotationMode = isRubinOt
+    ? rotationMode
+    : 'fixed';
+
+  const fixedResult = useMemo(() => {
+    const baseResult = simulateFixedTurnCycle(
+      activeOrderedIds,
+      computedSpells,
+      humanDelaySec,
+    );
+
+    if (pullScenarioMode !== 'scenarios' || scenariosTotalPct <= 0) {
+      return baseResult;
+    }
+
+    const activeScenarios = normalizedPullScenarios.filter(
+      (b) => b.weightPct > 0,
+    );
+    if (activeScenarios.length === 0) return baseResult;
+
+    let dpsAoe = 0;
+    let manaPerHour = 0;
+    let runesPerHour = 0;
+    let manaGpPerHour = 0;
+    let runeGpPerHour = 0;
+    let totalGpPerHour = 0;
+
+    for (const sc of activeScenarios) {
+      const w = sc.weightPct / scenariosTotalPct;
+      const scStats: CharacterCombatStats = {
+        ...stats,
+        aoeTargets: sc.targetCount,
+      };
+      const scComputed = vocationSpells.map((spell) =>
+        computeSpellDamage(spell, scStats, costPerManaGp),
+      );
+      const scFixed = simulateFixedTurnCycle(
+        activeOrderedIds,
+        scComputed,
+        humanDelaySec,
+      );
+      dpsAoe += scFixed.dpsAoe * w;
+      manaPerHour += scFixed.manaPerHour * w;
+      runesPerHour += scFixed.runesPerHour * w;
+      manaGpPerHour += scFixed.manaGpPerHour * w;
+      runeGpPerHour += scFixed.runeGpPerHour * w;
+      totalGpPerHour += scFixed.totalGpPerHour * w;
+    }
+
+    return {
+      ...baseResult,
+      dpsAoe,
+      damagePerHourAoe: dpsAoe * 3600,
+      manaPerHour,
+      runesPerHour,
+      manaGpPerHour,
+      runeGpPerHour,
+      totalGpPerHour,
+    };
+  }, [
+    activeOrderedIds,
+    computedSpells,
+    humanDelaySec,
+    pullScenarioMode,
+    scenariosTotalPct,
+    normalizedPullScenarios,
+    stats,
+    vocationSpells,
+    costPerManaGp,
+  ]);
+
+  const updateSpellSlot = (
+    index: number,
+    patch: Partial<Pick<RtcPrioritySlot, 'spellId' | 'minCreatures' | 'priority'>>,
+  ) => {
+    const nextSpells = currentSpellSlots.map((slot, i) =>
+      i === index ? { ...slot, ...patch } : slot,
+    );
+    setManualRtcState({
+      isRubinOt,
+      spellSlots: nextSpells,
+      runeSlots: currentRuneSlots,
+    });
+  };
+
+  const updateRuneSlot = (
+    index: number,
+    patch: Partial<Pick<RtcPrioritySlot, 'spellId' | 'minCreatures' | 'priority'>>,
+  ) => {
+    const nextRunes = currentRuneSlots.map((slot, i) =>
+      i === index ? { ...slot, ...patch } : slot,
+    );
+    setManualRtcState({
+      isRubinOt,
+      spellSlots: currentSpellSlots,
+      runeSlots: nextRunes,
+    });
+  };
+
+  const moveUnifiedSlot = (index: number, direction: -1 | 1) => {
     const target = index + direction;
-    if (target < 0 || target >= rotationIds.length) return;
-    if (target === 0 && rotationIds[index] === 'none') return;
-    if (index === 0 && rotationIds[target] === 'none') return;
-    const next = [...rotationIds];
+    if (target < 0 || target >= currentSpellSlots.length) return;
+    if (target === 0 && currentSpellSlots[index].spellId === 'none') return;
+    if (index === 0 && currentSpellSlots[target].spellId === 'none') return;
+    const next = currentSpellSlots.map((s) => ({ ...s }));
     const tmp = next[index];
     next[index] = next[target];
     next[target] = tmp;
-    setManualRotationIds(next);
+    const reindexed = next.map((s, idx) => ({ ...s, priority: idx + 1 }));
+    setManualRtcState({
+      isRubinOt: false,
+      spellSlots: reindexed,
+      runeSlots: [],
+    });
   };
 
   const applySuggestedRtcOrder = () => {
-    if (rtcResult.suggestedOrderIds.length === 0) return;
-    const suggested = rtcResult.suggestedOrderIds;
-    setManualRotationIds([
-      suggested[0] ?? vocationSpells[0]?.id ?? 'none',
-      suggested[1] ?? 'none',
-      suggested[2] ?? 'none',
-      suggested[3] ?? 'none',
-    ]);
+    if (rtcMultiResult.suggestedSlots.length === 0) return;
+
+    if (!isRubinOt) {
+      const suggested = rtcMultiResult.suggestedSlots.slice(0, 4);
+      const padded: RtcPrioritySlot[] = [0, 1, 2, 3].map((idx) => {
+        const s = suggested[idx];
+        return s
+          ? { ...s, slotId: `slot-${idx + 1}`, priority: idx + 1 }
+          : {
+              slotId: `slot-${idx + 1}`,
+              kind: 'spell',
+              spellId: 'none',
+              minCreatures: 1,
+              priority: idx + 1,
+            };
+      });
+      setManualRtcState({
+        isRubinOt: false,
+        spellSlots: padded,
+        runeSlots: [],
+      });
+      return;
+    }
+
+    const bySlotId = new Map(
+      rtcMultiResult.suggestedSlots.map((s) => [s.slotId, s]),
+    );
+    let fallbackPrio = rtcMultiResult.suggestedSlots.length + 1;
+
+    const nextSpells = currentSpellSlots.map((s) => {
+      const updated = bySlotId.get(s.slotId);
+      return updated ? updated : { ...s, priority: fallbackPrio++ };
+    });
+    const nextRunes = currentRuneSlots.map((s) => {
+      const updated = bySlotId.get(s.slotId);
+      return updated ? updated : { ...s, priority: fallbackPrio++ };
+    });
+
+    setManualRtcState({
+      isRubinOt: true,
+      spellSlots: nextSpells,
+      runeSlots: nextRunes,
+    });
   };
 
   const getLocalizedTargetType = (type: SpellTargetType): string => {
@@ -294,52 +696,34 @@ export function SpellDamageCalculator({
     return dict.spells.targetTypes.ue;
   };
 
-  const localizedRtcWarnings = useMemo(() => {
-    const starvedSlots = rtcResult.slotBreakdown.filter((s) => s.isStarved);
-    let starvationMsg: string | null = null;
-    if (starvedSlots.length > 0) {
-      const twoSecBlocker = rtcResult.slotBreakdown.find(
-        (s) => s.spell.cooldownSec <= 2,
-      );
-      if (twoSecBlocker) {
-        const starvedNames = starvedSlots
-          .map((s) => `${s.spell.incantation} (${s.spell.cooldownSec}s)`)
-          .join(', ');
-        starvationMsg = formatMsg(dict.spells.starvationBlockerMsg, {
-          blocker: twoSecBlocker.spell.incantation,
-          blockerCd: twoSecBlocker.spell.cooldownSec,
-          starved: starvedNames,
-        });
-      } else {
-        const starvedNames = starvedSlots
-          .map((s) => s.spell.incantation)
-          .join(', ');
-        starvationMsg = formatMsg(dict.spells.starvationQueueMsg, {
-          starved: starvedNames,
-        });
-      }
-    }
+  const getScenarioBandLabel = (id: PullScenarioId | 'fixed'): string => {
+    if (id === '7plus') return dict.spells.scenarioBands.band7plus;
+    if (id === '4to6') return dict.spells.scenarioBands.band4to6;
+    if (id === '2to4') return dict.spells.scenarioBands.band2to4;
+    if (id === 'single') return dict.spells.scenarioBands.band1;
+    return `${stats.aoeTargets} ${
+      stats.aoeTargets === 1
+        ? dict.common.targetSingular
+        : dict.common.targetPlural
+    }`;
+  };
 
-    let efficiencyMsg: string | null = null;
-    if (rtcResult.idleSecondsPerHour > 0) {
-      const aboveGlobal = rtcResult.slotBreakdown.filter(
-        (s) => s.spell.cooldownSec > 2,
-      );
-      if (aboveGlobal.length > 0) {
-        const spellNames = aboveGlobal
-          .map((s) => `${s.spell.incantation} (${s.spell.cooldownSec}s)`)
-          .join(', ');
-        const idlePct = Math.round((rtcResult.idleSecondsPerHour / 3600) * 100);
-        efficiencyMsg = formatMsg(dict.spells.efficiencyLossMsg, {
-          spells: spellNames,
-          idle: formatNumber(rtcResult.idleSecondsPerHour, 0, locale),
-          pct: idlePct,
-        });
-      }
-    }
-
-    return { starvationMsg, efficiencyMsg };
-  }, [rtcResult, dict.spells, formatMsg, locale]);
+  const localizedRtcConflictMsgs = useMemo(() => {
+    return rtcMultiResult.conflicts.map((c) => {
+      const blockedNames = c.blockedSlots
+        .map(
+          (b) =>
+            `${b.spell.incantation} (${b.priority}º · ${b.minCreatures}+)`,
+        )
+        .join(', ');
+      return formatMsg(dict.spells.conflictTwoSecMsg, {
+        blocker: c.blockerSpell.incantation,
+        prio: c.blockerPriority,
+        min: c.blockerMinCreatures,
+        blocked: blockedNames,
+      });
+    });
+  }, [rtcMultiResult.conflicts, dict.spells.conflictTwoSecMsg, formatMsg]);
 
   const localizedFixedConflictMsg = useMemo(() => {
     const conflicts = fixedResult.turns.filter((t) => !t.canCast);
@@ -357,13 +741,15 @@ export function SpellDamageCalculator({
     return formatMsg(dict.spells.fixedConflictMsg, { details });
   }, [fixedResult.turns, dict.spells, formatMsg, locale]);
 
-  const activeSimSummary = rotationMode === 'rtc' ? rtcResult : fixedResult;
+  const activeSimSummary =
+    effectiveRotationMode === 'rtc' ? rtcMultiResult : fixedResult;
 
   const showMagicInput =
     stats.vocation === 'ms' ||
     stats.vocation === 'ed' ||
-    stats.vocation === 'rp';
-  const showMeleeInputs = stats.vocation === 'ek';
+    stats.vocation === 'rp' ||
+    stats.vocation === 'em';
+  const showMeleeInputs = stats.vocation === 'ek' || stats.vocation === 'em';
   const showDistanceInputs = stats.vocation === 'rp';
 
   const getElementStatus = (val: number) => {
@@ -533,25 +919,37 @@ export function SpellDamageCalculator({
         {/* Vocation Switcher + Reset */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
-            className="inline-flex items-center p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]"
+            className="inline-flex flex-wrap items-center p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] gap-0.5"
             role="group"
             aria-label={dict.common.vocation}
           >
-            {(['ms', 'ed', 'ek', 'rp'] as const).map((voc) => (
+            {(['ms', 'ed', 'ek', 'rp', 'em'] as const).map((voc) => (
               <button
                 key={voc}
                 type="button"
                 aria-pressed={stats.vocation === voc}
+                aria-label={VOCATION_META[voc].label}
+                title={VOCATION_META[voc].label}
                 onClick={() => handleVocationChange(voc)}
-                className={`${
-                  isMobile ? 'min-h-[36px] px-3' : 'min-h-[32px] px-3'
+                className={`inline-flex items-center gap-1.5 ${
+                  isMobile ? 'min-h-[36px] px-2.5' : 'min-h-[32px] px-2.5'
                 } text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   stats.vocation === voc
                     ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
                     : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
                 }`}
               >
-                {VOCATION_META[voc].label}
+                <span className="relative w-5 h-5 rounded-sm overflow-hidden shrink-0 bg-black/20">
+                  <Image
+                    src={VOCATION_META[voc].iconSrc}
+                    alt=""
+                    fill
+                    sizes="20px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </span>
+                <span className="font-mono font-semibold">{VOCATION_META[voc].short}</span>
               </button>
             ))}
           </div>
@@ -560,7 +958,7 @@ export function SpellDamageCalculator({
             type="button"
             onClick={() => {
               onResetStats();
-              setManualRotationIds(null);
+              setManualRtcState(null);
             }}
             className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -612,7 +1010,9 @@ export function SpellDamageCalculator({
             <>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
-                  {dict.spells.meleeSkillLabel}
+                  {stats.vocation === 'em'
+                    ? dict.spells.fistSkillLabel
+                    : dict.spells.meleeSkillLabel}
                 </span>
                 <input
                   id={`${idPrefix}-melee`}
@@ -813,8 +1213,8 @@ export function SpellDamageCalculator({
           </label>
         </div>
 
-        {/* EK Weapon Elemental Conversion */}
-        {stats.vocation === 'ek' && (
+        {/* EK / EM Weapon Elemental Conversion */}
+        {(stats.vocation === 'ek' || stats.vocation === 'em') && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--thl-border)]">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-[var(--thl-text-muted)]">
@@ -867,481 +1267,860 @@ export function SpellDamageCalculator({
             )}
           </div>
         )}
+        {/* Pull Distribution Scenarios (%) */}
+        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+                {dict.spells.scenariosTitle}
+              </span>
+              <span className="hidden sm:inline text-[11px] text-[var(--thl-text-muted)] ml-2">
+                · {dict.spells.scenariosHint}
+              </span>
+            </div>
+
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]"
+              role="group"
+              aria-label={dict.spells.targetModeLabel}
+            >
+              <button
+                type="button"
+                aria-pressed={pullScenarioMode === 'fixed'}
+                onClick={() => updatePullScenarioMode('fixed')}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  pullScenarioMode === 'fixed'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                {dict.spells.targetModeFixed}
+              </button>
+              <button
+                type="button"
+                aria-pressed={pullScenarioMode === 'scenarios'}
+                onClick={() => updatePullScenarioMode('scenarios')}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  pullScenarioMode === 'scenarios'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                {dict.spells.targetModeScenarios}
+              </button>
+            </div>
+          </div>
+
+          {pullScenarioMode === 'scenarios' && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyPullScenarioPreset('mixed')}
+                    className="px-2.5 py-1 rounded-md bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {dict.spells.scenariosPresetMixed}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPullScenarioPreset('fullbox')}
+                    className="px-2.5 py-1 rounded-md bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {dict.spells.scenariosPresetFullBox}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPullScenarioPreset('single')}
+                    className="px-2.5 py-1 rounded-md bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {dict.spells.scenariosPresetSingle}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-mono tabular-nums text-xs font-semibold ${
+                      scenariosTotalPct === 100
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {formatMsg(dict.spells.scenariosTotalLabel, {
+                      total: scenariosTotalPct,
+                    })}
+                  </span>
+                  {scenariosTotalPct !== 100 && (
+                    <button
+                      type="button"
+                      onClick={normalizeScenariosTo100}
+                      className="px-2 py-1 rounded-md bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+                    >
+                      {dict.spells.scenariosNormalizeBtn}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {normalizedPullScenarios.map((band) => {
+                  const bandLabel = getScenarioBandLabel(band.id);
+                  return (
+                    <div
+                      key={band.id}
+                      className="px-2.5 py-2 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--thl-text)] truncate">
+                          {bandLabel}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <input
+                            id={`${idPrefix}-band-pct-${band.id}`}
+                            aria-label={`${bandLabel} %`}
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={band.weightPct}
+                            onChange={(e) =>
+                              updatePullScenarioBand(band.id, {
+                                weightPct: Number(e.target.value) || 0,
+                              })
+                            }
+                            className="w-12 h-7 px-1.5 text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-xs font-semibold text-[var(--thl-accent)] focus:outline-none focus:border-[var(--thl-accent)]"
+                          />
+                          <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
+                            %
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--thl-text-muted)]">
+                        <span>{dict.spells.scenarioTargetsUnit}:</span>
+                        <input
+                          id={`${idPrefix}-band-targets-${band.id}`}
+                          aria-label={formatMsg(
+                            dict.spells.scenarioTargetsAria,
+                            { band: bandLabel },
+                          )}
+                          type="number"
+                          min={1}
+                          max={20}
+                          disabled={band.id === 'single'}
+                          value={band.targetCount}
+                          onChange={(e) =>
+                            updatePullScenarioBand(band.id, {
+                              targetCount: Number(e.target.value) || 1,
+                            })
+                          }
+                          className="w-11 h-6 px-1 text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-[11px] text-[var(--thl-text)] disabled:opacity-60 focus:outline-none focus:border-[var(--thl-accent)]"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
 
-  const renderRtcPanel = (idPrefix: string, isMobile = false) => (
-    <div className="flex flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-display text-lg font-semibold text-[var(--thl-text)] leading-tight">
-            {dict.spells.rtcTitle}
-          </h2>
-          <p className="text-[13px] text-[var(--thl-text-muted)] mt-0.5">
-            {rotationMode === 'rtc'
-              ? dict.spells.rtcSubtitle
-              : dict.spells.fixedSubtitle}
-          </p>
-        </div>
-        <Timer
-          className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5"
-          aria-hidden="true"
-        />
-      </div>
+  const renderRtcPanel = (idPrefix: string, isMobile = false) => {
+    const selectRowCls = isMobile ? 'min-h-[42px]' : 'min-h-[36px]';
 
-      {/* Mode Switch + Auto Best DPS */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] w-full"
-          role="group"
-          aria-label={dict.spells.rtcTitle}
-        >
-          <button
-            type="button"
-            aria-pressed={rotationMode === 'rtc'}
-            onClick={() => setRotationMode('rtc')}
-            className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              rotationMode === 'rtc'
-                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-            }`}
-          >
-            {dict.spells.modeRtc}
-          </button>
-          <button
-            type="button"
-            aria-pressed={rotationMode === 'fixed'}
-            onClick={() => setRotationMode('fixed')}
-            className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              rotationMode === 'fixed'
-                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-            }`}
-          >
-            {dict.spells.modeFixed}
-          </button>
+    return (
+      <div className="flex flex-col gap-4">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-semibold text-[var(--thl-text)] leading-tight">
+              {isRubinOt ? dict.spells.rtcTitle : dict.spells.fixedTitle}
+            </h2>
+            <p className="text-[13px] text-[var(--thl-text-muted)] mt-0.5">
+              {effectiveRotationMode === 'rtc'
+                ? dict.spells.rtcSubtitleRubinot
+                : dict.spells.fixedSubtitle}
+            </p>
+          </div>
+          <Timer
+            className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
         </div>
 
-        <div className="flex items-center justify-between w-full">
-          {manualRotationIds !== null ? (
-            <button
-              type="button"
-              onClick={() => setManualRotationIds(null)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--thl-accent)] hover:underline cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{dict.spells.applyBestDps}</span>
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{dict.spells.autoBestDps}</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* 4 Priority Slots */}
-      <div className="flex flex-col gap-2">
-        {rotationIds.map((slotId, idx) => {
-          const isOptional = idx > 0;
-          const upDisabled = idx === 0 || (idx === 1 && slotId === 'none');
-          const downDisabled =
-            idx === rotationIds.length - 1 ||
-            (idx === 0 && rotationIds[1] === 'none');
-
-          return (
+        {/* Mode Switch (RTC Caster visible only when RubinOT is selected) + Auto Best DPS */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {isRubinOt && (
             <div
-              key={idx}
-              className="flex items-center justify-between gap-2"
+              className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] w-full"
+              role="group"
+              aria-label={dict.spells.rtcTitle}
             >
-              <span
-                className={`font-mono text-xs tabular-nums w-6 shrink-0 ${
-                  idx === 0
-                    ? 'text-[var(--thl-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)]'
+              <button
+                type="button"
+                aria-pressed={effectiveRotationMode === 'rtc'}
+                onClick={() => setRotationMode('rtc')}
+                className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  effectiveRotationMode === 'rtc'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
                 }`}
               >
-                {idx + 1}º
-              </span>
-              <select
-                id={`${idPrefix}-slot-${idx}`}
-                aria-label={`${idx + 1}º`}
-                value={
-                  slotId && (isOptional || slotId !== 'none')
-                    ? slotId
-                    : vocationSpells[0]?.id ?? ''
-                }
-                onChange={(e) => {
-                  const next = [...rotationIds];
-                  next[idx] = e.target.value;
-                  setManualRotationIds(next);
-                }}
-                className={`flex-1 min-w-0 ${
-                  isMobile ? 'min-h-[44px]' : 'min-h-[40px]'
-                } rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-[13px] px-2.5 text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]`}
+                {dict.spells.modeRtc}
+              </button>
+              <button
+                type="button"
+                aria-pressed={effectiveRotationMode === 'fixed'}
+                onClick={() => setRotationMode('fixed')}
+                className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  effectiveRotationMode === 'fixed'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
               >
-                {isOptional && (
-                  <option value="none">{dict.spells.slotOptionalEmpty}</option>
-                )}
-                {vocationSpells.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.incantation} ({s.cooldownSec}s CD)
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center shrink-0">
-                <button
-                  type="button"
-                  disabled={upDisabled}
-                  onClick={() => moveRotationSlot(idx, -1)}
-                  aria-label={formatMsg(dict.spells.moveSlotUp, {
-                    index: idx + 1,
-                  })}
-                  className="p-1.5 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={downDisabled}
-                  onClick={() => moveRotationSlot(idx, 1)}
-                  aria-label={formatMsg(dict.spells.moveSlotDown, {
-                    index: idx + 1,
-                  })}
-                  className="p-1.5 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
+                {dict.spells.modeFixed}
+              </button>
             </div>
-          );
-        })}
-      </div>
+          )}
 
-      {/* Fixed Mode Human Delay */}
-      {rotationMode === 'fixed' && (
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--thl-border)]">
-          <div className="min-w-0">
-            <label
-              htmlFor={`${idPrefix}-human-delay`}
-              className="block text-xs font-medium text-[var(--thl-text-muted)]"
-            >
-              {dict.spells.humanDelayLabel}
-            </label>
-            <span className="block text-[11px] text-[var(--thl-text-muted)]">
-              {dict.spells.humanDelayHint}
-            </span>
-          </div>
-          <input
-            id={`${idPrefix}-human-delay`}
-            type="number"
-            min={0}
-            max={2}
-            step={0.1}
-            value={humanDelaySec}
-            onChange={(e) =>
-              setHumanDelaySec(
-                Math.min(2, Math.max(0, Number(e.target.value) || 0)),
-              )
-            }
-            className="w-16 h-9 px-2 text-right rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] shrink-0"
-          />
-        </div>
-      )}
-
-      {/* Cooldown / Starvation / Efficiency Alert Banner */}
-      {rotationMode === 'rtc' && localizedRtcWarnings.starvationMsg && (
-        <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-amber-500/60 text-xs flex flex-col gap-2">
-          <div className="flex items-start gap-2">
-            <AlertTriangle
-              className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <span className="text-[var(--thl-text)] leading-relaxed">
-              {localizedRtcWarnings.starvationMsg}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={applySuggestedRtcOrder}
-            className="self-start px-3 py-1.5 rounded-md bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            {dict.spells.autoFixOrder}
-          </button>
-        </div>
-      )}
-
-      {rotationMode === 'rtc' &&
-        !localizedRtcWarnings.starvationMsg &&
-        localizedRtcWarnings.efficiencyMsg && (
-          <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-amber-500/50 text-xs flex items-start gap-2">
-            <AlertTriangle
-              className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <span className="text-[var(--thl-text)] leading-relaxed">
-              {localizedRtcWarnings.efficiencyMsg}
-            </span>
-          </div>
-        )}
-
-      {rotationMode === 'fixed' && localizedFixedConflictMsg && (
-        <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-rose-500/60 text-xs flex items-start gap-2">
-          <AlertTriangle
-            className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <span className="text-[var(--thl-text)] leading-relaxed">
-            {localizedFixedConflictMsg}
-          </span>
-        </div>
-      )}
-
-      {/* Editable Rune Prices */}
-      {stats.vocation !== 'ek' && (
-        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-              {dict.spells.runePricesTitle}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                updateField('runePrices', { ...DEFAULT_RUNE_PRICES })
-              }
-              className="text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {dict.spells.runePricesReset}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { key: 'avalanche', label: 'Ava' },
-                { key: 'gfb', label: 'GFB' },
-                { key: 'stoneShower', label: 'Stone' },
-                { key: 'sd', label: 'SD' },
-              ] as { key: RunePriceKey; label: string }[]
-            ).map(({ key, label }) => (
-              <label
-                key={key}
-                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs"
+          <div className="flex items-center justify-between w-full">
+            {isManualMode ? (
+              <button
+                type="button"
+                onClick={() => setManualRtcState(null)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--thl-accent)] hover:underline cursor-pointer"
               >
-                <span className="text-[var(--thl-text-muted)]">{label}</span>
-                <input
-                  id={`${idPrefix}-rune-${key}`}
-                  type="number"
-                  min={0}
-                  value={stats.runePrices[key]}
-                  onChange={(e) =>
-                    updateField('runePrices', {
-                      ...stats.runePrices,
-                      [key]: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-14 text-right bg-transparent border-0 p-0 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] focus:outline-none"
-                />
-              </label>
-            ))}
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{dict.spells.applyBestDps}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{dict.spells.autoBestDps}</span>
+              </span>
+            )}
           </div>
         </div>
-      )}
 
-      {/* Result Panel */}
-      <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-1.5 tabular-nums">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[13px] text-[var(--thl-text-muted)]">
-            {dict.spells.kpiRealDps}
-          </span>
-          <span className="font-mono text-[22px] leading-tight font-semibold text-[var(--thl-accent)]">
-            {formatNumber(activeSimSummary.dpsAoe, 0, locale)}{' '}
-            {dict.spells.dpsUnit}
-          </span>
-        </div>
-
-        <div className="flex justify-between text-[13px]">
-          <span className="text-[var(--thl-text-muted)]">
-            {dict.spells.kpiManaPerHour}
-          </span>
-          <span className="font-mono text-[var(--thl-text)]">
-            {formatNumber(activeSimSummary.manaPerHour, 0, locale)}
-          </span>
-        </div>
-
-        <div className="flex justify-between text-[13px]">
-          <span className="text-[var(--thl-text-muted)]">
-            {dict.spells.kpiManaCostPerHour}
-          </span>
-          <span className="font-mono text-[var(--thl-text)]">
-            {formatNumber(activeSimSummary.manaGpPerHour, 0, locale)}{' '}
-            {dict.spells.gpUnit}
-          </span>
-        </div>
-
-        <div className="flex justify-between text-[13px]">
-          <span className="text-[var(--thl-text-muted)]">
-            {dict.spells.kpiRuneCostPerHour}
-          </span>
-          <span className="font-mono text-[var(--thl-text)]">
-            {formatNumber(activeSimSummary.runeGpPerHour, 0, locale)}{' '}
-            {dict.spells.gpUnit}
-          </span>
-        </div>
-
-        <div className="flex justify-between items-baseline pt-2 mt-1 border-t border-[var(--thl-border)] text-base font-semibold">
-          <span className="text-[var(--thl-text)]">
-            {dict.spells.kpiTotalCostPerHour}
-          </span>
-          <span className="font-mono text-[var(--thl-accent)]">
-            {formatNumber(activeSimSummary.totalGpPerHour, 0, locale)}{' '}
-            {dict.spells.gpUnit}
-          </span>
-        </div>
-      </div>
-
-      {/* Collapsible Turn Breakdown & Timeline */}
-      <details className="group pt-2 border-t border-[var(--thl-border)]">
-        <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] py-1">
-          <span>{dict.spells.detailsSummary}</span>
-          <ChevronDown
-            className="w-4 h-4 transition-transform duration-150 group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-
-        {rotationMode === 'rtc' ? (
-          <div className="mt-2.5 flex flex-col gap-3">
-            {/* 1-Hour Share */}
+        {/* Slots Configuration: RubinOT (5 Spells + 2 AoE Runes) vs Global/Custom (4 Slots) */}
+        {isRubinOt ? (
+          <div className="flex flex-col gap-3">
+            {/* 5 Spell Slots */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
-                {dict.spells.breakdownTitle}
-              </span>
-              <div className="divide-y divide-[var(--thl-border)] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3">
-                {rtcResult.slotBreakdown.map((item) => (
-                  <div
-                    key={item.spell.id}
-                    className="py-2 flex items-center justify-between gap-2 text-xs"
+              <div className="grid grid-cols-[minmax(0,1fr)_64px_54px] gap-1.5 px-0.5 text-[11px] font-medium text-[var(--thl-text-muted)]">
+                <span>{dict.spells.rtcSpellsSection}</span>
+                <span className="text-center">
+                  {dict.spells.colCreaturesHeader}
+                </span>
+                <span className="text-center">
+                  {dict.spells.colPriorityHeader}
+                </span>
+              </div>
+
+              {currentSpellSlots.map((slot, idx) => (
+                <div
+                  key={slot.slotId}
+                  className="grid grid-cols-[minmax(0,1fr)_64px_54px] gap-1.5 items-center"
+                >
+                  <select
+                    id={`${idPrefix}-spell-${idx}`}
+                    aria-label={`${dict.spells.rtcSpellsSection} ${idx + 1}`}
+                    value={slot.spellId}
+                    onChange={(e) =>
+                      updateSpellSlot(idx, { spellId: e.target.value })
+                    }
+                    className={`w-full min-w-0 ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs px-2 text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]`}
                   >
-                    <div className="min-w-0">
-                      <p className="font-medium text-[var(--thl-text)] truncate">
-                        {item.slotIndex + 1}º {item.spell.incantation}
-                      </p>
-                      <p className="text-[11px] text-[var(--thl-text-muted)] font-mono tabular-nums truncate">
-                        {item.isStarved
-                          ? formatMsg(dict.spells.blockedByLabel, {
-                              spell:
-                                item.starvedBySpell ??
-                                dict.spells.superiorPriority,
-                            })
-                          : formatMsg(dict.spells.castsPerHourLabel, {
-                              casts: formatNumber(
-                                item.castsPerHour,
-                                0,
-                                locale,
-                              ),
-                            })}
-                      </p>
-                    </div>
-                    <span
-                      className={`font-mono tabular-nums font-semibold shrink-0 ${
-                        item.isStarved
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                      }`}
+                    <option value="none">{dict.spells.slotOptionalEmpty}</option>
+                    {vocationNonRuneSpells.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.incantation} ({s.cooldownSec}s)
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    id={`${idPrefix}-spell-min-${idx}`}
+                    aria-label={`${dict.spells.colCreaturesHeader} ${idx + 1}`}
+                    value={slot.minCreatures}
+                    disabled={slot.spellId === 'none'}
+                    onChange={(e) =>
+                      updateSpellSlot(idx, {
+                        minCreatures: Number(e.target.value) || 1,
+                      })
+                    }
+                    className={`w-full ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs px-1.5 text-[var(--thl-text)] disabled:opacity-40 focus:outline-none focus:border-[var(--thl-accent)]`}
+                  >
+                    {CREATURE_THRESHOLD_OPTIONS.map((n) => (
+                      <option key={n} value={n}>
+                        {formatMsg(dict.spells.creaturesOption, { count: n })}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    id={`${idPrefix}-spell-prio-${idx}`}
+                    aria-label={`${dict.spells.colPriorityHeader} ${idx + 1}`}
+                    value={slot.priority}
+                    disabled={slot.spellId === 'none'}
+                    onChange={(e) =>
+                      updateSpellSlot(idx, {
+                        priority: Number(e.target.value) || 1,
+                      })
+                    }
+                    className={`w-full ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs px-1.5 text-[var(--thl-accent)] font-semibold disabled:opacity-40 focus:outline-none focus:border-[var(--thl-accent)]`}
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7].map((p) => (
+                      <option key={p} value={p}>
+                        {p}º
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+
+            {/* 2 AoE Rune Slots */}
+            <div className="pt-2.5 border-t border-[var(--thl-border)] flex flex-col gap-1.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_64px_54px] gap-1.5 px-0.5 text-[11px] font-medium text-[var(--thl-text-muted)]">
+                <span>{dict.spells.rtcRunesSection}</span>
+                <span className="text-center">
+                  {dict.spells.colCreaturesHeader}
+                </span>
+                <span className="text-center">
+                  {dict.spells.colPriorityHeader}
+                </span>
+              </div>
+
+              {vocationAoeRunes.length === 0 ? (
+                <p className="text-xs text-[var(--thl-text-muted)] py-1">
+                  {dict.spells.rtcNoAoeRunes}
+                </p>
+              ) : (
+                currentRuneSlots.map((slot, idx) => (
+                  <div
+                    key={slot.slotId}
+                    className="grid grid-cols-[minmax(0,1fr)_64px_54px] gap-1.5 items-center"
+                  >
+                    <select
+                      id={`${idPrefix}-rune-${idx}`}
+                      aria-label={`${dict.spells.rtcRunesSection} ${idx + 1}`}
+                      value={slot.spellId}
+                      onChange={(e) =>
+                        updateRuneSlot(idx, { spellId: e.target.value })
+                      }
+                      className={`w-full min-w-0 ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs px-2 text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]`}
                     >
-                      {formatNumber(item.damageSharePct, 1, locale)}%
-                    </span>
+                      <option value="none">
+                        {dict.spells.slotOptionalEmpty}
+                      </option>
+                      {vocationAoeRunes.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.incantation} ({s.cooldownSec}s)
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      id={`${idPrefix}-rune-min-${idx}`}
+                      aria-label={`${dict.spells.colCreaturesHeader} Runa ${idx + 1}`}
+                      value={slot.minCreatures}
+                      disabled={slot.spellId === 'none'}
+                      onChange={(e) =>
+                        updateRuneSlot(idx, {
+                          minCreatures: Number(e.target.value) || 2,
+                        })
+                      }
+                      className={`w-full ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs px-1.5 text-[var(--thl-text)] disabled:opacity-40 focus:outline-none focus:border-[var(--thl-accent)]`}
+                    >
+                      {CREATURE_THRESHOLD_OPTIONS.map((n) => (
+                        <option key={n} value={n}>
+                          {formatMsg(dict.spells.creaturesOption, { count: n })}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      id={`${idPrefix}-rune-prio-${idx}`}
+                      aria-label={`${dict.spells.colPriorityHeader} Runa ${idx + 1}`}
+                      value={slot.priority}
+                      disabled={slot.spellId === 'none'}
+                      onChange={(e) =>
+                        updateRuneSlot(idx, {
+                          priority: Number(e.target.value) || 1,
+                        })
+                      }
+                      className={`w-full ${selectRowCls} rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs px-1.5 text-[var(--thl-accent)] font-semibold disabled:opacity-40 focus:outline-none focus:border-[var(--thl-accent)]`}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7].map((p) => (
+                        <option key={p} value={p}>
+                          {p}º
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
 
-            {/* Opening Turns */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
-                {dict.spells.timelineTitle}
-              </span>
-              <div className="divide-y divide-[var(--thl-border)] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3">
-                {rtcResult.timeline.slice(0, 6).map((ev, i) => (
-                  <div
-                    key={`${ev.timeSec}-${i}`}
-                    className="py-1.5 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono tabular-nums text-[var(--thl-accent)] w-6 shrink-0">
-                        {ev.timeSec}s
-                      </span>
-                      <span
-                        className={`truncate ${
-                          ev.isIdle
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-[var(--thl-text)]'
-                        }`}
-                      >
-                        {ev.isIdle
-                          ? dict.spells.waitingCooldown
-                          : ev.incantation}
-                      </span>
-                    </div>
-                    <span className="font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
-                      {ev.isIdle
-                        ? '—'
-                        : `${formatNumber(ev.damageAoe, 0, locale)} ${dict.spells.dmgUnit}`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            {effectiveRotationMode === 'rtc' &&
+              rtcMultiResult.hasDuplicatePriorities && (
+                <p className="text-[11px] text-[var(--thl-text-muted)]">
+                  {dict.spells.duplicatePriorityNotice}
+                </p>
+              )}
           </div>
         ) : (
-          <div className="mt-2.5 flex flex-col gap-2">
-            {fixedResult.turns.map((turn) => (
-              <div
-                key={turn.turnIndex}
-                className={`rounded-lg border px-3 py-2 text-xs ${
-                  turn.canCast
-                    ? 'bg-[var(--thl-bg)] border-[var(--thl-border)]'
-                    : 'bg-rose-500/10 border-rose-500/50'
-                }`}
-              >
-                <div className="flex items-center justify-between font-mono tabular-nums text-[11px] text-[var(--thl-text-muted)]">
-                  <span>
-                    {formatMsg(dict.spells.turnLabel, {
-                      turn: turn.turnIndex + 1,
-                    })}
-                  </span>
-                  <span>{formatNumber(turn.timeSec, 1, locale)}s</span>
-                </div>
-                <p className="font-medium text-[var(--thl-text)] truncate mt-0.5">
-                  {turn.spell.incantation}
-                </p>
-                <p
-                  className={`font-mono tabular-nums text-[11px] mt-0.5 ${
-                    turn.canCast
-                      ? 'text-[var(--thl-accent)]'
-                      : 'text-rose-600 dark:text-rose-400'
-                  }`}
+          <div className="flex flex-col gap-2">
+            {currentSpellSlots.map((slot, idx) => {
+              const isOptional = idx > 0;
+              const upDisabled =
+                idx === 0 || (idx === 1 && slot.spellId === 'none');
+              const downDisabled =
+                idx === currentSpellSlots.length - 1 ||
+                (idx === 0 && currentSpellSlots[1]?.spellId === 'none');
+
+              return (
+                <div
+                  key={slot.slotId}
+                  className="flex items-center justify-between gap-1.5"
                 >
-                  {turn.canCast
-                    ? `${formatNumber(turn.damageAoe, 0, locale)} ${dict.spells.dmgUnit} · CD ${turn.spell.cooldownSec}s`
-                    : formatMsg(dict.spells.blockedRemainingLabel, {
-                        remaining: formatNumber(
-                          turn.remainingCdSec,
-                          1,
-                          locale,
-                        ),
+                  <span
+                    className={`font-mono text-xs tabular-nums w-5 shrink-0 ${
+                      idx === 0
+                        ? 'text-[var(--thl-accent)] font-semibold'
+                        : 'text-[var(--thl-text-muted)]'
+                    }`}
+                  >
+                    {idx + 1}º
+                  </span>
+                  <select
+                    id={`${idPrefix}-slot-${idx}`}
+                    aria-label={`${idx + 1}º`}
+                    value={
+                      slot.spellId && (isOptional || slot.spellId !== 'none')
+                        ? slot.spellId
+                        : vocationSpells[0]?.id ?? ''
+                    }
+                    onChange={(e) =>
+                      updateSpellSlot(idx, { spellId: e.target.value })
+                    }
+                    className={`flex-1 min-w-0 ${
+                      isMobile ? 'min-h-[44px]' : 'min-h-[38px]'
+                    } rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs px-2 text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]`}
+                  >
+                    {isOptional && (
+                      <option value="none">
+                        {dict.spells.slotOptionalEmpty}
+                      </option>
+                    )}
+                    {vocationSpells.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.incantation} ({s.cooldownSec}s CD)
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center shrink-0">
+                    <button
+                      type="button"
+                      disabled={upDisabled}
+                      onClick={() => moveUnifiedSlot(idx, -1)}
+                      aria-label={formatMsg(dict.spells.moveSlotUp, {
+                        index: idx + 1,
                       })}
-                </p>
-              </div>
-            ))}
+                      className="p-1 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={downDisabled}
+                      onClick={() => moveUnifiedSlot(idx, 1)}
+                      aria-label={formatMsg(dict.spells.moveSlotDown, {
+                        index: idx + 1,
+                      })}
+                      className="p-1 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </details>
-    </div>
-  );
+
+        {/* Fixed Mode Human Delay */}
+        {effectiveRotationMode === 'fixed' && (
+          <div className="flex flex-col gap-2 pt-2 border-t border-[var(--thl-border)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <label
+                  htmlFor={`${idPrefix}-human-delay`}
+                  className="block text-xs font-medium text-[var(--thl-text-muted)]"
+                >
+                  {dict.spells.humanDelayLabel}
+                </label>
+                <span className="block text-[11px] text-[var(--thl-text-muted)]">
+                  {isRubinOt
+                    ? dict.spells.humanDelayHint
+                    : dict.spells.humanDelayHintFixed}
+                </span>
+              </div>
+              <input
+                id={`${idPrefix}-human-delay`}
+                type="number"
+                min={0}
+                max={2}
+                step={0.1}
+                value={humanDelaySec}
+                onChange={(e) =>
+                  setHumanDelaySec(
+                    Math.min(2, Math.max(0, Number(e.target.value) || 0)),
+                  )
+                }
+                className="w-16 h-9 px-2 text-right rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] shrink-0"
+              />
+            </div>
+            {isRubinOt && (
+              <p className="text-[11px] text-[var(--thl-text-muted)]">
+                {dict.spells.fixedModeConditionNote}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Non-blocking 2s Priority Conflict Alert */}
+        {effectiveRotationMode === 'rtc' &&
+          localizedRtcConflictMsgs.length > 0 && (
+            <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-amber-500/60 text-xs flex flex-col gap-2">
+              {localizedRtcConflictMsgs.map((msg, i) => (
+                <div key={i} className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[var(--thl-text)] leading-relaxed">
+                    {msg}
+                  </span>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={applySuggestedRtcOrder}
+                className="self-start px-3 py-1.5 rounded-md bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                {dict.spells.autoFixOrder}
+              </button>
+            </div>
+          )}
+
+        {effectiveRotationMode === 'fixed' && localizedFixedConflictMsg && (
+          <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-rose-500/60 text-xs flex items-start gap-2">
+            <AlertTriangle
+              className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span className="text-[var(--thl-text)] leading-relaxed">
+              {localizedFixedConflictMsg}
+            </span>
+          </div>
+        )}
+
+        {/* Editable Rune Prices */}
+        {stats.vocation !== 'ek' && (
+          <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+                {dict.spells.runePricesTitle}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  updateField('runePrices', { ...DEFAULT_RUNE_PRICES })
+                }
+                className="text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {dict.spells.runePricesReset}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { key: 'avalanche', label: 'Ava' },
+                  { key: 'gfb', label: 'GFB' },
+                  { key: 'stoneShower', label: 'Stone' },
+                  { key: 'sd', label: 'SD' },
+                ] as { key: RunePriceKey; label: string }[]
+              ).map(({ key, label }) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs"
+                >
+                  <span className="text-[var(--thl-text-muted)]">{label}</span>
+                  <input
+                    id={`${idPrefix}-rune-${key}`}
+                    type="number"
+                    min={0}
+                    value={stats.runePrices[key]}
+                    onChange={(e) =>
+                      updateField('runePrices', {
+                        ...stats.runePrices,
+                        [key]: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-14 text-right bg-transparent border-0 p-0 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] focus:outline-none"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Result Panel */}
+        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-1.5 tabular-nums">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[13px] text-[var(--thl-text-muted)]">
+              {dict.spells.kpiRealDps}
+            </span>
+            <span className="font-mono text-[22px] leading-tight font-semibold text-[var(--thl-accent)]">
+              {formatNumber(activeSimSummary.dpsAoe, 0, locale)}{' '}
+              {dict.spells.dpsUnit}
+            </span>
+          </div>
+
+          <div className="flex justify-between text-[13px]">
+            <span className="text-[var(--thl-text-muted)]">
+              {dict.spells.kpiManaPerHour}
+            </span>
+            <span className="font-mono text-[var(--thl-text)]">
+              {formatNumber(activeSimSummary.manaPerHour, 0, locale)}
+            </span>
+          </div>
+
+          <div className="flex justify-between text-[13px]">
+            <span className="text-[var(--thl-text-muted)]">
+              {dict.spells.kpiManaCostPerHour}
+            </span>
+            <span className="font-mono text-[var(--thl-text)]">
+              {formatNumber(activeSimSummary.manaGpPerHour, 0, locale)}{' '}
+              {dict.spells.gpUnit}
+            </span>
+          </div>
+
+          <div className="flex justify-between text-[13px]">
+            <span className="text-[var(--thl-text-muted)]">
+              {dict.spells.kpiRuneCostPerHour}
+            </span>
+            <span className="font-mono text-[var(--thl-text)]">
+              {formatNumber(activeSimSummary.runeGpPerHour, 0, locale)}{' '}
+              {dict.spells.gpUnit}
+            </span>
+          </div>
+
+          <div className="flex justify-between items-baseline pt-2 mt-1 border-t border-[var(--thl-border)] text-base font-semibold">
+            <span className="text-[var(--thl-text)]">
+              {dict.spells.kpiTotalCostPerHour}
+            </span>
+            <span className="font-mono text-[var(--thl-accent)]">
+              {formatNumber(activeSimSummary.totalGpPerHour, 0, locale)}{' '}
+              {dict.spells.gpUnit}
+            </span>
+          </div>
+        </div>
+
+        {/* Collapsible Turn Breakdown & Timeline */}
+        <details className="group pt-2 border-t border-[var(--thl-border)]">
+          <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] py-1">
+            <span>{dict.spells.detailsSummary}</span>
+            <ChevronDown
+              className="w-4 h-4 transition-transform duration-150 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+
+          {effectiveRotationMode === 'rtc' ? (
+            <div className="mt-2.5 flex flex-col gap-3">
+              {/* 1-Hour Share */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
+                  {dict.spells.breakdownTitle}
+                </span>
+                <div className="divide-y divide-[var(--thl-border)] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3">
+                  {rtcMultiResult.slotBreakdown.map((item) => {
+                    let subLabel = formatMsg(dict.spells.castsPerHourLabel, {
+                      casts: formatNumber(item.castsPerHour, 0, locale),
+                    });
+                    if (item.isStarved) {
+                      if (item.neverReachedReason === 'blocked-2s') {
+                        subLabel = formatMsg(dict.spells.blockedByLabel, {
+                          spell:
+                            item.blockedBySpell ?? dict.spells.superiorPriority,
+                        });
+                      } else if (
+                        item.neverReachedReason === 'no-matching-scenario'
+                      ) {
+                        subLabel = formatMsg(
+                          dict.spells.noMatchingScenarioLabel,
+                          { min: item.minCreatures },
+                        );
+                      } else {
+                        subLabel = dict.spells.queueSaturatedLabel;
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={item.slotId}
+                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-[var(--thl-text)] truncate">
+                            {item.priority}º {item.spell.incantation}{' '}
+                            <span className="font-mono text-[11px] text-[var(--thl-text-muted)]">
+                              ({item.minCreatures}+)
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-[var(--thl-text-muted)] font-mono tabular-nums truncate">
+                            {subLabel}
+                          </p>
+                        </div>
+                        <span
+                          className={`font-mono tabular-nums font-semibold shrink-0 ${
+                            item.isStarved
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {formatNumber(item.damageSharePct, 1, locale)}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Scenario Breakdown when using weighted scenarios */}
+              {rtcMultiResult.scenarioBreakdown.length > 1 && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
+                    {dict.spells.scenarioBreakdownTitle}
+                  </span>
+                  <div className="divide-y divide-[var(--thl-border)] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3">
+                    {rtcMultiResult.scenarioBreakdown.map((sc) => (
+                      <div
+                        key={sc.id}
+                        className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-[var(--thl-text)] truncate">
+                            {getScenarioBandLabel(sc.id)} ·{' '}
+                            <span className="font-mono text-[11px] text-[var(--thl-accent)]">
+                              {formatNumber(sc.normalizedWeight * 100, 0, locale)}%
+                            </span>
+                          </p>
+                          {sc.topSpellIncantation && (
+                            <p className="text-[11px] text-[var(--thl-text-muted)] truncate">
+                              {sc.topSpellIncantation}
+                            </p>
+                          )}
+                        </div>
+                        <span className="font-mono tabular-nums text-[var(--thl-text)] shrink-0">
+                          {formatNumber(sc.dpsAoe, 0, locale)}{' '}
+                          {dict.spells.dpsUnit}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Opening Turns */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
+                  {dict.spells.timelineTitle}
+                </span>
+                <div className="divide-y divide-[var(--thl-border)] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3">
+                  {rtcMultiResult.timeline.slice(0, 6).map((ev, i) => (
+                    <div
+                      key={`${ev.timeSec}-${i}`}
+                      className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono tabular-nums text-[var(--thl-accent)] w-6 shrink-0">
+                          {ev.timeSec}s
+                        </span>
+                        <span
+                          className={`truncate ${
+                            ev.isIdle
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[var(--thl-text)]'
+                          }`}
+                        >
+                          {ev.isIdle
+                            ? dict.spells.waitingCooldown
+                            : ev.incantation}
+                        </span>
+                      </div>
+                      <span className="font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
+                        {ev.isIdle
+                          ? '—'
+                          : `${formatNumber(ev.damageAoe, 0, locale)} ${dict.spells.dmgUnit}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2.5 flex flex-col gap-2">
+              {fixedResult.turns.map((turn) => (
+                <div
+                  key={turn.turnIndex}
+                  className={`rounded-lg border px-3 py-2 text-xs ${
+                    turn.canCast
+                      ? 'bg-[var(--thl-bg)] border-[var(--thl-border)]'
+                      : 'bg-rose-500/10 border-rose-500/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono tabular-nums text-[11px] text-[var(--thl-text-muted)]">
+                    <span>
+                      {formatMsg(dict.spells.turnLabel, {
+                        turn: turn.turnIndex + 1,
+                      })}
+                    </span>
+                    <span>{formatNumber(turn.timeSec, 1, locale)}s</span>
+                  </div>
+                  <p className="font-medium text-[var(--thl-text)] truncate mt-0.5">
+                    {turn.spell.incantation}
+                  </p>
+                  <p
+                    className={`font-mono tabular-nums text-[11px] mt-0.5 ${
+                      turn.canCast
+                        ? 'text-[var(--thl-accent)]'
+                        : 'text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {turn.canCast
+                      ? `${formatNumber(turn.damageAoe, 0, locale)} ${dict.spells.dmgUnit} · CD ${turn.spell.cooldownSec}s`
+                      : formatMsg(dict.spells.blockedRemainingLabel, {
+                          remaining: formatNumber(
+                            turn.remainingCdSec,
+                            1,
+                            locale,
+                          ),
+                        })}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </details>
+      </div>
+    );
+  };
 
   const renderSortSelect = (id: string) => (
     <div className="flex items-center gap-2 shrink-0">
@@ -1395,16 +2174,22 @@ export function SpellDamageCalculator({
   };
 
   const buildCombatSimPayload = (): CombatSimPayload => ({
-    rotationMode,
+    rotationMode: effectiveRotationMode,
     humanDelaySec,
     aoeTargets: stats.aoeTargets,
     monsterMitigationPct: stats.monsterMitigationPct,
     creaturePresetId: selectedPresetId,
     elementSensitivities: stats.elementSensitivities,
-    rotationIds: rotationIds.slice(0, 10),
+    rotationIds: activeOrderedIds.slice(0, 10),
     runePrices: stats.runePrices,
     dpsAoe: Math.round(activeSimSummary.dpsAoe),
     totalGpPerHour: Math.round(activeSimSummary.totalGpPerHour),
+    manaGpPerHour: Math.round(activeSimSummary.manaGpPerHour),
+    runeGpPerHour: Math.round(activeSimSummary.runeGpPerHour),
+    characterSnapshot: extractCombatCharacterSnapshot(stats),
+    pullScenarioMode,
+    pullScenarios: normalizedPullScenarios,
+    rtcSlots: combinedSlots.slice(0, 10),
   });
 
   const handleSaveNewSim = async (title: string) => {
@@ -1429,19 +2214,129 @@ export function SpellDamageCalculator({
 
   const handleLoadSim = (sim: SavedSimulation) => {
     const p = sim.payload as CombatSimPayload;
+    const targetVocation = p.characterSnapshot?.vocation ?? stats.vocation;
     setSelectedSimId(sim.simId);
-    setRotationMode(p.rotationMode);
-    setHumanDelaySec(p.humanDelaySec);
-    setSelectedPresetId(p.creaturePresetId || '');
-    setManualRotationIds(
-      p.rotationIds.length > 0 ? p.rotationIds : null,
+
+    let nextManualRtc: CombatRotationDraft['manualRtcState'] = null;
+
+    if (Array.isArray(p.rtcSlots) && p.rtcSlots.length > 0) {
+      if (isRubinOt) {
+        const spellsFromSaved = p.rtcSlots
+          .filter((s) => s.kind === 'spell')
+          .slice(0, 5);
+        const runesFromSaved = p.rtcSlots
+          .filter((s) => s.kind === 'rune')
+          .slice(0, 2);
+
+        const paddedSpells: RtcPrioritySlot[] = [0, 1, 2, 3, 4].map((idx) => {
+          const item = spellsFromSaved[idx];
+          return item
+            ? { ...item, slotId: `spell-${idx + 1}`, kind: 'spell' }
+            : {
+                slotId: `spell-${idx + 1}`,
+                kind: 'spell',
+                spellId: 'none',
+                minCreatures: 1,
+                priority: idx + 1,
+              };
+        });
+        const paddedRunes: RtcPrioritySlot[] = [0, 1].map((idx) => {
+          const item = runesFromSaved[idx];
+          return item
+            ? { ...item, slotId: `rune-${idx + 1}`, kind: 'rune' }
+            : {
+                slotId: `rune-${idx + 1}`,
+                kind: 'rune',
+                spellId: 'none',
+                minCreatures: 2,
+                priority: 6 + idx,
+              };
+        });
+
+        nextManualRtc = {
+          isRubinOt: true,
+          spellSlots: paddedSpells,
+          runeSlots: paddedRunes,
+        };
+      } else {
+        const unified: RtcPrioritySlot[] = [0, 1, 2, 3].map((idx) => {
+          const item = p.rtcSlots?.[idx];
+          return item
+            ? { ...item, slotId: `slot-${idx + 1}`, priority: idx + 1 }
+            : {
+                slotId: `slot-${idx + 1}`,
+                kind: 'spell',
+                spellId: 'none',
+                minCreatures: 1,
+                priority: idx + 1,
+              };
+        });
+        nextManualRtc = {
+          isRubinOt: false,
+          spellSlots: unified,
+          runeSlots: [],
+        };
+      }
+    } else if (p.rotationIds.length > 0) {
+      const targetAoeRuneIds = new Set(
+        SPELL_CATALOG.filter(
+          (s) => s.vocation === targetVocation && Boolean(s.runeType) && s.isAoE,
+        ).map((s) => s.id),
+      );
+      if (isRubinOt) {
+        const spellsList = p.rotationIds.filter((id) => !targetAoeRuneIds.has(id));
+        const runesList = p.rotationIds.filter((id) => targetAoeRuneIds.has(id));
+        nextManualRtc = {
+          isRubinOt: true,
+          spellSlots: [0, 1, 2, 3, 4].map((idx) => ({
+            slotId: `spell-${idx + 1}`,
+            kind: 'spell',
+            spellId: spellsList[idx] ?? 'none',
+            minCreatures: 1,
+            priority: idx + 1,
+          })),
+          runeSlots: [0, 1].map((idx) => ({
+            slotId: `rune-${idx + 1}`,
+            kind: 'rune',
+            spellId: runesList[idx] ?? 'none',
+            minCreatures: 2,
+            priority: 6 + idx,
+          })),
+        };
+      } else {
+        nextManualRtc = {
+          isRubinOt: false,
+          spellSlots: [0, 1, 2, 3].map((idx) => ({
+            slotId: `slot-${idx + 1}`,
+            kind: 'spell',
+            spellId: p.rotationIds[idx] ?? 'none',
+            minCreatures: 1,
+            priority: idx + 1,
+          })),
+          runeSlots: [],
+        };
+      }
+    }
+
+    writeDraftPatch(
+      {
+        rotationMode: p.rotationMode,
+        humanDelaySec: p.humanDelaySec,
+        creaturePresetId: p.creaturePresetId || '',
+        manualRtcState: nextManualRtc,
+      },
+      targetVocation,
     );
+
     onChangeStats({
       ...stats,
+      ...(p.characterSnapshot ?? {}),
       aoeTargets: p.aoeTargets,
       monsterMitigationPct: p.monsterMitigationPct,
       elementSensitivities: { ...p.elementSensitivities },
       runePrices: { ...p.runePrices },
+      pullScenarioMode: p.pullScenarioMode ?? 'fixed',
+      pullScenarios: p.pullScenarios ?? DEFAULT_PULL_SCENARIOS.map((b) => ({ ...b })),
     });
   };
 
@@ -1492,7 +2387,12 @@ export function SpellDamageCalculator({
             [
               { id: 'attributes', label: dict.spells.mobileTabs.attributes },
               { id: 'spells', label: dict.spells.mobileTabs.spells },
-              { id: 'rtc', label: dict.spells.mobileTabs.rtc },
+              {
+                id: 'rtc',
+                label: isRubinOt
+                  ? dict.spells.mobileTabs.rtc
+                  : dict.spells.mobileTabs.fixed,
+              },
             ] as const
           ).map(({ id, label }) => {
             const active = mobileTab === id;
@@ -1531,9 +2431,21 @@ export function SpellDamageCalculator({
         {mobileTab === 'spells' && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-                {VOCATION_META[stats.vocation].label} ·{' '}
-                {dict.spells.levelShortPrefix} {stats.level}
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--thl-text-muted)] min-w-0">
+                <span className="relative w-5 h-5 rounded-sm overflow-hidden shrink-0 border border-[var(--thl-border)]">
+                  <Image
+                    src={VOCATION_META[stats.vocation].iconSrc}
+                    alt=""
+                    fill
+                    sizes="20px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </span>
+                <span className="truncate">
+                  {VOCATION_META[stats.vocation].label} ·{' '}
+                  {dict.spells.levelShortPrefix} {stats.level}
+                </span>
               </span>
               {renderSortSelect('m-spell-sort')}
             </div>
@@ -1653,13 +2565,25 @@ export function SpellDamageCalculator({
 
             <div className="mt-4 pt-4 border-t border-[var(--thl-border)] flex flex-col gap-3">
               <div className="flex items-center justify-between gap-4">
-                <span className="text-xs text-[var(--thl-text-muted)]">
-                  {VOCATION_META[stats.vocation].label} ·{' '}
-                  {dict.spells.levelShortPrefix} {stats.level} ·{' '}
-                  {stats.aoeTargets}{' '}
-                  {stats.aoeTargets === 1
-                    ? dict.common.targetSingular
-                    : dict.common.targetPlural}
+                <span className="inline-flex items-center gap-2 text-xs text-[var(--thl-text-muted)]">
+                  <span className="relative w-5 h-5 rounded-sm overflow-hidden shrink-0 border border-[var(--thl-border)]">
+                    <Image
+                      src={VOCATION_META[stats.vocation].iconSrc}
+                      alt=""
+                      fill
+                      sizes="20px"
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </span>
+                  <span>
+                    {VOCATION_META[stats.vocation].label} ·{' '}
+                    {dict.spells.levelShortPrefix} {stats.level} ·{' '}
+                    {formatNumber(weightedAvgTargets, pullScenarioMode === 'scenarios' ? 1 : 0, locale)}{' '}
+                    {Math.round(weightedAvgTargets) === 1
+                      ? dict.common.targetSingular
+                      : dict.common.targetPlural}
+                  </span>
                 </span>
                 {renderSortSelect('d-spell-sort')}
               </div>

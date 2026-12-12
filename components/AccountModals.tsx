@@ -263,7 +263,7 @@ export function PlansModal({
             </span>
             <span className="font-mono text-base font-semibold tabular-nums text-[var(--thl-text)]">
               {isSignedIn
-                ? `${simulationsCount} / ${plan.maxSimsPerTool * 3}`
+                ? `${simulationsCount} / ${plan.maxSimsPerTool * 4}`
                 : '0 / 0'}
             </span>
           </div>
@@ -508,7 +508,7 @@ export function CharacterEditorModal({
                 }
                 className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               >
-                {(['ms', 'ed', 'ek', 'rp'] as VocationId[]).map((v) => (
+                {(['ms', 'ed', 'ek', 'rp', 'em'] as VocationId[]).map((v) => (
                   <option key={v} value={v}>
                     {VOCATION_META[v].short} · {VOCATION_META[v].label}
                   </option>
@@ -566,9 +566,11 @@ export function CharacterEditorModal({
               >
                 {draft.vocation === 'ek'
                   ? dict.characters.skillLabelMelee
-                  : draft.vocation === 'rp'
-                    ? dict.characters.skillLabelDist
-                    : dict.characters.weaponAtkLabel}
+                  : draft.vocation === 'em'
+                    ? dict.characters.skillLabelFist
+                    : draft.vocation === 'rp'
+                      ? dict.characters.skillLabelDist
+                      : dict.characters.weaponAtkLabel}
               </label>
               <input
                 id="char-skill-input"
@@ -576,7 +578,7 @@ export function CharacterEditorModal({
                 min={1}
                 max={1000}
                 value={
-                  draft.vocation === 'ek'
+                  draft.vocation === 'ek' || draft.vocation === 'em'
                     ? draft.meleeSkill
                     : draft.vocation === 'rp'
                       ? draft.distanceSkill
@@ -584,7 +586,7 @@ export function CharacterEditorModal({
                 }
                 onChange={(e) => {
                   const val = Math.max(1, Number(e.target.value) || 1);
-                  if (draft.vocation === 'ek') {
+                  if (draft.vocation === 'ek' || draft.vocation === 'em') {
                     setDraft({ ...draft, meleeSkill: val });
                   } else if (draft.vocation === 'rp') {
                     setDraft({ ...draft, distanceSkill: val });

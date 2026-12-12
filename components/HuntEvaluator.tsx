@@ -21,6 +21,7 @@ import {
 import {
   type CharacterCombatStats,
   SPELL_CATALOG,
+  VOCATION_META,
   buildOptimalRotationIds,
   computeSpellDamage,
   simulateRtcCasterRotation,
@@ -33,9 +34,11 @@ import {
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
 import type {
+  CombatSimPayload,
   HuntSimPayload,
   SavedSimulation,
 } from '@/lib/firebase/workspaceSync';
+import { computeCombatSimulationElementShares } from '@/lib/realReports';
 import { CharacterBar } from '@/components/CharacterBar';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
 
@@ -51,6 +54,7 @@ interface HuntDraftState {
   huntMinutes: number;
   availableCapOz: number;
   supplyPotionId: string;
+  linkedCombatSimId?: string;
 }
 
 const DEFAULT_HUNT_DRAFT: HuntDraftState = {
@@ -62,6 +66,7 @@ const DEFAULT_HUNT_DRAFT: HuntDraftState = {
   huntMinutes: 120,
   availableCapOz: 3200,
   supplyPotionId: 'great-mana-potion',
+  linkedCombatSimId: undefined,
 };
 
 function subscribeDraft(cb: () => void) {
@@ -179,7 +184,27 @@ export function HuntEvaluator({
     return computePotionMetrics(activePotion).costPerMana ?? 0.56;
   }, [activePotion]);
 
+  const combatSims = useMemo(
+    () =>
+      simulations.filter(
+        (s): s is SavedSimulation<CombatSimPayload> => s.tool === 'combat',
+      ),
+    [simulations],
+  );
+
+  const linkedCombatSim = useMemo(() => {
+    if (!draft.linkedCombatSimId) return null;
+    return combatSims.find((s) => s.simId === draft.linkedCombatSimId) ?? null;
+  }, [combatSims, draft]);
+
   const combatSim = useMemo(() => {
+    if (linkedCombatSim) {
+      return computeCombatSimulationElementShares(
+        linkedCombatSim.payload,
+        potions,
+        combatStats,
+      );
+    }
     const vocSpells = SPELL_CATALOG.filter(
       (s) => s.vocation === combatStats.vocation,
     );
@@ -187,15 +212,26 @@ export function HuntEvaluator({
       computeSpellDamage(sp, combatStats, costPerManaGp),
     );
     const optimalIds = buildOptimalRotationIds(computed, combatStats);
-    return simulateRtcCasterRotation(optimalIds, computed);
-  }, [combatStats, costPerManaGp]);
+    const res = simulateRtcCasterRotation(optimalIds, computed);
+    return {
+      vocation: combatStats.vocation,
+      resolvedStats: combatStats,
+      hasCharacterSnapshot: true,
+      elementShares: [],
+      totalDamagePerHour: res.damagePerHourAoe,
+      dpsAoe: res.dpsAoe,
+      manaGpPerHour: res.manaGpPerHour,
+      runeGpPerHour: res.runeGpPerHour,
+      totalGpPerHour: res.totalGpPerHour,
+    };
+  }, [linkedCombatSim, potions, combatStats, costPerManaGp]);
 
   const evaluation = useMemo(
     () =>
       evaluateHuntSession({
         presetId: draft.presetId,
         huntName: draft.huntName,
-        vocation: combatStats.vocation,
+        vocation: combatSim.vocation,
         grossXpPerHourKk: draft.grossXpPerHourKk,
         grossLootPerHourGp: draft.grossLootPerHourGp,
         extraCostPerHourGp: draft.extraCostPerHourGp,
@@ -206,7 +242,7 @@ export function HuntEvaluator({
         runeCostPerHourGp: combatSim.runeGpPerHour,
         dpsAoe: combatSim.dpsAoe,
       }),
-    [draft, combatStats.vocation, activePotion, combatSim],
+    [draft, activePotion, combatSim],
   );
 
   const handleSelectPreset = (preset: HuntCreaturePreset, syncCombatMatrix: boolean) => {
@@ -233,7 +269,7 @@ export function HuntEvaluator({
   const buildCurrentPayload = (): HuntSimPayload => ({
     presetId: draft.presetId,
     huntName: draft.huntName.trim() || 'Custom Hunt',
-    vocation: combatStats.vocation,
+    vocation: combatSim.vocation,
     grossXpPerHourKk: draft.grossXpPerHourKk,
     grossLootPerHourGp: draft.grossLootPerHourGp,
     extraCostPerHourGp: draft.extraCostPerHourGp,
@@ -244,6 +280,7 @@ export function HuntEvaluator({
     dpsAoe: Math.round(combatSim.dpsAoe),
     netProfitPerHourGp: Math.round(evaluation.netProfitPerHourGp),
     costPer1kkXpGp: Math.round(evaluation.costPer1kkXpGp),
+    ...(linkedCombatSim ? { linkedCombatSimId: linkedCombatSim.simId } : {}),
   });
 
   const handleSaveNew = async (title: string) => {
@@ -284,6 +321,7 @@ export function HuntEvaluator({
       huntMinutes: p.huntMinutes,
       availableCapOz: p.availableCapOz,
       supplyPotionId: p.supplyPotionId,
+      linkedCombatSimId: p.linkedCombatSimId,
     });
   };
 
@@ -454,6 +492,44 @@ export function HuntEvaluator({
 
           {/* Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="hunt-combat-build-select"
+                className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
+              >
+                {dict.hunt.rotationSourceLabel}
+              </label>
+              <select
+                id="hunt-combat-build-select"
+                value={linkedCombatSim?.simId ?? ''}
+                onChange={(e) => {
+                  const nextSimId = e.target.value || undefined;
+                  const targetSim = nextSimId
+                    ? combatSims.find((s) => s.simId === nextSimId)
+                    : undefined;
+                  const snapPotionId =
+                    targetSim?.payload.characterSnapshot?.referenceManaPotionId;
+                  const validSnapPotion =
+                    snapPotionId && manaPotions.some((p) => p.id === snapPotionId)
+                      ? snapPotionId
+                      : draft.supplyPotionId;
+                  writeDraft({
+                    ...draft,
+                    linkedCombatSimId: nextSimId,
+                    supplyPotionId: validSnapPotion,
+                  });
+                }}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+              >
+                <option value="">{dict.hunt.rotationSourceAuto}</option>
+                {combatSims.map((sim) => (
+                  <option key={sim.simId} value={sim.simId}>
+                    {sim.title} ({sim.summaryMetric})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="sm:col-span-2">
               <label
                 htmlFor="hunt-name-input"
@@ -668,11 +744,40 @@ export function HuntEvaluator({
           </div>
 
           <div className="pt-2 border-t border-[var(--thl-border)] flex flex-col gap-2.5">
-            <p className="text-xs text-[var(--thl-text-muted)]">
-              {formatMsg(dict.hunt.rotationSourceNote, {
-                dps: formatNumber(Math.round(combatSim.dpsAoe), 0, locale),
-              })}
-            </p>
+            {linkedCombatSim ? (
+              <div className="flex flex-col gap-1 text-xs text-[var(--thl-text-muted)]">
+                <p className="text-[var(--thl-text)] font-medium">
+                  {formatMsg(dict.hunt.rotationSourceLinkedNote, {
+                    title: linkedCombatSim.title,
+                    dps: formatNumber(Math.round(combatSim.dpsAoe), 0, locale),
+                    cost: formatGpCompact(combatSim.totalGpPerHour, locale),
+                  })}
+                </p>
+                <p className="font-mono text-[11px] tabular-nums">
+                  {VOCATION_META[combatSim.vocation].short} · Lv{' '}
+                  {combatSim.resolvedStats.level} ·{' '}
+                  {combatSim.vocation === 'ek'
+                    ? `Skill ${combatSim.resolvedStats.meleeSkill}`
+                    : combatSim.vocation === 'rp'
+                      ? `Dist ${combatSim.resolvedStats.distanceSkill} / ML ${combatSim.resolvedStats.magicLevel}`
+                      : combatSim.vocation === 'em'
+                        ? `Fist ${combatSim.resolvedStats.meleeSkill} / ML ${combatSim.resolvedStats.magicLevel}`
+                        : `ML ${combatSim.resolvedStats.magicLevel}`}{' '}
+                  · Crit {combatSim.resolvedStats.critChancePct}%
+                </p>
+                <p className="text-[11px]">
+                  {combatSim.hasCharacterSnapshot
+                    ? dict.hunt.rotationSnapshotBadge
+                    : dict.hunt.rotationFallbackBadge}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--thl-text-muted)]">
+                {formatMsg(dict.hunt.rotationSourceNote, {
+                  dps: formatNumber(Math.round(combatSim.dpsAoe), 0, locale),
+                })}
+              </p>
+            )}
             <button
               type="button"
               onClick={onOpenCombat}

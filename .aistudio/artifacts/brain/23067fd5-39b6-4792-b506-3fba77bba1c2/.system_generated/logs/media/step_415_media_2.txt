@@ -1,0 +1,23 @@
+Suplies
+Gold Value: 17569
+Per Hour: 75343
+
+Brown Mushrooms: 3
+Burst Arrow: 203
+Great Mana Potion: 74
+Avalanche Rune: 69
+
+- - - - -
+Damage
+Total: 184776
+Max DPS: 3578
+All Time High: 511
+Damage Types:
+Physical: 74167
+Holy: 91774
+Ice: 18835
+
+Healing
+Total: 17868
+Max-HPS: 670
+All Time High: 438

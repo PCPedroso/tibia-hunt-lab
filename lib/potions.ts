@@ -2,7 +2,7 @@ import type { LocaleId } from '@/lib/i18n/types';
 
 export type PotionCategory = 'mana' | 'health' | 'spirit';
 
-export type VocationKey = 'all' | 'mage' | 'knight' | 'paladin';
+export type VocationKey = 'all' | 'mage' | 'knight' | 'paladin' | 'monk';
 
 export interface PotionItem {
   id: string;
@@ -11,7 +11,7 @@ export interface PotionItem {
   category: PotionCategory;
   minLevel: number;
   vocations: string[];
-  vocationTags: ('mage' | 'knight' | 'paladin')[];
+  vocationTags: ('mage' | 'knight' | 'paladin' | 'monk')[];
   priceGp: number;
   manaMin: number;
   manaMax: number;
@@ -43,7 +43,7 @@ export const DEFAULT_POTIONS: PotionItem[] = [
     category: 'mana',
     minLevel: 1,
     vocations: ['Todas as vocações'],
-    vocationTags: ['mage', 'knight', 'paladin'],
+    vocationTags: ['mage', 'knight', 'paladin', 'monk'],
     priceGp: 56,
     manaMin: 70,
     manaMax: 130,
@@ -58,8 +58,8 @@ export const DEFAULT_POTIONS: PotionItem[] = [
     shortName: 'SMP',
     category: 'mana',
     minLevel: 50,
-    vocations: ['Sorcerer', 'Druid', 'Paladin'],
-    vocationTags: ['mage', 'paladin'],
+    vocations: ['Sorcerer', 'Druid', 'Paladin', 'Monk'],
+    vocationTags: ['mage', 'paladin', 'monk'],
     priceGp: 108,
     manaMin: 115,
     manaMax: 185,
@@ -109,7 +109,7 @@ export const DEFAULT_POTIONS: PotionItem[] = [
     category: 'health',
     minLevel: 1,
     vocations: ['Todas as vocações'],
-    vocationTags: ['mage', 'knight', 'paladin'],
+    vocationTags: ['mage', 'knight', 'paladin', 'monk'],
     priceGp: 50,
     manaMin: 0,
     manaMax: 0,
@@ -190,15 +190,15 @@ export const DEFAULT_POTIONS: PotionItem[] = [
     shortName: 'GSP',
     category: 'spirit',
     minLevel: 80,
-    vocations: ['Paladin'],
-    vocationTags: ['paladin'],
+    vocations: ['Paladin', 'Monk'],
+    vocationTags: ['paladin', 'monk'],
     priceGp: 228,
     manaMin: 100,
     manaMax: 200,
     hpMin: 250,
     hpMax: 350,
     weightOz: 3.1,
-    notes: 'Recupera vida e mana no mesmo turno para Paladins.',
+    notes: 'Recupera vida e mana no mesmo turno para Paladins e Monks.',
   },
   {
     id: 'ultimate-spirit-potion',
@@ -206,15 +206,15 @@ export const DEFAULT_POTIONS: PotionItem[] = [
     shortName: 'USP',
     category: 'spirit',
     minLevel: 130,
-    vocations: ['Paladin'],
-    vocationTags: ['paladin'],
+    vocations: ['Paladin', 'Monk'],
+    vocationTags: ['paladin', 'monk'],
     priceGp: 488,
     manaMin: 140,
     manaMax: 250,
     hpMin: 400,
     hpMax: 600,
     weightOz: 3.1,
-    notes: 'Sustain máximo híbrido em hunts de alto dano.',
+    notes: 'Sustain máximo híbrido em hunts de alto dano para Paladins e Monks.',
   },
 ];
 

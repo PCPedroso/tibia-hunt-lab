@@ -69,7 +69,7 @@ export function AddCustomPotionModal({
       category,
       minLevel: Math.max(1, minLevel),
       vocations: [dict.supplies.vocationCustom],
-      vocationTags: ['mage', 'knight', 'paladin'],
+      vocationTags: ['mage', 'knight', 'paladin', 'monk'],
       priceGp: Math.max(0, priceGp),
       manaMin: Math.max(0, manaMin),
       manaMax: Math.max(0, manaMax),

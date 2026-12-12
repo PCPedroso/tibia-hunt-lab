@@ -69,6 +69,7 @@ export function CalculationSources() {
     { id: 'ed', label: VOCATION_META.ed.short },
     { id: 'ek', label: VOCATION_META.ek.short },
     { id: 'rp', label: VOCATION_META.rp.short },
+    { id: 'em', label: VOCATION_META.em.short },
   ];
 
   const detailedEquations = [
@@ -136,7 +137,7 @@ export function CalculationSources() {
         {/* Vocation Filter + Stackable Audit Cards */}
         <section className="flex flex-col gap-3">
           <div
-            className="grid grid-cols-5 gap-1.5"
+            className="grid grid-cols-3 sm:grid-cols-6 gap-1.5"
             role="group"
             aria-label={dict.sources.filterAria}
           >

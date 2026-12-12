@@ -1,0 +1,25 @@
+Session data: From 2026-12-11, 21:06:21 to 2026-12-11, 21:19:52
+Session length: 00:13h
+Raw XP Gain: 145.000
+XP Gain: 4.350.000
+XP/h: 19.315.615
+Raw XP/h: 643.853
+Loot: 60.440
+Supplies: 26.955
+Balance: 33.485
+Damage: 239.767
+Damage/h: 239.767
+Healing: 23.340
+Healing/h: 23.340
+Killed Monsters: 
+	290x Stonerefiner
+Looted Items: 
+	87x coal
+	76x glob of acid slime
+	43x half-digested stones
+	371x platinum coin
+	46x poisonous slime
+	131x rare earth
+	52x stonerefiner's skull
+	
+	

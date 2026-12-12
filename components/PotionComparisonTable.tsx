@@ -189,6 +189,7 @@ export function PotionComparisonTable({
                   { id: 'mage', label: 'MS / ED' },
                   { id: 'knight', label: 'EK' },
                   { id: 'paladin', label: 'RP' },
+                  { id: 'monk', label: 'EM' },
                 ] as const
               ).map((voc) => (
                 <button

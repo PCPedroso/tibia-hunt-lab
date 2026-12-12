@@ -21,9 +21,14 @@ import { DEFAULT_POTIONS, type PotionItem } from '@/lib/potions';
 import {
   type CharacterCombatStats,
   DEFAULT_COMBAT_STATS,
+  DEFAULT_PULL_SCENARIOS,
   type ElementSensitivities,
   type ElementalWeaponType,
   type KnightWeaponMode,
+  type PullScenarioBand,
+  type PullScenarioId,
+  type PullScenarioMode,
+  type RtcPrioritySlot,
   type RunePrices,
   type VocationId,
 } from '@/lib/spells';
@@ -39,6 +44,12 @@ import {
   characterFromCombatStats,
   type CharacterProfile,
 } from '@/lib/characters';
+import {
+  ANALYSER_ELEMENTS,
+  type AnalyserElementType,
+  type AnalyserExtraData,
+  type RealHuntReport,
+} from '@/lib/realReports';
 
 export interface SyncedUiPrefs {
   theme: ThemeId;
@@ -74,7 +85,7 @@ export interface SyncReconcileResult {
   source: 'created-from-local' | 'merged' | 'cloud-loaded';
 }
 
-export type SimulationTool = 'supplies' | 'combat' | 'hunt';
+export type SimulationTool = 'supplies' | 'combat' | 'hunt' | 'reports';
 
 export interface SuppliesSimPayload {
   calcPotionId: string;
@@ -89,6 +100,22 @@ export interface SuppliesSimPayload {
   simPotionBId: string;
 }
 
+export interface CombatCharacterSnapshot {
+  vocation: VocationId;
+  level: number;
+  magicLevel: number;
+  meleeSkill: number;
+  distanceSkill: number;
+  weaponAttack: number;
+  knightWeaponMode: KnightWeaponMode;
+  knightWeaponElement: ElementalWeaponType;
+  critChancePct: number;
+  critExtraDmgPct: number;
+  wheelBonusPct: number;
+  serverMultiplierPct: number;
+  referenceManaPotionId: string;
+}
+
 export interface CombatSimPayload {
   rotationMode: 'rtc' | 'fixed';
   humanDelaySec: number;
@@ -100,6 +127,12 @@ export interface CombatSimPayload {
   runePrices: RunePrices;
   dpsAoe: number;
   totalGpPerHour: number;
+  manaGpPerHour?: number;
+  runeGpPerHour?: number;
+  characterSnapshot?: CombatCharacterSnapshot;
+  pullScenarioMode?: PullScenarioMode;
+  pullScenarios?: PullScenarioBand[];
+  rtcSlots?: RtcPrioritySlot[];
 }
 
 export interface HuntSimPayload {
@@ -116,10 +149,11 @@ export interface HuntSimPayload {
   dpsAoe: number;
   netProfitPerHourGp: number;
   costPer1kkXpGp: number;
+  linkedCombatSimId?: string;
 }
 
 export interface SavedSimulation<
-  TPayload = SuppliesSimPayload | CombatSimPayload | HuntSimPayload,
+  TPayload = SuppliesSimPayload | CombatSimPayload | HuntSimPayload | RealHuntReport,
 > {
   simId: string; // `${tool}_${slotIndex}`
   tool: SimulationTool;
@@ -140,7 +174,7 @@ const VALID_THEMES: ThemeId[] = [
 ];
 const VALID_SERVERS: ServerPresetId[] = ['global', 'rubinot', 'custom'];
 const VALID_LOCALES: LocaleId[] = ['pt-BR', 'en-US', 'es-ES'];
-const VALID_VOCATIONS: VocationId[] = ['ms', 'ed', 'ek', 'rp'];
+const VALID_VOCATIONS: VocationId[] = ['ms', 'ed', 'ek', 'rp', 'em'];
 const VALID_WEAPON_MODES: KnightWeaponMode[] = [
   'physical',
   'elemental-100',
@@ -194,31 +228,75 @@ function sanitizeRunePrices(runesInput: Partial<RunePrices> | undefined): RunePr
   };
 }
 
+const VALID_SCENARIO_IDS: PullScenarioId[] = ['7plus', '4to6', '2to4', 'single'];
+
+function sanitizePullScenarios(
+  input: PullScenarioBand[] | undefined,
+): PullScenarioBand[] {
+  const byId = new Map(
+    (Array.isArray(input) ? input : [])
+      .filter((b) => b && VALID_SCENARIO_IDS.includes(b.id))
+      .map((b) => [b.id, b]),
+  );
+
+  return DEFAULT_PULL_SCENARIOS.map((def) => {
+    const item = byId.get(def.id);
+    if (!item) return { ...def };
+    return {
+      id: def.id,
+      targetCount: Math.round(clampNum(item.targetCount, def.targetCount, 1, 20)),
+      weightPct: Math.round(clampNum(item.weightPct, def.weightPct, 0, 100)),
+    };
+  });
+}
+
+function sanitizeRtcPrioritySlots(
+  input: RtcPrioritySlot[] | undefined,
+): RtcPrioritySlot[] {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 10).map((s, idx) => ({
+    slotId: String(s?.slotId || `slot-${idx + 1}`).slice(0, 24),
+    kind: s?.kind === 'rune' ? 'rune' : 'spell',
+    spellId: String(s?.spellId || 'none').slice(0, 80),
+    minCreatures: Math.round(clampNum(s?.minCreatures, 1, 1, 20)),
+    priority: Math.round(clampNum(s?.priority, idx + 1, 1, 10)),
+  }));
+}
+
 function sanitizePotionItem(item: PotionItem): PotionItem {
   const validCategory =
     item.category === 'mana' || item.category === 'health' || item.category === 'spirit'
       ? item.category
       : 'mana';
 
-  const rawVocations =
-    Array.isArray(item.vocations) && item.vocations.length > 0
-      ? item.vocations
-          .slice(0, 10)
-          .map((v) => String(v).trim().slice(0, 60))
-          .filter(Boolean)
-      : ['Todas as vocações'];
+  const itemId = String(item.id || `potion-${Date.now()}`).slice(0, 80);
+  const builtin = !item.isCustom
+    ? DEFAULT_POTIONS.find((d) => d.id === itemId)
+    : undefined;
 
-  const rawTags = Array.isArray(item.vocationTags)
-    ? item.vocationTags
-        .filter(
-          (t): t is 'mage' | 'knight' | 'paladin' =>
-            t === 'mage' || t === 'knight' || t === 'paladin',
-        )
-        .slice(0, 4)
-    : [];
+  const rawVocations =
+    builtin
+      ? [...builtin.vocations]
+      : Array.isArray(item.vocations) && item.vocations.length > 0
+        ? item.vocations
+            .slice(0, 10)
+            .map((v) => String(v).trim().slice(0, 60))
+            .filter(Boolean)
+        : ['Todas as vocações'];
+
+  const rawTags = builtin
+    ? [...builtin.vocationTags]
+    : Array.isArray(item.vocationTags)
+      ? item.vocationTags
+          .filter(
+            (t): t is 'mage' | 'knight' | 'paladin' | 'monk' =>
+              t === 'mage' || t === 'knight' || t === 'paladin' || t === 'monk',
+          )
+          .slice(0, 4)
+      : [];
 
   const sanitized: PotionItem = {
-    id: String(item.id || `potion-${Date.now()}`).slice(0, 80),
+    id: itemId,
     name: String(item.name || 'Custom Potion').slice(0, 80),
     shortName: String(item.shortName || 'CP').slice(0, 16),
     category: validCategory,
@@ -297,6 +375,8 @@ export function sanitizeCombatStats(
       s.referenceManaPotionId || base.referenceManaPotionId,
     ).slice(0, 80),
     runePrices: sanitizeRunePrices(s.runePrices),
+    pullScenarioMode: s.pullScenarioMode === 'scenarios' ? 'scenarios' : 'fixed',
+    pullScenarios: sanitizePullScenarios(s.pullScenarios),
   };
 }
 
@@ -382,8 +462,71 @@ function sanitizeSuppliesPayload(p: SuppliesSimPayload): SuppliesSimPayload {
   };
 }
 
-function sanitizeCombatSimPayload(p: CombatSimPayload): CombatSimPayload {
+export function extractCombatCharacterSnapshot(
+  stats: CharacterCombatStats,
+): CombatCharacterSnapshot {
   return {
+    vocation: stats.vocation,
+    level: stats.level,
+    magicLevel: stats.magicLevel,
+    meleeSkill: stats.meleeSkill,
+    distanceSkill: stats.distanceSkill,
+    weaponAttack: stats.weaponAttack,
+    knightWeaponMode: stats.knightWeaponMode,
+    knightWeaponElement: stats.knightWeaponElement,
+    critChancePct: stats.critChancePct,
+    critExtraDmgPct: stats.critExtraDmgPct,
+    wheelBonusPct: stats.wheelBonusPct,
+    serverMultiplierPct: stats.serverMultiplierPct,
+    referenceManaPotionId: stats.referenceManaPotionId,
+  };
+}
+
+function sanitizeCombatCharacterSnapshot(
+  cs: Partial<CombatCharacterSnapshot> | undefined,
+): CombatCharacterSnapshot {
+  const base = DEFAULT_COMBAT_STATS;
+  const s = cs ?? {};
+  const vocation = VALID_VOCATIONS.includes(s.vocation as VocationId)
+    ? (s.vocation as VocationId)
+    : base.vocation;
+  const knightWeaponMode = VALID_WEAPON_MODES.includes(
+    s.knightWeaponMode as KnightWeaponMode,
+  )
+    ? (s.knightWeaponMode as KnightWeaponMode)
+    : base.knightWeaponMode;
+  const knightWeaponElement = VALID_WEAPON_ELEMENTS.includes(
+    s.knightWeaponElement as ElementalWeaponType,
+  )
+    ? (s.knightWeaponElement as ElementalWeaponType)
+    : base.knightWeaponElement;
+
+  return {
+    vocation,
+    level: clampNum(s.level, base.level, 1, 5000),
+    magicLevel: clampNum(s.magicLevel, base.magicLevel, 0, 1000),
+    meleeSkill: clampNum(s.meleeSkill, base.meleeSkill, 1, 1000),
+    distanceSkill: clampNum(s.distanceSkill, base.distanceSkill, 1, 1000),
+    weaponAttack: clampNum(s.weaponAttack, base.weaponAttack, 1, 500),
+    knightWeaponMode,
+    knightWeaponElement,
+    critChancePct: clampNum(s.critChancePct, base.critChancePct, 0, 100),
+    critExtraDmgPct: clampNum(s.critExtraDmgPct, base.critExtraDmgPct, 0, 500),
+    wheelBonusPct: clampNum(s.wheelBonusPct, base.wheelBonusPct, 0, 500),
+    serverMultiplierPct: clampNum(
+      s.serverMultiplierPct,
+      base.serverMultiplierPct,
+      1,
+      10_000,
+    ),
+    referenceManaPotionId: String(
+      s.referenceManaPotionId || base.referenceManaPotionId,
+    ).slice(0, 80),
+  };
+}
+
+function sanitizeCombatSimPayload(p: CombatSimPayload): CombatSimPayload {
+  const clean: CombatSimPayload = {
     rotationMode: p.rotationMode === 'fixed' ? 'fixed' : 'rtc',
     humanDelaySec: clampNum(p.humanDelaySec, 0, 0, 5),
     aoeTargets: clampNum(p.aoeTargets, 8, 1, 50),
@@ -397,11 +540,30 @@ function sanitizeCombatSimPayload(p: CombatSimPayload): CombatSimPayload {
     dpsAoe: clampNum(p.dpsAoe, 0, 0, 100_000_000),
     totalGpPerHour: clampNum(p.totalGpPerHour, 0, 0, 1_000_000_000),
   };
+  if (typeof p.manaGpPerHour === 'number' && Number.isFinite(p.manaGpPerHour)) {
+    clean.manaGpPerHour = clampNum(p.manaGpPerHour, 0, 0, 1_000_000_000);
+  }
+  if (typeof p.runeGpPerHour === 'number' && Number.isFinite(p.runeGpPerHour)) {
+    clean.runeGpPerHour = clampNum(p.runeGpPerHour, 0, 0, 1_000_000_000);
+  }
+  if (p.characterSnapshot && typeof p.characterSnapshot === 'object') {
+    clean.characterSnapshot = sanitizeCombatCharacterSnapshot(p.characterSnapshot);
+  }
+  if (p.pullScenarioMode === 'scenarios' || p.pullScenarioMode === 'fixed') {
+    clean.pullScenarioMode = p.pullScenarioMode;
+  }
+  if (Array.isArray(p.pullScenarios) && p.pullScenarios.length > 0) {
+    clean.pullScenarios = sanitizePullScenarios(p.pullScenarios);
+  }
+  if (Array.isArray(p.rtcSlots) && p.rtcSlots.length > 0) {
+    clean.rtcSlots = sanitizeRtcPrioritySlots(p.rtcSlots);
+  }
+  return clean;
 }
 
 function sanitizeHuntSimPayload(p: HuntSimPayload): HuntSimPayload {
   const voc = VALID_VOCATIONS.includes(p.vocation) ? p.vocation : 'ms';
-  return {
+  const clean: HuntSimPayload = {
     presetId: String(p.presetId || '').slice(0, 60),
     huntName: String(p.huntName || 'Custom Hunt').trim().slice(0, 60) || 'Custom Hunt',
     vocation: voc,
@@ -416,11 +578,147 @@ function sanitizeHuntSimPayload(p: HuntSimPayload): HuntSimPayload {
     netProfitPerHourGp: clampNum(p.netProfitPerHourGp, 0, -1_000_000_000, 1_000_000_000),
     costPer1kkXpGp: clampNum(p.costPer1kkXpGp, 0, 0, 1_000_000_000),
   };
+  if (typeof p.linkedCombatSimId === 'string' && p.linkedCombatSimId.trim().length > 0) {
+    clean.linkedCombatSimId = p.linkedCombatSimId.trim().slice(0, 40);
+  }
+  return clean;
+}
+
+function sanitizeReportSimPayload(p: RealHuntReport): RealHuntReport {
+  const killedMonsters = Array.isArray(p.killedMonsters)
+    ? p.killedMonsters.slice(0, 120).map((m) => ({
+        name: String(m?.name || '').trim().slice(0, 80),
+        count: Math.round(clampNum(m?.count, 0, 0, 100_000_000)),
+      }))
+    : [];
+  const lootedItems = Array.isArray(p.lootedItems)
+    ? p.lootedItems.slice(0, 200).map((item) => ({
+        name: String(item?.name || '').trim().slice(0, 80),
+        count: Math.round(clampNum(item?.count, 0, 0, 100_000_000)),
+      }))
+    : [];
+
+  const clean: RealHuntReport = {
+    id: String(p.id || `rep_${Date.now()}`).slice(0, 80),
+    title: String(p.title || 'Hunt Session').trim().slice(0, 60) || 'Hunt Session',
+    sourceFormat: p.sourceFormat === 'txt' ? 'txt' : 'json',
+    sessionStart: String(p.sessionStart || '').slice(0, 40),
+    sessionEnd: String(p.sessionEnd || '').slice(0, 40),
+    sessionLengthRaw: String(p.sessionLengthRaw || '').slice(0, 24),
+    durationSeconds: Math.round(clampNum(p.durationSeconds, 600, 1, 86400)),
+    rawXpGain: Math.round(clampNum(p.rawXpGain, 0, 0, 100_000_000_000)),
+    xpGain: Math.round(clampNum(p.xpGain, 0, 0, 100_000_000_000)),
+    xpHourGame: Math.round(clampNum(p.xpHourGame, 0, 0, 100_000_000_000)),
+    rawXpHourGame: Math.round(clampNum(p.rawXpHourGame, 0, 0, 100_000_000_000)),
+    loot: Math.round(clampNum(p.loot, 0, 0, 10_000_000_000)),
+    supplies: Math.round(clampNum(p.supplies, 0, 0, 10_000_000_000)),
+    balance: Math.round(clampNum(p.balance, 0, -10_000_000_000, 10_000_000_000)),
+    damage: Math.round(clampNum(p.damage, 0, 0, 100_000_000_000)),
+    damageHourGame: Math.round(clampNum(p.damageHourGame, 0, 0, 100_000_000_000)),
+    healing: Math.round(clampNum(p.healing, 0, 0, 100_000_000_000)),
+    healingHourGame: Math.round(clampNum(p.healingHourGame, 0, 0, 100_000_000_000)),
+    killedMonsters,
+    lootedItems,
+    createdAtMs: Math.round(clampNum(p.createdAtMs, Date.now(), 0, 9_999_999_999_999)),
+  };
+
+  if (p.vocation && VALID_VOCATIONS.includes(p.vocation)) {
+    clean.vocation = p.vocation;
+  }
+  if (p.characterSlotId) {
+    clean.characterSlotId = sanitizeSlotRef(p.characterSlotId);
+  }
+  if (p.characterName) {
+    clean.characterName = String(p.characterName).trim().slice(0, 40);
+  }
+  if (p.linkedCombatSimId) {
+    clean.linkedCombatSimId = String(p.linkedCombatSimId).trim().slice(0, 40);
+  }
+  if (p.linkedHuntSimId) {
+    clean.linkedHuntSimId = String(p.linkedHuntSimId).trim().slice(0, 40);
+  }
+  if (p.linkedCombatSnapshot && typeof p.linkedCombatSnapshot === 'object') {
+    clean.linkedCombatSnapshot = sanitizeCombatSimPayload(p.linkedCombatSnapshot);
+  }
+  if (typeof p.linkedCombatTitle === 'string' && p.linkedCombatTitle.trim().length > 0) {
+    clean.linkedCombatTitle = p.linkedCombatTitle.trim().slice(0, 80);
+  }
+  if (typeof p.linkedCombatChanged === 'boolean') {
+    clean.linkedCombatChanged = p.linkedCombatChanged;
+  }
+  if (p.customItemPrices && typeof p.customItemPrices === 'object') {
+    const cleanPrices: Record<string, number> = {};
+    for (const [k, v] of Object.entries(p.customItemPrices).slice(0, 40)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanPrices[k.slice(0, 60)] = clampNum(v, 0, 0, 100_000_000);
+      }
+    }
+    if (Object.keys(cleanPrices).length > 0) {
+      clean.customItemPrices = cleanPrices;
+    }
+  }
+  if (p.analyserExtra && typeof p.analyserExtra === 'object') {
+    const e = p.analyserExtra;
+    const damageByElement: Partial<Record<AnalyserElementType, number>> = {};
+    if (e.damageByElement && typeof e.damageByElement === 'object') {
+      for (const el of ANALYSER_ELEMENTS) {
+        const val = e.damageByElement[el];
+        if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          damageByElement[el] = Math.round(clampNum(val, 0, 0, 100_000_000_000));
+        }
+      }
+    }
+    const cleanExtra: AnalyserExtraData = {
+      suppliesUsed: Array.isArray(e.suppliesUsed)
+        ? e.suppliesUsed
+            .slice(0, 40)
+            .map((s) => ({
+              name: String(s?.name || '').trim().slice(0, 60),
+              count: Math.round(clampNum(s?.count, 0, 0, 10_000_000)),
+            }))
+            .filter((s) => s.name.length > 0 && s.count > 0)
+        : [],
+      damageByElement,
+    };
+    if (typeof e.goldValue === 'number' && Number.isFinite(e.goldValue)) {
+      cleanExtra.goldValue = Math.round(clampNum(e.goldValue, 0, 0, 10_000_000_000));
+    }
+    if (typeof e.perHour === 'number' && Number.isFinite(e.perHour)) {
+      cleanExtra.perHour = Math.round(clampNum(e.perHour, 0, 0, 10_000_000_000));
+    }
+    if (typeof e.damageTotal === 'number' && Number.isFinite(e.damageTotal)) {
+      cleanExtra.damageTotal = Math.round(clampNum(e.damageTotal, 0, 0, 100_000_000_000));
+    }
+    if (typeof e.maxDps === 'number' && Number.isFinite(e.maxDps)) {
+      cleanExtra.maxDps = Math.round(clampNum(e.maxDps, 0, 0, 100_000_000));
+    }
+    if (typeof e.allTimeHighDamage === 'number' && Number.isFinite(e.allTimeHighDamage)) {
+      cleanExtra.allTimeHighDamage = Math.round(clampNum(e.allTimeHighDamage, 0, 0, 100_000_000));
+    }
+    if (typeof e.healingTotal === 'number' && Number.isFinite(e.healingTotal)) {
+      cleanExtra.healingTotal = Math.round(clampNum(e.healingTotal, 0, 0, 100_000_000_000));
+    }
+    if (typeof e.maxHps === 'number' && Number.isFinite(e.maxHps)) {
+      cleanExtra.maxHps = Math.round(clampNum(e.maxHps, 0, 0, 100_000_000));
+    }
+    if (typeof e.allTimeHighHealing === 'number' && Number.isFinite(e.allTimeHighHealing)) {
+      cleanExtra.allTimeHighHealing = Math.round(clampNum(e.allTimeHighHealing, 0, 0, 100_000_000));
+    }
+    if (e.sourceMode === 'text' || e.sourceMode === 'manual' || e.sourceMode === 'ocr') {
+      cleanExtra.sourceMode = e.sourceMode;
+    }
+    clean.analyserExtra = cleanExtra;
+  }
+
+  return clean;
 }
 
 export function sanitizeSavedSimulation(sim: SavedSimulation): SavedSimulation {
   const tool: SimulationTool =
-    sim.tool === 'supplies' || sim.tool === 'combat' || sim.tool === 'hunt'
+    sim.tool === 'supplies' ||
+    sim.tool === 'combat' ||
+    sim.tool === 'hunt' ||
+    sim.tool === 'reports'
       ? sim.tool
       : 'hunt';
   const slotIndex = Math.round(clampNum(sim.slotIndex, 1, 1, 100));
@@ -429,7 +727,9 @@ export function sanitizeSavedSimulation(sim: SavedSimulation): SavedSimulation {
       ? sanitizeSuppliesPayload(sim.payload as SuppliesSimPayload)
       : tool === 'combat'
         ? sanitizeCombatSimPayload(sim.payload as CombatSimPayload)
-        : sanitizeHuntSimPayload(sim.payload as HuntSimPayload);
+        : tool === 'reports'
+          ? sanitizeReportSimPayload(sim.payload as RealHuntReport)
+          : sanitizeHuntSimPayload(sim.payload as HuntSimPayload);
 
   return {
     simId: `${tool}_${slotIndex}`,
@@ -579,6 +879,15 @@ function mergeCombatStats(
     aoeTargets: pick('aoeTargets'),
     referenceManaPotionId: pick('referenceManaPotionId'),
     runePrices,
+    pullScenarioMode:
+      (local.pullScenarioMode ?? 'fixed') !== (def.pullScenarioMode ?? 'fixed')
+        ? local.pullScenarioMode
+        : remote.pullScenarioMode,
+    pullScenarios:
+      JSON.stringify(local.pullScenarios ?? DEFAULT_PULL_SCENARIOS) !==
+      JSON.stringify(def.pullScenarios ?? DEFAULT_PULL_SCENARIOS)
+        ? local.pullScenarios
+        : remote.pullScenarios,
   });
 }
 
@@ -792,7 +1101,11 @@ export async function loadUserSimulations(uid: string): Promise<SavedSimulation[
           characterSlotId: String(d.characterSlotId ?? 'slot_1'),
           characterName: String(d.characterName ?? ''),
           summaryMetric: String(d.summaryMetric ?? ''),
-          payload: d.payload as SuppliesSimPayload | CombatSimPayload | HuntSimPayload,
+          payload: d.payload as
+            | SuppliesSimPayload
+            | CombatSimPayload
+            | HuntSimPayload
+            | RealHuntReport,
           updatedAtMs:
             updatedTs && typeof updatedTs.toMillis === 'function'
               ? updatedTs.toMillis()

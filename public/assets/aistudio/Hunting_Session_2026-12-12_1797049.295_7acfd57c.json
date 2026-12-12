@@ -1,0 +1,52 @@
+{
+  "Balance": "29,271",
+  "Damage": "184,776",
+  "DamageHour": "184,776",
+  "Healing": "17,868",
+  "HealingHour": "17,868",
+  "KilledMonsters": [
+    {
+      "Count": 224,
+      "Name": "Stonerefiner"
+    }
+  ],
+  "Loot": "46,830",
+  "LootedItems": [
+    {
+      "Count": 62,
+      "Name": "coal"
+    },
+    {
+      "Count": 58,
+      "Name": "glob of acid slime"
+    },
+    {
+      "Count": 28,
+      "Name": "half-digested stones"
+    },
+    {
+      "Count": 285,
+      "Name": "platinum coin"
+    },
+    {
+      "Count": 44,
+      "Name": "poisonous slime"
+    },
+    {
+      "Count": 104,
+      "Name": "rare earth"
+    },
+    {
+      "Count": 40,
+      "Name": "stonerefiner's skull"
+    }
+  ],
+  "RawXPGain": "109,300",
+  "RawXPGainHour": "621,376",
+  "SessionEnd": "2026-12-12, 01:32:09",
+  "SessionLength": "00:10h",
+  "SessionStart": "2026-12-12, 01:21:35",
+  "Supplies": "17,559",
+  "XPGain": "3,279,000",
+  "XPGainHour": "18,641,302"
+}
