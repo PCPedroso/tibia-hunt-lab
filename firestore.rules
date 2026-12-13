@@ -387,7 +387,7 @@ service cloud.firestore {
     // 4. User Profile Collection (Strict PII Isolation + Verified Admin Read)
     match /users/{userId} {
       allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.uid is string;
+      allow list: if isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
@@ -467,7 +467,7 @@ service cloud.firestore {
           ((isOwner(userId) && hasValidParentUser(userId)) || isAdmin());
 
         allow list: if isVerifiedUser() &&
-          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || (isAdmin() && resource.data.ownerId is string));
+          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin());
 
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
@@ -513,7 +513,7 @@ service cloud.firestore {
           ((isOwner(userId) && hasValidParentUser(userId)) || isAdmin());
 
         allow list: if isVerifiedUser() &&
-          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || (isAdmin() && resource.data.ownerId is string));
+          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin());
 
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
@@ -556,7 +556,7 @@ service cloud.firestore {
         isValidEmailDocId(emailId) &&
         (emailId == authEmail() || isAdmin());
 
-      allow list: if isAdmin() && resource.data.email is string;
+      allow list: if isAdmin();
 
       allow create: if isAdmin() &&
         isValidEmailDocId(emailId) &&
@@ -585,7 +585,7 @@ service cloud.firestore {
         isValidEmailDocId(emailId) &&
         (emailId == authEmail() || isAdmin());
 
-      allow list: if isAdmin() && resource.data.email is string;
+      allow list: if isAdmin();
 
       allow create: if isAdmin() &&
         isValidEmailDocId(emailId) &&
@@ -613,7 +613,7 @@ service cloud.firestore {
     // 11. Immutable Admin Audit Logs
     match /admin_audit_logs/{logId} {
       allow get: if isAdmin() && isValidId(logId);
-      allow list: if isAdmin() && resource.data.actorEmail is string;
+      allow list: if isAdmin();
       allow create: if isAdmin() &&
         isValidId(logId) &&
         isValidAdminAuditLog(incoming()) &&

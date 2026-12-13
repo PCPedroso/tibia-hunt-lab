@@ -7,3 +7,11 @@ coverage/
 .env*
 !.env.example
 public/assets/aistudio/
+
+# Lockfile do npm: o projeto usa bun.lock, evita conflito entre gerenciadores
+package-lock.json
+
+# Cache e dados locais do Firebase CLI / emulador
+.firebase/
+emulator-data/
+firebase-export-*/
