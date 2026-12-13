@@ -36,7 +36,8 @@ export type WorkspaceSection =
   | 'spells'
   | 'hunt'
   | 'reports'
-  | 'sources';
+  | 'sources'
+  | 'admin';
 
 interface DecisionHubProps {
   potions: PotionItem[];

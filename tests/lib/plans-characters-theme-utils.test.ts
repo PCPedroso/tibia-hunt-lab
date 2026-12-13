@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FREE_PLAN,
   PLAN_LIMITS,
+  PLAN_TIER_ORDER,
   getNextAvailableCharacterSlotIndex,
   getNextAvailableSimSlotIndex,
   isCharacterSlotWritable,
   isSimulationSlotWritable,
+  isValidPlanTier,
 } from '@/lib/plans';
 import {
   applyCharacterToCombatStats,
@@ -17,7 +19,16 @@ import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { cn } from '@/lib/utils';
 
 describe('lib/plans', () => {
-  it('defines strict progressive quotas across free, pro, and elite tiers', () => {
+  it('defines strict progressive quotas across visitor, free, pro, and elite tiers', () => {
+    expect(PLAN_TIER_ORDER).toEqual(['visitor', 'free', 'pro', 'elite']);
+    expect(isValidPlanTier('visitor')).toBe(true);
+    expect(isValidPlanTier('elite')).toBe(true);
+    expect(isValidPlanTier('enterprise')).toBe(false);
+    expect(PLAN_LIMITS.visitor).toEqual({
+      tier: 'visitor',
+      maxCharacters: 0,
+      maxSimsPerTool: 0,
+    });
     expect(DEFAULT_FREE_PLAN).toEqual({
       tier: 'free',
       maxCharacters: 1,

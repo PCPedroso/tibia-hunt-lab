@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   Palette,
   PanelLeft,
+  ShieldCheck,
   Swords,
   User as UserIcon,
 } from 'lucide-react';
@@ -42,7 +43,6 @@ import {
   deleteCharacterSlot,
   deleteSimulationSlot,
   ensureStarterCharacterOnLogin,
-  fetchUserPlan,
   loadUserCharacters,
   loadUserSimulations,
   saveCharacterSlot,
@@ -52,6 +52,11 @@ import {
   subscribeWorkspaceSnapshot,
   syncWorkspaceOnLogin,
 } from '@/lib/firebase/workspaceSync';
+import {
+  resolveAdminAccess,
+  subscribeUserPlan,
+  syncUserSubscriptionFromGrants,
+} from '@/lib/firebase/adminService';
 import { LoginView } from '@/components/LoginView';
 import {
   DEFAULT_POTIONS,
@@ -64,6 +69,7 @@ import { SpellDamageCalculator } from '@/components/SpellDamageCalculator';
 import { HuntEvaluator } from '@/components/HuntEvaluator';
 import { RealReportsHub } from '@/components/RealReportsHub';
 import { CalculationSources } from '@/components/CalculationSources';
+import { AdminPanel } from '@/components/AdminPanel';
 import {
   type RealHuntReport,
   formatDurationExact,
@@ -390,6 +396,7 @@ export function PotionLabWorkspace() {
 
   const uid = user?.uid ?? null;
   const [cloudUid, setCloudUid] = useState<string | null>(null);
+  const [isAdminState, setIsAdminState] = useState(false);
   const [planState, setPlanState] = useState<SubscriptionPlan>(DEFAULT_FREE_PLAN);
   const [charactersState, setCharactersState] = useState<CharacterProfile[]>([]);
   const [activeCharacterSlotState, setActiveCharacterSlotState] = useState<string>('slot_1');
@@ -402,6 +409,7 @@ export function PotionLabWorkspace() {
   const [temporaryReportExpired, setTemporaryReportExpired] = useState(false);
 
   const isCloudMatched = Boolean(uid && cloudUid === uid);
+  const isAdmin = Boolean(isCloudMatched && isAdminState && user?.emailVerified);
   const plan = isCloudMatched ? planState : DEFAULT_FREE_PLAN;
   const characters = useMemo(
     () => (isCloudMatched ? charactersState : []),
@@ -659,6 +667,7 @@ export function PotionLabWorkspace() {
 
     let cancelled = false;
     let unsubscribeSnapshot: (() => void) | undefined;
+    let unsubscribePlan: (() => void) | undefined;
 
     const applyRemotePayload = (payload: WorkspacePayload) => {
       isApplyingRemoteRef.current = true;
@@ -717,21 +726,26 @@ export function PotionLabWorkspace() {
         };
         applyRemotePayload(result.merged);
 
-        // Fetch subscription plan, indexed characters, and saved simulations in parallel
-        const [userPlan, loadedChars, loadedSims] = await Promise.all([
-          fetchUserPlan(uid),
-          loadUserCharacters(uid),
-          loadUserSimulations(uid),
-        ]);
+        // Fetch subscription plan (with email grant sync), admin status, characters, and simulations in parallel
+        const [userPlan, hasAdminAccess, loadedChars, loadedSims] =
+          await Promise.all([
+            syncUserSubscriptionFromGrants(user),
+            resolveAdminAccess(user),
+            loadUserCharacters(uid),
+            loadUserSimulations(uid),
+          ]);
 
         if (cancelled) return;
 
-        const ensuredChars = await ensureStarterCharacterOnLogin(
-          uid,
-          loadedChars,
-          result.merged.combatStats,
-          result.merged.uiPrefs.serverPreset,
-        );
+        const ensuredChars =
+          userPlan.maxCharacters >= 1
+            ? await ensureStarterCharacterOnLogin(
+                uid,
+                loadedChars,
+                result.merged.combatStats,
+                result.merged.uiPrefs.serverPreset,
+              )
+            : loadedChars;
 
         if (cancelled) return;
 
@@ -783,6 +797,7 @@ export function PotionLabWorkspace() {
         if (cancelled) return;
 
         setCloudUid(uid);
+        setIsAdminState(hasAdminAccess);
         setPlanState(userPlan);
         setCharactersState(ensuredChars);
         setSimulationsState(reconciledSims);
@@ -804,6 +819,11 @@ export function PotionLabWorkspace() {
         }
 
         setSyncStatus('synced');
+
+        unsubscribePlan = subscribeUserPlan(uid, (nextPlan) => {
+          if (cancelled) return;
+          setPlanState(nextPlan);
+        });
 
         unsubscribeSnapshot = subscribeWorkspaceSnapshot(
           uid,
@@ -827,6 +847,9 @@ export function PotionLabWorkspace() {
 
     return () => {
       cancelled = true;
+      if (unsubscribePlan) {
+        unsubscribePlan();
+      }
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
       }
@@ -884,6 +907,10 @@ export function PotionLabWorkspace() {
   }, [authReady, uid, potions, combatStats, uiPrefs, locale, activeCharacterSlot]);
 
   const handleNavigate = (section: WorkspaceSection) => {
+    if (section === 'admin' && !isAdmin) {
+      setActiveSection('home');
+      return;
+    }
     setActiveSection(section);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -955,10 +982,12 @@ export function PotionLabWorkspace() {
     }
     setIsMobileAccountOpen(false);
     setCloudUid(null);
+    setIsAdminState(false);
     setPlanState(DEFAULT_FREE_PLAN);
     setCharactersState([]);
     setSimulationsState([]);
     setActiveCharacterSlotState('slot_1');
+    setActiveSection((prev) => (prev === 'admin' ? 'home' : prev));
     await signOutUser();
   };
 
@@ -1409,24 +1438,41 @@ export function PotionLabWorkspace() {
     handleNavigate('hunt');
   };
 
-  const navItems = useMemo(
-    () =>
-      NAV_CONFIG.map((item) => ({
-        ...item,
-        label: dict.shell[item.labelKey],
-        mobileLabel: dict.shell[item.mobileLabelKey],
-        topTitle: dict.shell[item.topTitleKey],
-      })),
-    [dict.shell],
-  );
+  const safeActiveSection: WorkspaceSection =
+    activeSection === 'admin' && !isAdmin ? 'home' : activeSection;
+
+  const navItems = useMemo(() => {
+    const base = NAV_CONFIG.map((item) => ({
+      ...item,
+      label: dict.shell[item.labelKey],
+      mobileLabel: dict.shell[item.mobileLabelKey],
+      topTitle: dict.shell[item.topTitleKey],
+    }));
+    if (isAdmin) {
+      base.push({
+        id: 'admin',
+        labelKey: 'navSources',
+        mobileLabelKey: 'navSources',
+        topTitleKey: 'topSources',
+        label: dict.shell.navAdmin,
+        mobileLabel: dict.shell.navAdmin,
+        topTitle: dict.shell.topAdmin,
+        Icon: ShieldCheck,
+      });
+    }
+    return base;
+  }, [dict.shell, isAdmin]);
 
   const mobileNavItems = useMemo(
-    () => navItems.filter((item) => item.id !== 'sources'),
+    () =>
+      navItems.filter(
+        (item) => item.id !== 'sources' && item.id !== 'admin',
+      ),
     [navItems],
   );
 
   const activeNavMeta =
-    navItems.find((n) => n.id === activeSection) ?? navItems[0];
+    navItems.find((n) => n.id === safeActiveSection) ?? navItems[0];
   const activeVocShort = VOCATION_META[combatStats.vocation].short;
   const currentLocaleOption =
     LOCALE_OPTIONS.find((opt) => opt.id === locale) ?? LOCALE_OPTIONS[0];
@@ -1536,7 +1582,7 @@ export function PotionLabWorkspace() {
               className="flex flex-col gap-1"
             >
               {navItems.map(({ id, label, Icon }) => {
-                const isActive = activeSection === id;
+                const isActive = safeActiveSection === id;
                 return (
                   <button
                     key={id}
@@ -1649,7 +1695,7 @@ export function PotionLabWorkspace() {
                 {/* Quick Plan & Character Quota Row */}
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-mono font-semibold text-[var(--thl-accent)]">
-                    {!user
+                    {!user || plan.tier === 'visitor'
                       ? dict.plans.badgeVisitor
                       : plan.tier === 'pro'
                         ? dict.plans.badgePro
@@ -1807,7 +1853,7 @@ export function PotionLabWorkspace() {
               </span>
               <div className="min-w-0">
                 <span className="font-display text-sm font-semibold block leading-tight text-[var(--thl-text)] truncate">
-                  {activeSection === 'home'
+                  {safeActiveSection === 'home'
                     ? 'Tibia HuntLab'
                     : activeNavMeta.label}
                 </span>
@@ -1976,7 +2022,7 @@ export function PotionLabWorkspace() {
 
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-mono font-semibold text-[var(--thl-accent)]">
-                        {!user
+                        {!user || plan.tier === 'visitor'
                           ? dict.plans.badgeVisitor
                           : plan.tier === 'pro'
                             ? dict.plans.badgePro
@@ -2026,6 +2072,23 @@ export function PotionLabWorkspace() {
                         />
                         <span>{dict.shell.footerSources}</span>
                       </button>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileAccountOpen(false);
+                            handleNavigate('admin');
+                          }}
+                          className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/40 hover:border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-accent)] flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <ShieldCheck
+                            className="w-3.5 h-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{dict.shell.topAdmin}</span>
+                        </button>
+                      )}
 
                       {devLinks && (
                         <div className="flex flex-col gap-1.5">
@@ -2273,12 +2336,12 @@ export function PotionLabWorkspace() {
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-4 md:p-8">
             <motion.div
-              key={activeSection}
+              key={safeActiveSection}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
             >
-              {activeSection === 'home' ? (
+              {safeActiveSection === 'home' ? (
                 <DecisionHub
                   potions={potions}
                   combatStats={combatStats}
@@ -2291,7 +2354,7 @@ export function PotionLabWorkspace() {
                   onSelectServer={handleSelectServer}
                   onNavigate={handleNavigate}
                 />
-              ) : activeSection === 'potions' ? (
+              ) : safeActiveSection === 'potions' ? (
                 <SuppliesLab
                   potions={potions}
                   onUpdatePotion={handleUpdatePotion}
@@ -2306,7 +2369,7 @@ export function PotionLabWorkspace() {
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
                   onOpenPlans={() => setIsPlansModalOpen(true)}
                 />
-              ) : activeSection === 'spells' ? (
+              ) : safeActiveSection === 'spells' ? (
                 <SpellDamageCalculator
                   potions={potions}
                   stats={combatStats}
@@ -2329,7 +2392,7 @@ export function PotionLabWorkspace() {
                   onDeleteSimulation={handleDeleteSimulation}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
                 />
-              ) : activeSection === 'hunt' ? (
+              ) : safeActiveSection === 'hunt' ? (
                 <HuntEvaluator
                   potions={potions}
                   combatStats={combatStats}
@@ -2350,7 +2413,7 @@ export function PotionLabWorkspace() {
                   onDeleteSimulation={handleDeleteSimulation}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
                 />
-              ) : activeSection === 'reports' ? (
+              ) : safeActiveSection === 'reports' ? (
                 <RealReportsHub
                   reports={realReports}
                   savedReportsCount={savedRealReports.length}
@@ -2372,6 +2435,12 @@ export function PotionLabWorkspace() {
                   onUpdateReport={handleUpdateRealReport}
                   onDeleteReport={handleDeleteRealReport}
                   onApplyToHunt={handleApplyReportToHunt}
+                />
+              ) : safeActiveSection === 'admin' && isAdmin && user ? (
+                <AdminPanel
+                  currentUser={user}
+                  isAdmin={isAdmin}
+                  onOwnPlanUpdated={(nextPlan) => setPlanState(nextPlan)}
                 />
               ) : (
                 <CalculationSources />
@@ -2411,7 +2480,7 @@ export function PotionLabWorkspace() {
           className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--thl-sidebar)] border-t border-[var(--thl-border)] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
         >
           {mobileNavItems.map(({ id, mobileLabel, Icon }) => {
-            const isActive = activeSection === id;
+            const isActive = safeActiveSection === id;
             return (
               <button
                 key={id}

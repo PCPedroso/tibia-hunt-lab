@@ -1,4 +1,4 @@
-export type PlanTier = 'free' | 'pro' | 'elite';
+export type PlanTier = 'visitor' | 'free' | 'pro' | 'elite';
 
 export interface SubscriptionPlan {
   tier: PlanTier;
@@ -6,7 +6,14 @@ export interface SubscriptionPlan {
   maxSimsPerTool: number;
 }
 
+export const PLAN_TIER_ORDER: PlanTier[] = ['visitor', 'free', 'pro', 'elite'];
+
 export const PLAN_LIMITS: Record<PlanTier, SubscriptionPlan> = {
+  visitor: {
+    tier: 'visitor',
+    maxCharacters: 0,
+    maxSimsPerTool: 0,
+  },
   free: {
     tier: 'free',
     maxCharacters: 1,
@@ -25,6 +32,15 @@ export const PLAN_LIMITS: Record<PlanTier, SubscriptionPlan> = {
 };
 
 export const DEFAULT_FREE_PLAN: SubscriptionPlan = PLAN_LIMITS.free;
+
+export function isValidPlanTier(value: unknown): value is PlanTier {
+  return (
+    value === 'visitor' ||
+    value === 'free' ||
+    value === 'pro' ||
+    value === 'elite'
+  );
+}
 
 export function getNextAvailableCharacterSlotIndex(
   occupiedIndices: number[],

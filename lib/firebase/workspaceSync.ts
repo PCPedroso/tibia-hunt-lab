@@ -966,7 +966,9 @@ export async function fetchUserPlan(uid: string): Promise<SubscriptionPlan> {
     }
     const raw = snap.data();
     const tier: PlanTier =
-      raw.tier === 'pro' || raw.tier === 'elite' ? raw.tier : 'free';
+      raw.tier === 'visitor' || raw.tier === 'pro' || raw.tier === 'elite'
+        ? raw.tier
+        : 'free';
     return PLAN_LIMITS[tier];
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);

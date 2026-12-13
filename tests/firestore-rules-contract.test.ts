@@ -109,14 +109,25 @@ describe('firestore.rules structural & payload contract', () => {
   const rulesText = fs.readFileSync(RULES_PATH, 'utf8');
   const specText = fs.readFileSync(SPEC_PATH, 'utf8');
 
-  it('enforces global default-deny, verified email gate, and read-only subscription tier', () => {
+  it('enforces global default-deny, verified email gate, and admin-hardened user/subscription access', () => {
     expect(rulesText).toContain("rules_version = '2';");
     expect(rulesText).toMatch(/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
     expect(rulesText).toContain('request.auth.token.email_verified == true');
-    expect(rulesText).toMatch(/match \/users\/\{userId\}[\s\S]*?allow list: if false;/);
+    expect(rulesText).toContain('data.email.lower() == authEmail()');
+    expect(rulesText).toMatch(/match \/users\/\{userId\}[\s\S]*?allow list: if isAdmin\(\) && resource\.data\.uid is string;/);
     expect(rulesText).toMatch(
-      /match \/subscription\/\{planId\}[\s\S]*?allow list: if false;[\s\S]*?allow write: if false;/,
+      /match \/subscription\/\{planId\}[\s\S]*?allow list: if false;[\s\S]*?allow delete: if false;/,
     );
+    expect(rulesText).toContain("isRootAdminEmail(email)");
+    expect(rulesText).toContain("return email in ['pclpedroso@gmail.com', 'pclpmarketing@gmail.com'];");
+    expect(rulesText).toContain('targetUserExistsAndNonRoot(userId)');
+    expect(rulesText).toContain("data.tier == 'visitor' && data.maxCharacters == 0 && data.maxSimsPerTool == 0");
+  });
+
+  it('defines immutable root-admin deletion locks, email plan grants, and append-only audit logs', () => {
+    expect(rulesText).toMatch(/match \/admin_emails\/\{emailId\}[\s\S]*?allow delete: if isAdmin\(\) &&[\s\S]*?!isRootAdminEmail\(emailId\);/);
+    expect(rulesText).toMatch(/match \/plan_grants\/\{emailId\}[\s\S]*?\(!isRootAdminEmail\(emailId\) \|\| authEmail\(\) == emailId\)/);
+    expect(rulesText).toMatch(/match \/admin_audit_logs\/\{logId\}[\s\S]*?allow update, delete: if false;/);
   });
 
   it('supports all 4 simulation tools including reports and enforces plan-gated slot IDs', () => {

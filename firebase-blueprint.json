@@ -23,7 +23,7 @@
           "format": "email",
           "minLength": 3,
           "maxLength": 254,
-          "description": "Verified Google email address (PII restricted strictly to owner)."
+          "description": "Verified Google email address (PII restricted to owner and verified admins)."
         },
         "photoURL": {
           "type": "string",
@@ -46,7 +46,7 @@
     },
     "UserSubscriptionPlan": {
       "title": "UserSubscriptionPlan",
-      "description": "Read-only subscription tier document controlled exclusively by backend/Admin webhooks.",
+      "description": "Subscription tier document controlled by admins (with self-only lock for root admins) or synced from admin-issued email grants.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -57,15 +57,15 @@
         },
         "tier": {
           "type": "string",
-          "enum": ["free", "pro", "elite"]
+          "enum": ["visitor", "free", "pro", "elite"]
         },
         "maxCharacters": {
           "type": "integer",
-          "enum": [1, 5, 15]
+          "enum": [0, 1, 5, 15]
         },
         "maxSimsPerTool": {
           "type": "integer",
-          "enum": [1, 25, 100]
+          "enum": [0, 1, 25, 100]
         },
         "updatedAt": {
           "type": "string",
@@ -73,6 +73,111 @@
         }
       },
       "required": ["ownerId", "tier", "maxCharacters", "maxSimsPerTool", "updatedAt"]
+    },
+    "AdminEmailRecord": {
+      "title": "AdminEmailRecord",
+      "description": "Allowlisted administrator email record. Root admins (pclpedroso@gmail.com and pclpmarketing@gmail.com) are immutable and cannot be removed.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "addedBy": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt", "updatedAt"]
+    },
+    "PlanGrantRecord": {
+      "title": "PlanGrantRecord",
+      "description": "Email-keyed subscription tier assignment managed by admins (self-only for root admins) and claimed automatically on user login.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["visitor", "free", "pro", "elite"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "tier", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only audit trail recording administrative actions (admin list updates and subscription tier changes).",
+      "type": "object",
+      "properties": {
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "action": {
+          "type": "string",
+          "enum": ["add_admin", "remove_admin", "set_plan", "revoke_plan_grant"]
+        },
+        "targetEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "details": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorEmail", "action", "targetEmail", "details", "createdAt"]
     },
     "UserWorkspaceState": {
       "title": "UserWorkspaceState",
@@ -171,10 +276,10 @@
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "tool": { "type": "string", "enum": ["supplies", "combat", "hunt", "reports"] },
         "slotIndex": { "type": "integer", "minimum": 1, "maximum": 100 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "characterSlotId": { "type": "string", "minLength": 1, "maxLength": 20 },
-        "characterName": { "type": "string", "minLength": 0, "maxLength": 40 },
-        "summaryMetric": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "characterName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "summaryMetric": { "type": "string", "minLength": 0, "maxLength": 300 },
         "payload": {
           "type": "object",
           "description": "Tool-specific payload. Combat simulations include optional characterSnapshot (Bloco A attributes), manaGpPerHour, runeGpPerHour, and RTC slots. Hunt simulations include optional linkedCombatSimId. Real Hunt Reports include optional linkedCombatSimId, linkedCombatSnapshot (Bloco A + RTC Caster at import time), linkedCombatTitle, and linkedCombatChanged."
@@ -199,11 +304,11 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private profile document per authenticated user. Strictly isolated by owner UID."
+      "description": "Private profile document per authenticated user. Accessible by owner or verified admins."
     },
     "/users/{userId}/subscription/{planId}": {
       "schema": { "$ref": "#/entities/UserSubscriptionPlan" },
-      "description": "Server-managed subscription tier document ('plan'). Read-only to owner."
+      "description": "Subscription tier document ('plan'). Writable by admins (self-only for root admins) or synced by owner against matching plan_grants."
     },
     "/users/{userId}/workspace/{workspaceId}": {
       "schema": { "$ref": "#/entities/UserWorkspaceState" },
@@ -216,6 +321,18 @@
     "/users/{userId}/simulations/{simId}": {
       "schema": { "$ref": "#/entities/SavedSimulation" },
       "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N, reports_1..N) enforced against subscription tier."
+    },
+    "/admin_emails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmailRecord" },
+      "description": "Allowlisted administrator emails. Root admins cannot be deleted."
+    },
+    "/plan_grants/{emailId}": {
+      "schema": { "$ref": "#/entities/PlanGrantRecord" },
+      "description": "Email-based subscription level overrides managed by admins (self-only for root admins)."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable administrative action log readable and appendable exclusively by admins."
     }
   }
 }
