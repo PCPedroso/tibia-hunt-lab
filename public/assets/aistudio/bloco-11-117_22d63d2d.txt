@@ -1,0 +1,107 @@
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidCharacterSlotId(slotId) {
+      return slotId is string && slotId.matches('^slot_([1-9]|1[0-5])$');
+    }
+
+    function isValidSimulationId(simId) {
+      return simId is string && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$');
+    }
+
+    function isAllowedCharacterSlot(userId, slotId) {
+      return slotId == 'slot_1' || (
+        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
+            slotId.matches('^slot_[1-5]$')
+          ) ||
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
+            slotId.matches('^slot_([1-9]|1[0-5])$')
+          )
+        )
+      );
+    }
+
+    function isAllowedSimulationSlot(userId, simId) {
+      return simId.matches('^(supplies|combat|hunt|reports)_1$') || (
+        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
+            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|1[0-9]|2[0-5])$')
+          ) ||
+          (
+            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
+            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$')
+          )
+        )
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap, no existing()/diff() inside)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPotionEntry(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz']) &&
+        item.keys().hasOnly(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz', 'notes', 'isCustom']) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 80 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 80 &&
+        item.shortName is string && item.shortName.size() >= 1 && item.shortName.size() <= 16 &&
+        item.category in ['mana', 'health', 'spirit'] &&
+        item.minLevel is number && item.minLevel >= 1 && item.minLevel <= 5000 &&
+        item.vocations is list && item.vocations.size() >= 1 && item.vocations.size() <= 10 &&
+        item.vocations[0] is string && item.vocations[0].size() <= 60 &&
+        item.vocationTags is list && item.vocationTags.size() >= 1 && item.vocationTags.size() <= 4 &&
+        item.vocationTags[0] in ['mage', 'knight', 'paladin', 'monk'] &&
+        item.priceGp is number && item.priceGp >= 0 && item.priceGp <= 100000000 &&
+        item.manaMin is number && item.manaMin >= 0 && item.manaMin <= 100000 &&
+        item.manaMax is number && item.manaMax >= 0 && item.manaMax <= 100000 &&
+        item.hpMin is number && item.hpMin >= 0 && item.hpMin <= 100000 &&
+        item.hpMax is number && item.hpMax >= 0 && item.hpMax <= 100000 &&
+        item.weightOz is number && item.weightOz >= 0 && item.weightOz <= 1000 &&
+        (!('notes' in item) || (item.notes is string && item.notes.size() <= 240)) &&
+        (!('isCustom' in item) || item.isCustom is bool);
+    }

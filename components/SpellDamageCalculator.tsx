@@ -1966,10 +1966,21 @@ export function SpellDamageCalculator({
                           dict.spells.noMatchingScenarioLabel,
                           { min: item.minCreatures },
                         );
+                      } else if (
+                        item.neverReachedReason === 'fallback-lower-targets'
+                      ) {
+                        subLabel = formatMsg(
+                          dict.spells.fallbackLowerTargetsLabel,
+                          { max: item.fallbackMaxCreatures ?? 2 },
+                        );
                       } else {
                         subLabel = dict.spells.queueSaturatedLabel;
                       }
                     }
+
+                    const isFallbackInactive =
+                      item.isStarved &&
+                      item.neverReachedReason === 'fallback-lower-targets';
 
                     return (
                       <div
@@ -1989,9 +2000,11 @@ export function SpellDamageCalculator({
                         </div>
                         <span
                           className={`font-mono tabular-nums font-semibold shrink-0 ${
-                            item.isStarved
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
+                            isFallbackInactive
+                              ? 'text-[var(--thl-text-muted)]'
+                              : item.isStarved
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           {formatNumber(item.damageSharePct, 1, locale)}%

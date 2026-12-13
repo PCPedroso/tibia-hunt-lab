@@ -1137,15 +1137,33 @@ export async function saveSimulationSlot(
   };
 
   if (isCreate) {
+    const createData = {
+      ownerId: uid,
+      tool: clean.tool,
+      slotIndex: clean.slotIndex,
+      ...mutableFields,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const p = (createData.payload ?? {}) as unknown as Record<string, unknown>;
+    console.log('SIM DEBUG', {
+      topKeys: Object.keys(createData),
+      payloadKeys: Object.keys(p),
+      nullOrUndefined: Object.entries(p)
+        .filter(([, v]) => v === null || v === undefined)
+        .map(([k]) => k),
+      killedMonsters: Array.isArray(p.killedMonsters) ? p.killedMonsters.length : undefined,
+      lootedItems: Array.isArray(p.lootedItems) ? p.lootedItems.length : undefined,
+      title: createData.title,
+      characterSlotId: createData.characterSlotId,
+      characterName: createData.characterName,
+      summaryMetric: createData.summaryMetric,
+      durationSeconds: p.durationSeconds,
+      sourceFormat: p.sourceFormat,
+    });
+    console.log('SIM FULL', JSON.stringify(createData, null, 2));
     try {
-      await setDoc(ref, {
-        ownerId: uid,
-        tool: clean.tool,
-        slotIndex: clean.slotIndex,
-        ...mutableFields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(ref, createData);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path);
     }
@@ -1188,6 +1206,165 @@ export async function ensureStarterCharacterOnLogin(
   return [saved];
 }
 
+function diagnoseWorkspaceCreatePayload(
+  uid: string,
+  payload: WorkspacePayload,
+  snapFromCache: boolean,
+): Record<string, unknown> {
+  const failedChecks: string[] = [];
+  const activeSlot = payload.activeCharacterSlot ?? 'slot_1';
+  const potion0 = payload.potions[0];
+  const stats = payload.combatStats;
+  const prefs = payload.uiPrefs;
+
+  const isNumInRange = (v: unknown, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) failedChecks.push('ownerId:regex');
+  if (payload.potions.length < 1 || payload.potions.length > 40) {
+    failedChecks.push(`potions.length:${payload.potions.length}`);
+  }
+  if (!potion0) {
+    failedChecks.push('potions[0]:missing');
+  } else {
+    const allowedPotionKeys = new Set([
+      'id',
+      'name',
+      'shortName',
+      'category',
+      'minLevel',
+      'vocations',
+      'vocationTags',
+      'priceGp',
+      'manaMin',
+      'manaMax',
+      'hpMin',
+      'hpMax',
+      'weightOz',
+      'notes',
+      'isCustom',
+    ]);
+    const extraPotionKeys = Object.keys(potion0).filter((k) => !allowedPotionKeys.has(k));
+    if (extraPotionKeys.length) failedChecks.push(`potion0.extraKeys:${extraPotionKeys.join(',')}`);
+    if (!potion0.id || potion0.id.length > 80) failedChecks.push('potion0.id');
+    if (!potion0.name || potion0.name.length > 80) failedChecks.push('potion0.name');
+    if (!potion0.shortName || potion0.shortName.length > 16) failedChecks.push('potion0.shortName');
+    if (!['mana', 'health', 'spirit'].includes(potion0.category)) failedChecks.push('potion0.category');
+    if (!isNumInRange(potion0.minLevel, 1, 5000)) failedChecks.push('potion0.minLevel');
+    if (!potion0.vocations?.length || potion0.vocations.length > 10 || potion0.vocations[0].length > 60) {
+      failedChecks.push('potion0.vocations');
+    }
+    if (
+      !potion0.vocationTags?.length ||
+      potion0.vocationTags.length > 4 ||
+      !['mage', 'knight', 'paladin', 'monk'].includes(potion0.vocationTags[0])
+    ) {
+      failedChecks.push('potion0.vocationTags');
+    }
+    if (!isNumInRange(potion0.priceGp, 0, 100000000)) failedChecks.push('potion0.priceGp');
+    if (!isNumInRange(potion0.manaMin, 0, 100000)) failedChecks.push('potion0.manaMin');
+    if (!isNumInRange(potion0.manaMax, 0, 100000)) failedChecks.push('potion0.manaMax');
+    if (!isNumInRange(potion0.hpMin, 0, 100000)) failedChecks.push('potion0.hpMin');
+    if (!isNumInRange(potion0.hpMax, 0, 100000)) failedChecks.push('potion0.hpMax');
+    if (!isNumInRange(potion0.weightOz, 0, 1000)) failedChecks.push('potion0.weightOz');
+    if (potion0.notes !== undefined && (typeof potion0.notes !== 'string' || potion0.notes.length > 240)) {
+      failedChecks.push('potion0.notes');
+    }
+    if (potion0.isCustom !== undefined && typeof potion0.isCustom !== 'boolean') {
+      failedChecks.push('potion0.isCustom');
+    }
+  }
+
+  const allowedStatsKeys = new Set([
+    'vocation',
+    'level',
+    'magicLevel',
+    'meleeSkill',
+    'distanceSkill',
+    'weaponAttack',
+    'knightWeaponMode',
+    'knightWeaponElement',
+    'critChancePct',
+    'critExtraDmgPct',
+    'wheelBonusPct',
+    'elementSensitivities',
+    'monsterMitigationPct',
+    'serverMultiplierPct',
+    'aoeTargets',
+    'referenceManaPotionId',
+    'runePrices',
+    'pullScenarioMode',
+    'pullScenarios',
+  ]);
+  const extraStatsKeys = Object.keys(stats).filter((k) => !allowedStatsKeys.has(k));
+  if (extraStatsKeys.length) failedChecks.push(`stats.extraKeys:${extraStatsKeys.join(',')}`);
+  if (!VALID_VOCATIONS.includes(stats.vocation)) failedChecks.push(`stats.vocation:${stats.vocation}`);
+  if (!isNumInRange(stats.level, 1, 5000)) failedChecks.push('stats.level');
+  if (!isNumInRange(stats.magicLevel, 0, 1000)) failedChecks.push('stats.magicLevel');
+  if (!isNumInRange(stats.meleeSkill, 1, 1000)) failedChecks.push('stats.meleeSkill');
+  if (!isNumInRange(stats.distanceSkill, 1, 1000)) failedChecks.push('stats.distanceSkill');
+  if (!isNumInRange(stats.weaponAttack, 1, 500)) failedChecks.push('stats.weaponAttack');
+  if (!VALID_WEAPON_MODES.includes(stats.knightWeaponMode)) failedChecks.push('stats.knightWeaponMode');
+  if (!VALID_WEAPON_ELEMENTS.includes(stats.knightWeaponElement)) failedChecks.push('stats.knightWeaponElement');
+  if (!isNumInRange(stats.critChancePct, 0, 100)) failedChecks.push('stats.critChancePct');
+  if (!isNumInRange(stats.critExtraDmgPct, 0, 500)) failedChecks.push('stats.critExtraDmgPct');
+  if (!isNumInRange(stats.wheelBonusPct, 0, 500)) failedChecks.push('stats.wheelBonusPct');
+  if (!isNumInRange(stats.monsterMitigationPct, 0, 100)) failedChecks.push('stats.monsterMitigationPct');
+  if (!isNumInRange(stats.serverMultiplierPct, 1, 10000)) failedChecks.push('stats.serverMultiplierPct');
+  if (!isNumInRange(stats.aoeTargets, 1, 50)) failedChecks.push('stats.aoeTargets');
+  if (!stats.referenceManaPotionId || stats.referenceManaPotionId.length > 80) {
+    failedChecks.push('stats.referenceManaPotionId');
+  }
+  const sensKeys = ['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing'] as const;
+  for (const k of sensKeys) {
+    if (!isNumInRange(stats.elementSensitivities?.[k], 0, 500)) {
+      failedChecks.push(`stats.elementSensitivities.${k}`);
+    }
+  }
+  const runeKeys = ['gfb', 'avalanche', 'stoneShower', 'sd'] as const;
+  for (const k of runeKeys) {
+    if (!isNumInRange(stats.runePrices?.[k], 0, 100000)) {
+      failedChecks.push(`stats.runePrices.${k}`);
+    }
+  }
+  if (stats.pullScenarioMode !== undefined && !['fixed', 'scenarios'].includes(stats.pullScenarioMode)) {
+    failedChecks.push('stats.pullScenarioMode');
+  }
+  if (stats.pullScenarios !== undefined) {
+    if (stats.pullScenarios.length < 1 || stats.pullScenarios.length > 4) {
+      failedChecks.push('stats.pullScenarios.length');
+    } else {
+      const band0 = stats.pullScenarios[0];
+      if (!['7plus', '4to6', '2to4', 'single'].includes(band0.id)) failedChecks.push('stats.pullScenarios[0].id');
+      if (!isNumInRange(band0.targetCount, 1, 20)) failedChecks.push('stats.pullScenarios[0].targetCount');
+      if (!isNumInRange(band0.weightPct, 0, 100)) failedChecks.push('stats.pullScenarios[0].weightPct');
+    }
+  }
+
+  if (!VALID_THEMES.includes(prefs.theme)) failedChecks.push(`uiPrefs.theme:${prefs.theme}`);
+  if (!VALID_SERVERS.includes(prefs.serverPreset)) failedChecks.push(`uiPrefs.serverPreset:${prefs.serverPreset}`);
+  if (typeof prefs.animatedCover !== 'boolean') failedChecks.push('uiPrefs.animatedCover');
+  if (typeof prefs.sidebarCollapsed !== 'boolean') failedChecks.push('uiPrefs.sidebarCollapsed');
+  if (!VALID_LOCALES.includes(prefs.locale)) failedChecks.push(`uiPrefs.locale:${prefs.locale}`);
+  if (!/^(slot_([1-9]|1[0-5])|local)$/.test(activeSlot)) {
+    failedChecks.push(`activeCharacterSlot:${activeSlot}`);
+  }
+
+  return {
+    snapFromCache,
+    failedChecks,
+    potionsCount: payload.potions.length,
+    potion0Keys: potion0 ? Object.keys(potion0) : [],
+    combatStatsKeys: Object.keys(stats),
+    elementSensitivitiesKeys: Object.keys(stats.elementSensitivities),
+    runePricesKeys: Object.keys(stats.runePrices),
+    pullScenarioMode: stats.pullScenarioMode ?? null,
+    pullScenariosCount: stats.pullScenarios?.length ?? 0,
+    uiPrefs: prefs,
+    activeCharacterSlot: activeSlot,
+  };
+}
+
 export async function syncWorkspaceOnLogin(
   user: User,
   ctx: LocalMergeContext,
@@ -1206,17 +1383,28 @@ export async function syncWorkspaceOnLogin(
   }
 
   if (!snap.exists()) {
+    const activeSlot = cleanLocal.activeCharacterSlot ?? 'slot_1';
     try {
       await setDoc(stateRef, {
         ownerId: user.uid,
         potions: cleanLocal.potions,
         combatStats: cleanLocal.combatStats,
         uiPrefs: cleanLocal.uiPrefs,
-        activeCharacterSlot: cleanLocal.activeCharacterSlot ?? 'slot_1',
+        activeCharacterSlot: activeSlot,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
+      console.warn(
+        'Workspace create diagnostic:',
+        JSON.stringify(
+          diagnoseWorkspaceCreatePayload(
+            user.uid,
+            { ...cleanLocal, activeCharacterSlot: activeSlot },
+            snap.metadata.fromCache,
+          ),
+        ),
+      );
       handleFirestoreError(error, OperationType.CREATE, statePath);
     }
     return {

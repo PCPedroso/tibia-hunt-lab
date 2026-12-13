@@ -81,6 +81,10 @@ export interface TranslationDictionary {
     returnToHomeTitle: string;
     mainNavAria: string;
     bottomNavAria: string;
+    openPreShortcut: string;
+    openPreShortcutTitle: string;
+    openDevExternalShortcut: string;
+    openDevExternalShortcutTitle: string;
   };
   hub: {
     kickerDesktop: string;
@@ -385,6 +389,7 @@ export interface TranslationDictionary {
     conflictTwoSecMsg: string;
     noMatchingScenarioLabel: string;
     queueSaturatedLabel: string;
+    fallbackLowerTargetsLabel: string;
     scenarioBreakdownTitle: string;
     fixedModeConditionNote: string;
   };

@@ -1,0 +1,17 @@
+const p = (data as any).payload ?? {};
+console.log('SIM DEBUG', {
+  topKeys: Object.keys(data),
+  payloadKeys: Object.keys(p),
+  nullOrUndefined: Object.entries(p)
+    .filter(([, v]) => v === null || v === undefined)
+    .map(([k]) => k),
+  killedMonsters: p.killedMonsters?.length,
+  lootedItems: p.lootedItems?.length,
+  title: (data as any).title,
+  characterSlotId: (data as any).characterSlotId,
+  characterName: (data as any).characterName,
+  summaryMetric: (data as any).summaryMetric,
+  durationSeconds: p.durationSeconds,
+  sourceFormat: p.sourceFormat,
+});
+console.log('SIM FULL', JSON.stringify(data, null, 2));

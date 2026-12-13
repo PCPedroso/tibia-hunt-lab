@@ -55,6 +55,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       returnToHomeTitle: 'Voltar ao Início',
       mainNavAria: 'Navegação principal',
       bottomNavAria: 'Navegação inferior',
+      openPreShortcut: 'Abrir em ais-pre',
+      openPreShortcutTitle:
+        'Abrir preview compartilhado (ais-pre) — requer compartilhamento ativo no AI Studio',
+      openDevExternalShortcut: 'Abrir fora do iframe',
+      openDevExternalShortcutTitle:
+        'Abrir esta versão dev em nova aba fora do AI Studio — visível apenas em dev',
     },
     hub: {
       kickerDesktop: 'Plataforma Tática · Eficiência de Hunt',
@@ -374,6 +380,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Alerta de conflito: "{blocker}" ({prio}º · 2s CD · {min}+) bloqueia {blocked}, pois tem cooldown de 2s e atende às mesmas faixas de criaturas.',
       noMatchingScenarioLabel: 'Exige {min}+ criat. (fora dos cenários)',
       queueSaturatedLabel: 'Turnos de 2s já cobertos acima',
+      fallbackLowerTargetsLabel: 'Reserva p/ <{max} criat. (fallback)',
       scenarioBreakdownTitle: 'Dano e gasto por cenário',
       fixedModeConditionNote: 'No Ciclo Fixo a rotação segue a ordem sequencial (sem filtro de criaturas).',
     },
@@ -990,6 +997,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       returnToHomeTitle: 'Back to Home',
       mainNavAria: 'Main navigation',
       bottomNavAria: 'Bottom navigation',
+      openPreShortcut: 'Open in ais-pre',
+      openPreShortcutTitle:
+        'Open shared preview (ais-pre) — requires active Share preview in AI Studio',
+      openDevExternalShortcut: 'Open outside iframe',
+      openDevExternalShortcutTitle:
+        'Open this dev build in a standalone tab — visible in dev only',
     },
     hub: {
       kickerDesktop: 'Tactical Platform · Hunt Efficiency',
@@ -1308,6 +1321,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Conflict alert: "{blocker}" (#{prio} · 2s CD · {min}+) blocks {blocked}, since it has a 2s cooldown and covers the same creature tiers.',
       noMatchingScenarioLabel: 'Requires {min}+ creat. (outside active scenarios)',
       queueSaturatedLabel: '2s turns already filled above',
+      fallbackLowerTargetsLabel: 'Fallback for <{max} creat.',
       scenarioBreakdownTitle: 'Damage & cost by scenario',
       fixedModeConditionNote: 'Fixed Cycle follows sequential slot order (ignores creature threshold).',
     },
@@ -1923,6 +1937,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       returnToHomeTitle: 'Volver al Inicio',
       mainNavAria: 'Navegación principal',
       bottomNavAria: 'Navegación inferior',
+      openPreShortcut: 'Abrir en ais-pre',
+      openPreShortcutTitle:
+        'Abrir vista compartida (ais-pre) — requiere compartir activo en AI Studio',
+      openDevExternalShortcut: 'Abrir fuera del iframe',
+      openDevExternalShortcutTitle:
+        'Abrir esta versión dev en una pestaña independiente — visible solo en dev',
     },
     hub: {
       kickerDesktop: 'Plataforma Táctica · Eficiencia de Hunt',
@@ -2243,6 +2263,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Alerta de conflicto: "{blocker}" ({prio}º · 2s CD · {min}+) bloquea a {blocked}, ya que tiene cooldown de 2s y cubre los mismos rangos de criaturas.',
       noMatchingScenarioLabel: 'Exige {min}+ criat. (fuera de escenarios)',
       queueSaturatedLabel: 'Turnos de 2s cubiertos arriba',
+      fallbackLowerTargetsLabel: 'Reserva p/ <{max} criat. (respaldo)',
       scenarioBreakdownTitle: 'Daño y gasto por escenario',
       fixedModeConditionNote: 'Ciclo Fijo sigue el orden secuencial (sin filtro de criaturas).',
     },

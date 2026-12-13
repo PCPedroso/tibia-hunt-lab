@@ -1,0 +1,114 @@
+    function isValidElementSensitivities(sens) {
+      return sens is map &&
+        sens.keys().hasAll(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
+        sens.keys().hasOnly(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
+        sens.Physical is number && sens.Physical >= 0 && sens.Physical <= 500 &&
+        sens.Earth is number && sens.Earth >= 0 && sens.Earth <= 500 &&
+        sens.Fire is number && sens.Fire >= 0 && sens.Fire <= 500 &&
+        sens.Death is number && sens.Death >= 0 && sens.Death <= 500 &&
+        sens.Energy is number && sens.Energy >= 0 && sens.Energy <= 500 &&
+        sens.Holy is number && sens.Holy >= 0 && sens.Holy <= 500 &&
+        sens.Ice is number && sens.Ice >= 0 && sens.Ice <= 500 &&
+        sens.Healing is number && sens.Healing >= 0 && sens.Healing <= 500;
+    }
+
+    function isValidRunePrices(runes) {
+      return runes is map &&
+        runes.keys().hasAll(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
+        runes.keys().hasOnly(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
+        runes.gfb is number && runes.gfb >= 0 && runes.gfb <= 100000 &&
+        runes.avalanche is number && runes.avalanche >= 0 && runes.avalanche <= 100000 &&
+        runes.stoneShower is number && runes.stoneShower >= 0 && runes.stoneShower <= 100000 &&
+        runes.sd is number && runes.sd >= 0 && runes.sd <= 100000;
+    }
+
+    function isValidPullScenarioBand(band) {
+      return band is map &&
+        band.keys().hasAll(['id', 'targetCount', 'weightPct']) &&
+        band.keys().hasOnly(['id', 'targetCount', 'weightPct']) &&
+        band.id in ['7plus', '4to6', '2to4', 'single'] &&
+        band.targetCount is number && band.targetCount >= 1 && band.targetCount <= 20 &&
+        band.weightPct is number && band.weightPct >= 0 && band.weightPct <= 100;
+    }
+
+    function isValidRtcPrioritySlot(slot) {
+      return slot is map &&
+        slot.keys().hasAll(['slotId', 'kind', 'spellId', 'minCreatures', 'priority']) &&
+        slot.keys().hasOnly(['slotId', 'kind', 'spellId', 'minCreatures', 'priority']) &&
+        slot.slotId is string && slot.slotId.size() >= 1 && slot.slotId.size() <= 24 &&
+        slot.kind in ['spell', 'rune'] &&
+        slot.spellId is string && slot.spellId.size() >= 1 && slot.spellId.size() <= 80 &&
+        slot.minCreatures is number && slot.minCreatures >= 1 && slot.minCreatures <= 20 &&
+        slot.priority is number && slot.priority >= 1 && slot.priority <= 10;
+    }
+
+    function isValidCombatStats(stats) {
+      return stats is map &&
+        stats.keys().hasAll([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
+          'aoeTargets', 'referenceManaPotionId', 'runePrices'
+        ]) &&
+        stats.keys().hasOnly([
+          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
+          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
+          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
+          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
+          'aoeTargets', 'referenceManaPotionId', 'runePrices',
+          'pullScenarioMode', 'pullScenarios'
+        ]) &&
+        stats.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
+        stats.level is number && stats.level >= 1 && stats.level <= 5000 &&
+        stats.magicLevel is number && stats.magicLevel >= 0 && stats.magicLevel <= 1000 &&
+        stats.meleeSkill is number && stats.meleeSkill >= 1 && stats.meleeSkill <= 1000 &&
+        stats.distanceSkill is number && stats.distanceSkill >= 1 && stats.distanceSkill <= 1000 &&
+        stats.weaponAttack is number && stats.weaponAttack >= 1 && stats.weaponAttack <= 500 &&
+        stats.knightWeaponMode in ['physical', 'elemental-100', 'imbuement-50'] &&
+        stats.knightWeaponElement in ['Fire', 'Ice', 'Energy', 'Earth', 'Death'] &&
+        stats.critChancePct is number && stats.critChancePct >= 0 && stats.critChancePct <= 100 &&
+        stats.critExtraDmgPct is number && stats.critExtraDmgPct >= 0 && stats.critExtraDmgPct <= 500 &&
+        stats.wheelBonusPct is number && stats.wheelBonusPct >= 0 && stats.wheelBonusPct <= 500 &&
+        isValidElementSensitivities(stats.elementSensitivities) &&
+        stats.monsterMitigationPct is number && stats.monsterMitigationPct >= 0 && stats.monsterMitigationPct <= 100 &&
+        stats.serverMultiplierPct is number && stats.serverMultiplierPct >= 1 && stats.serverMultiplierPct <= 10000 &&
+        stats.aoeTargets is number && stats.aoeTargets >= 1 && stats.aoeTargets <= 50 &&
+        stats.referenceManaPotionId is string && stats.referenceManaPotionId.size() >= 1 && stats.referenceManaPotionId.size() <= 80 &&
+        isValidRunePrices(stats.runePrices) &&
+        (!('pullScenarioMode' in stats) || stats.pullScenarioMode in ['fixed', 'scenarios']) &&
+        (!('pullScenarios' in stats) || (
+          stats.pullScenarios is list &&
+          stats.pullScenarios.size() >= 1 &&
+          stats.pullScenarios.size() <= 4 &&
+          isValidPullScenarioBand(stats.pullScenarios[0])
+        ));
+    }
+
+    function isValidUiPrefs(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
+        prefs.keys().hasOnly(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
+        prefs.theme in ['obsidian-gold', 'midnight-slate', 'amoled-black', 'clean-daylight'] &&
+        prefs.serverPreset in ['global', 'rubinot', 'custom'] &&
+        prefs.animatedCover is bool &&
+        prefs.sidebarCollapsed is bool &&
+        prefs.locale in ['pt-BR', 'en-US', 'es-ES'];
+    }
+
+    function isValidWorkspaceState(data) {
+      return data.keys().hasAll(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.potions is list &&
+        data.potions.size() >= 1 &&
+        data.potions.size() <= 40 &&
+        isValidPotionEntry(data.potions[0]) &&
+        isValidCombatStats(data.combatStats) &&
+        isValidUiPrefs(data.uiPrefs) &&
+        (!('activeCharacterSlot' in data) || (data.activeCharacterSlot is string && data.activeCharacterSlot.matches('^(slot_([1-9]|1[0-5])|local)$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+

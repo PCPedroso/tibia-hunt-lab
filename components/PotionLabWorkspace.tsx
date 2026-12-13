@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Cloud,
   Crown,
+  ExternalLink,
   FlaskConical,
   Globe,
   Home,
@@ -150,6 +151,34 @@ function getServerNullSnapshot(): string | null {
   return null;
 }
 
+function subscribeNoop() {
+  return () => {};
+}
+
+interface DevLinksInfo {
+  devOrigin: string;
+  preOrigin: string;
+  inIframe: boolean;
+}
+
+function getDevLinksSnapshot(): string | null {
+  if (typeof window === 'undefined') return null;
+  const { protocol, hostname, port } = window.location;
+  if (!/^ais-dev-/i.test(hostname)) return null;
+  const portPart = port ? `:${port}` : '';
+  const devOrigin = `${protocol}//${hostname}${portPart}`;
+  const preHost = hostname.replace(/^ais-dev-/i, 'ais-pre-');
+  const preOrigin = `${protocol}//${preHost}${portPart}`;
+  let inIframe = false;
+  try {
+    inIframe = window.self !== window.top;
+  } catch {
+    inIframe = true;
+  }
+  const info: DevLinksInfo = { devOrigin, preOrigin, inIframe };
+  return JSON.stringify(info);
+}
+
 function writeJsonToStorage<T>(key: string, eventName: string, value: T) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
@@ -254,6 +283,21 @@ export function PotionLabWorkspace() {
     () => getLocalStorageSnapshot(REAL_REPORTS_STORAGE_KEY),
     getServerNullSnapshot,
   );
+
+  const devLinksRaw = useSyncExternalStore(
+    subscribeNoop,
+    getDevLinksSnapshot,
+    getServerNullSnapshot,
+  );
+
+  const devLinks = useMemo<DevLinksInfo | null>(() => {
+    if (!devLinksRaw) return null;
+    try {
+      return JSON.parse(devLinksRaw) as DevLinksInfo;
+    } catch {
+      return null;
+    }
+  }, [devLinksRaw]);
 
   const potions = useMemo<PotionItem[]>(() => {
     if (!storedRaw) return DEFAULT_POTIONS;
@@ -1522,162 +1566,230 @@ export function PotionLabWorkspace() {
             </nav>
           </div>
 
-          {/* Active Profile Summary in Sidebar Footer */}
+          {/* Active Profile Summary & Dev Shortcut in Sidebar Footer */}
           {!uiPrefs.sidebarCollapsed ? (
-            <div className="p-3 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-                  {dict.shell.activeProfile}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                    user
-                      ? 'text-[var(--thl-accent)]'
-                      : 'text-[var(--thl-text-muted)]'
-                  }`}
-                >
-                  {user && <Cloud className="w-3 h-3 shrink-0" aria-hidden="true" />}
-                  <span>{syncStatusLabel}</span>
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="relative w-6 h-6 rounded overflow-hidden border border-[var(--thl-accent)]/60 shrink-0 bg-[var(--thl-bg)]">
-                  <Image
-                    src={VOCATION_META[combatStats.vocation].iconSrc}
-                    alt={VOCATION_META[combatStats.vocation].label}
-                    fill
-                    sizes="24px"
-                    unoptimized
-                    className="object-cover"
-                  />
+            <div className="flex flex-col gap-3">
+              {devLinks && (
+                <div className="flex flex-col gap-1.5">
+                  {devLinks.inIframe && (
+                    <a
+                      href={devLinks.devOrigin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={dict.shell.openDevExternalShortcutTitle}
+                      className="flex items-center justify-between gap-2 min-h-[40px] px-3 rounded-lg border border-dashed border-[var(--thl-accent)]/40 bg-[var(--thl-card)]/60 hover:bg-[var(--thl-card)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-accent)] transition-colors duration-100"
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {dict.shell.openDevExternalShortcut}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] opacity-80 shrink-0">
+                        DEV
+                      </span>
+                    </a>
+                  )}
+                  <a
+                    href={devLinks.preOrigin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={dict.shell.openPreShortcutTitle}
+                    className={`flex items-center justify-between gap-2 px-3 rounded-lg border border-dashed transition-colors duration-100 ${
+                      devLinks.inIframe
+                        ? 'min-h-[32px] border-[var(--thl-border)] bg-transparent hover:bg-[var(--thl-card)] hover:border-[var(--thl-accent)]/60 text-[11px] text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)]'
+                        : 'min-h-[40px] border-[var(--thl-accent)]/40 bg-[var(--thl-card)]/60 hover:bg-[var(--thl-card)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-accent)]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{dict.shell.openPreShortcut}</span>
+                    </span>
+                    <span className="font-mono text-[10px] opacity-80 shrink-0">
+                      PRE
+                    </span>
+                  </a>
                 </div>
-                <span className="font-mono text-xs font-medium tabular-nums text-[var(--thl-text)] block truncate">
-                  {user ? activeCharacter.name : activeVocShort} ·{' '}
-                  {serverDisplayLabel}
-                </span>
-              </div>
-
-              {/* Quick Plan & Character Quota Row */}
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-mono font-semibold text-[var(--thl-accent)]">
-                  {!user
-                    ? dict.plans.badgeVisitor
-                    : plan.tier === 'pro'
-                      ? dict.plans.badgePro
-                      : plan.tier === 'elite'
-                        ? dict.plans.badgeElite
-                        : dict.plans.badgeFree}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsPlansModalOpen(true)}
-                  className="inline-flex items-center gap-1 text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] transition-colors cursor-pointer"
-                >
-                  <Crown className="w-3 h-3 text-[var(--thl-accent)]" aria-hidden="true" />
-                  <span>{dict.plans.managePlansBtn}</span>
-                </button>
-              </div>
-
-              {user && characters.length > 0 && (
-                <select
-                  aria-label={dict.characters.barLabel}
-                  value={activeCharacter.slotId}
-                  onChange={(e) => handleSelectCharacter(e.target.value)}
-                  className="w-full min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
-                >
-                  {characters.map((c) => (
-                    <option key={c.slotId} value={c.slotId}>
-                      {c.name} ({VOCATION_META[c.vocation].short} {c.level})
-                    </option>
-                  ))}
-                </select>
               )}
 
-              {user ? (
-                <div className="pt-2 border-t border-[var(--thl-border)] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {user.photoURL ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={user.photoURL}
-                        alt={user.displayName ?? 'Avatar'}
-                        referrerPolicy="no-referrer"
-                        className="w-7 h-7 rounded-full object-cover border border-[var(--thl-border)] shrink-0"
-                      />
-                    ) : (
-                      <span className="w-7 h-7 rounded-full bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] text-xs font-semibold flex items-center justify-center shrink-0">
-                        {userInitial}
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <span className="text-xs font-medium text-[var(--thl-text)] block truncate">
-                        {user.displayName || user.email}
-                      </span>
-                      {user.displayName && user.email && (
-                        <span className="text-[11px] text-[var(--thl-text-muted)] block truncate">
-                          {user.email}
-                        </span>
-                      )}
-                    </div>
+              <div className="p-3 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+                    {dict.shell.activeProfile}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                      user
+                        ? 'text-[var(--thl-accent)]'
+                        : 'text-[var(--thl-text-muted)]'
+                    }`}
+                  >
+                    {user && <Cloud className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                    <span>{syncStatusLabel}</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="relative w-6 h-6 rounded overflow-hidden border border-[var(--thl-accent)]/60 shrink-0 bg-[var(--thl-bg)]">
+                    <Image
+                      src={VOCATION_META[combatStats.vocation].iconSrc}
+                      alt={VOCATION_META[combatStats.vocation].label}
+                      fill
+                      sizes="24px"
+                      unoptimized
+                      className="object-cover"
+                    />
                   </div>
+                  <span className="font-mono text-xs font-medium tabular-nums text-[var(--thl-text)] block truncate">
+                    {user ? activeCharacter.name : activeVocShort} ·{' '}
+                    {serverDisplayLabel}
+                  </span>
+                </div>
+
+                {/* Quick Plan & Character Quota Row */}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono font-semibold text-[var(--thl-accent)]">
+                    {!user
+                      ? dict.plans.badgeVisitor
+                      : plan.tier === 'pro'
+                        ? dict.plans.badgePro
+                        : plan.tier === 'elite'
+                          ? dict.plans.badgeElite
+                          : dict.plans.badgeFree}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => void handleSignOut()}
-                    title={dict.auth.signOutBtn}
-                    aria-label={dict.auth.signOutBtn}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer shrink-0"
+                    onClick={() => setIsPlansModalOpen(true)}
+                    className="inline-flex items-center gap-1 text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] transition-colors cursor-pointer"
                   >
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    <Crown className="w-3 h-3 text-[var(--thl-accent)]" aria-hidden="true" />
+                    <span>{dict.plans.managePlansBtn}</span>
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowLoginView(true)}
-                  className="w-full min-h-[36px] px-3 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <LogIn
-                    className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{dict.auth.signInBtn}</span>
-                </button>
-              )}
+
+                {user && characters.length > 0 && (
+                  <select
+                    aria-label={dict.characters.barLabel}
+                    value={activeCharacter.slotId}
+                    onChange={(e) => handleSelectCharacter(e.target.value)}
+                    className="w-full min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+                  >
+                    {characters.map((c) => (
+                      <option key={c.slotId} value={c.slotId}>
+                        {c.name} ({VOCATION_META[c.vocation].short} {c.level})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {user ? (
+                  <div className="pt-2 border-t border-[var(--thl-border)] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {user.photoURL ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={user.photoURL}
+                          alt={user.displayName ?? 'Avatar'}
+                          referrerPolicy="no-referrer"
+                          className="w-7 h-7 rounded-full object-cover border border-[var(--thl-border)] shrink-0"
+                        />
+                      ) : (
+                        <span className="w-7 h-7 rounded-full bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] text-xs font-semibold flex items-center justify-center shrink-0">
+                          {userInitial}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <span className="text-xs font-medium text-[var(--thl-text)] block truncate">
+                          {user.displayName || user.email}
+                        </span>
+                        {user.displayName && user.email && (
+                          <span className="text-[11px] text-[var(--thl-text-muted)] block truncate">
+                            {user.email}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      title={dict.auth.signOutBtn}
+                      aria-label={dict.auth.signOutBtn}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer shrink-0"
+                    >
+                      <LogOut className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginView(true)}
+                    className="w-full min-h-[36px] px-3 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <LogIn
+                      className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{dict.auth.signInBtn}</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() =>
-                user ? void handleSignOut() : setShowLoginView(true)
-              }
-              title={
-                user
-                  ? `${user.displayName || user.email} · ${dict.auth.signOutBtn}`
-                  : dict.auth.signInBtn
-              }
-              aria-label={user ? dict.auth.signOutBtn : dict.auth.signInBtn}
-              className="w-11 h-11 mx-auto rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] flex items-center justify-center cursor-pointer transition-colors"
-            >
-              {user?.photoURL ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName ?? 'Avatar'}
-                  referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-              ) : user ? (
-                <span className="text-xs font-semibold text-[var(--thl-accent)]">
-                  {userInitial}
-                </span>
-              ) : (
-                <LogIn
-                  className="w-4 h-4 text-[var(--thl-accent)]"
-                  aria-hidden="true"
-                />
+            <div className="flex flex-col items-center gap-2.5">
+              {devLinks && (
+                <a
+                  href={devLinks.inIframe ? devLinks.devOrigin : devLinks.preOrigin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={
+                    devLinks.inIframe
+                      ? dict.shell.openDevExternalShortcutTitle
+                      : dict.shell.openPreShortcutTitle
+                  }
+                  aria-label={
+                    devLinks.inIframe
+                      ? dict.shell.openDevExternalShortcut
+                      : dict.shell.openPreShortcut
+                  }
+                  className="w-11 h-11 mx-auto rounded-xl border border-dashed border-[var(--thl-accent)]/40 bg-[var(--thl-card)]/60 hover:bg-[var(--thl-card)] hover:border-[var(--thl-accent)] text-[var(--thl-accent)] flex items-center justify-center transition-colors duration-100"
+                >
+                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                </a>
               )}
-            </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  user ? void handleSignOut() : setShowLoginView(true)
+                }
+                title={
+                  user
+                    ? `${user.displayName || user.email} · ${dict.auth.signOutBtn}`
+                    : dict.auth.signInBtn
+                }
+                aria-label={user ? dict.auth.signOutBtn : dict.auth.signInBtn}
+                className="w-11 h-11 mx-auto rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                {user?.photoURL ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName ?? 'Avatar'}
+                    referrerPolicy="no-referrer"
+                    className="w-7 h-7 rounded-full object-cover"
+                  />
+                ) : user ? (
+                  <span className="text-xs font-semibold text-[var(--thl-accent)]">
+                    {userInitial}
+                  </span>
+                ) : (
+                  <LogIn
+                    className="w-4 h-4 text-[var(--thl-accent)]"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </div>
           )}
         </aside>
 
@@ -1914,6 +2026,49 @@ export function PotionLabWorkspace() {
                         />
                         <span>{dict.shell.footerSources}</span>
                       </button>
+
+                      {devLinks && (
+                        <div className="flex flex-col gap-1.5">
+                          {devLinks.inIframe && (
+                            <a
+                              href={devLinks.devOrigin}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setIsMobileAccountOpen(false)}
+                              title={dict.shell.openDevExternalShortcutTitle}
+                              className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-dashed border-[var(--thl-accent)]/40 hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-accent)] flex items-center justify-between gap-2 transition-colors"
+                            >
+                              <span className="inline-flex items-center gap-2 min-w-0">
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  {dict.shell.openDevExternalShortcut}
+                                </span>
+                              </span>
+                              <span className="font-mono text-[10px] opacity-80 shrink-0">
+                                DEV
+                              </span>
+                            </a>
+                          )}
+                          <a
+                            href={devLinks.preOrigin}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMobileAccountOpen(false)}
+                            title={dict.shell.openPreShortcutTitle}
+                            className="w-full min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-dashed border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <span className="inline-flex items-center gap-2 min-w-0">
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">
+                                {dict.shell.openPreShortcut}
+                              </span>
+                            </span>
+                            <span className="font-mono text-[10px] opacity-80 shrink-0">
+                              PRE
+                            </span>
+                          </a>
+                        </div>
+                      )}
 
                     {user ? (
                       <div className="pt-2.5 border-t border-[var(--thl-border)] flex flex-col gap-2.5">

@@ -1793,7 +1793,12 @@ export interface RtcSlotScenarioBreakdown {
   damageSharePct: number;
   isStarved: boolean;
   blockedBySpell?: string;
-  neverReachedReason?: 'blocked-2s' | 'queue-saturated' | 'no-matching-scenario';
+  fallbackMaxCreatures?: number;
+  neverReachedReason?:
+    | 'blocked-2s'
+    | 'queue-saturated'
+    | 'no-matching-scenario'
+    | 'fallback-lower-targets';
 }
 
 export interface RtcMultiScenarioResult {
@@ -2095,11 +2100,14 @@ export function simulateRtcCasterScenarios(
   const totalDamagePerHour = aggDpsAoe * 3600;
 
   // Detect real 2s priority conflicts:
-  // A 2s spell/rune at index i only blocks a later slot at index j > i if
-  // in EVERY active scenario where j is eligible (minCreatures_j <= targets),
-  // i is ALSO eligible (minCreatures_i <= targets).
+  // A 2s spell/rune at index i only blocks a later slot at index j > i if:
+  // 1) earlier.minCreatures <= later.minCreatures (so earlier covers ALL creature tiers where j could ever fire), AND
+  // 2) in every active scenario where j is eligible, i is also eligible.
+  // If earlier.minCreatures > later.minCreatures (e.g., Avalanche 2+ before Exori San 1+),
+  // j is an intentional lower-target fallback (fires when 1 creature remains), NOT a conflict.
   const conflictsByBlocker = new Map<number, RtcConflictNotice>();
   const blockedBySlotId = new Map<string, string>();
+  const fallbackCapBySlotId = new Map<string, number>();
 
   for (let j = 0; j < uniqueEntries.length; j++) {
     const later = uniqueEntries[j];
@@ -2119,31 +2127,39 @@ export function simulateRtcCasterScenarios(
       const coversAllJScenarios = matchingScenariosForJ.every(
         (b) => earlier.slot.minCreatures <= b.targetCount,
       );
-      if (coversAllJScenarios) {
-        blockedBySlotId.set(
-          later.slot.slotId,
-          earlier.computed.spell.incantation,
-        );
-        const existingConflict = conflictsByBlocker.get(i);
-        const blockedEntry = {
-          slotIndex: j,
-          priority: later.slot.priority,
-          spell: later.computed.spell,
-          minCreatures: later.slot.minCreatures,
-        };
-        if (existingConflict) {
-          existingConflict.blockedSlots.push(blockedEntry);
-        } else {
-          conflictsByBlocker.set(i, {
-            blockerSlotIndex: i,
-            blockerPriority: earlier.slot.priority,
-            blockerSpell: earlier.computed.spell,
-            blockerMinCreatures: earlier.slot.minCreatures,
-            blockedSlots: [blockedEntry],
-          });
+      if (!coversAllJScenarios) continue;
+
+      if (earlier.slot.minCreatures > later.slot.minCreatures) {
+        const prevCap = fallbackCapBySlotId.get(later.slot.slotId);
+        if (prevCap === undefined || earlier.slot.minCreatures < prevCap) {
+          fallbackCapBySlotId.set(later.slot.slotId, earlier.slot.minCreatures);
         }
-        break;
+        continue;
       }
+
+      blockedBySlotId.set(
+        later.slot.slotId,
+        earlier.computed.spell.incantation,
+      );
+      const existingConflict = conflictsByBlocker.get(i);
+      const blockedEntry = {
+        slotIndex: j,
+        priority: later.slot.priority,
+        spell: later.computed.spell,
+        minCreatures: later.slot.minCreatures,
+      };
+      if (existingConflict) {
+        existingConflict.blockedSlots.push(blockedEntry);
+      } else {
+        conflictsByBlocker.set(i, {
+          blockerSlotIndex: i,
+          blockerPriority: earlier.slot.priority,
+          blockerSpell: earlier.computed.spell,
+          blockerMinCreatures: earlier.slot.minCreatures,
+          blockedSlots: [blockedEntry],
+        });
+      }
+      break;
     }
   }
 
@@ -2154,6 +2170,7 @@ export function simulateRtcCasterScenarios(
     const share = totalDamagePerHour > 0 ? (dmg / totalDamagePerHour) * 100 : 0;
     const isStarved = casts < 0.01;
     const blockedBySpell = blockedBySlotId.get(sid);
+    const fallbackMaxCreatures = fallbackCapBySlotId.get(sid);
     const hasMatchingScenario = effectiveBands.some(
       (b) => entry.slot.minCreatures <= b.targetCount,
     );
@@ -2164,6 +2181,8 @@ export function simulateRtcCasterScenarios(
         neverReachedReason = 'no-matching-scenario';
       } else if (blockedBySpell) {
         neverReachedReason = 'blocked-2s';
+      } else if (fallbackMaxCreatures !== undefined) {
+        neverReachedReason = 'fallback-lower-targets';
       } else {
         neverReachedReason = 'queue-saturated';
       }
@@ -2179,12 +2198,21 @@ export function simulateRtcCasterScenarios(
       damageSharePct: share,
       isStarved,
       blockedBySpell,
+      fallbackMaxCreatures,
       neverReachedReason,
     };
   });
 
-  // Suggest corrected ordering: longer cooldown first, then higher minCreatures, then higher DPS
+  // Suggest corrected ordering: AoE / multi-target skills before pure 1-target cleanup,
+  // longer cooldown first, then higher minCreatures, then higher DPS
   const reordered = [...uniqueEntries].sort((a, b) => {
+    const aSingleCleanup =
+      !a.computed.spell.isAoE && a.slot.minCreatures <= 1 ? 1 : 0;
+    const bSingleCleanup =
+      !b.computed.spell.isAoE && b.slot.minCreatures <= 1 ? 1 : 0;
+    if (aSingleCleanup !== bSingleCleanup) {
+      return aSingleCleanup - bSingleCleanup;
+    }
     const aIsTwo = a.computed.spell.cooldownSec <= 2 ? 1 : 0;
     const bIsTwo = b.computed.spell.cooldownSec <= 2 ? 1 : 0;
     if (aIsTwo !== bIsTwo) return aIsTwo - bIsTwo;

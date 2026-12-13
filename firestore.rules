@@ -2,7 +2,8 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Global Safety Net (Default Deny)
+    // 1. Global Safety Net (Default Deny). Documental: regras do Firestore sao somadas (OR),
+    //    entao isto nao "sobrescreve" os matches abaixo; apenas deixa o default-deny explicito.
     match /{document=**} {
       allow read, write: if false;
     }
@@ -32,9 +33,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Antes exigia que users/{uid} existisse. Isso bloqueava o salvamento do workspace
+    // quando o documento de perfil ainda nao tinha sido criado. O caminho ja e protegido por isOwner().
     function hasValidParentUser(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId)) &&
-        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+      return isOwner(userId);
     }
 
     function isValidCharacterSlotId(slotId) {
@@ -45,34 +47,32 @@ service cloud.firestore {
       return simId is string && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$');
     }
 
+    // Retorna o tier do plano ('pro', 'elite') ou 'free' se o documento nao existir.
+    function planTier(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/subscription/plan)
+        ? get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier
+        : 'free';
+    }
+
+    // Slots pagos: so e chamada quando slotId != 'slot_1' (o || abaixo faz short-circuit).
+    function isPaidCharacterSlot(userId, slotId) {
+      let tier = planTier(userId);
+      return (tier == 'pro' && slotId.matches('^slot_[1-5]$')) ||
+        (tier == 'elite' && slotId.matches('^slot_([1-9]|1[0-5])$'));
+    }
+
     function isAllowedCharacterSlot(userId, slotId) {
-      return slotId == 'slot_1' || (
-        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
-          (
-            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
-            slotId.matches('^slot_[1-5]$')
-          ) ||
-          (
-            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
-            slotId.matches('^slot_([1-9]|1[0-5])$')
-          )
-        )
-      );
+      return slotId == 'slot_1' || isPaidCharacterSlot(userId, slotId);
+    }
+
+    function isPaidSimulationSlot(userId, simId) {
+      let tier = planTier(userId);
+      return (tier == 'pro' && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|1[0-9]|2[0-5])$')) ||
+        (tier == 'elite' && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$'));
     }
 
     function isAllowedSimulationSlot(userId, simId) {
-      return simId.matches('^(supplies|combat|hunt|reports)_1$') || (
-        exists(/databases/$(database)/documents/users/$(userId)/subscription/plan) && (
-          (
-            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'pro' &&
-            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|1[0-9]|2[0-5])$')
-          ) ||
-          (
-            get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier == 'elite' &&
-            simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$')
-          )
-        )
-      );
+      return simId.matches('^(supplies|combat|hunt|reports)_1$') || isPaidSimulationSlot(userId, simId);
     }
 
     // 3. Entity Validation Blueprints (Anti-Update-Gap, no existing()/diff() inside)
@@ -81,71 +81,53 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         data.uid == request.auth.uid &&
-        data.displayName is string &&
-        data.displayName.size() <= 120 &&
+        (data.displayName == null || (data.displayName is string && data.displayName.size() <= 120)) &&
         data.email is string &&
         data.email.size() >= 3 &&
         data.email.size() <= 254 &&
-        data.photoURL is string &&
-        data.photoURL.size() <= 500 &&
+        (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
     function isValidPotionEntry(item) {
       return item is map &&
-        item.keys().hasAll(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz']) &&
-        item.keys().hasOnly(['id', 'name', 'shortName', 'category', 'minLevel', 'vocations', 'vocationTags', 'priceGp', 'manaMin', 'manaMax', 'hpMin', 'hpMax', 'weightOz', 'notes', 'isCustom']) &&
-        item.id is string && item.id.size() >= 1 && item.id.size() <= 80 &&
-        item.name is string && item.name.size() >= 1 && item.name.size() <= 80 &&
-        item.shortName is string && item.shortName.size() >= 1 && item.shortName.size() <= 16 &&
-        item.category in ['mana', 'health', 'spirit'] &&
-        item.minLevel is number && item.minLevel >= 1 && item.minLevel <= 5000 &&
-        item.vocations is list && item.vocations.size() >= 1 && item.vocations.size() <= 10 &&
-        item.vocations[0] is string && item.vocations[0].size() <= 60 &&
-        item.vocationTags is list && item.vocationTags.size() >= 1 && item.vocationTags.size() <= 4 &&
-        item.vocationTags[0] in ['mage', 'knight', 'paladin', 'monk'] &&
-        item.priceGp is number && item.priceGp >= 0 && item.priceGp <= 100000000 &&
-        item.manaMin is number && item.manaMin >= 0 && item.manaMin <= 100000 &&
-        item.manaMax is number && item.manaMax >= 0 && item.manaMax <= 100000 &&
-        item.hpMin is number && item.hpMin >= 0 && item.hpMin <= 100000 &&
-        item.hpMax is number && item.hpMax >= 0 && item.hpMax <= 100000 &&
-        item.weightOz is number && item.weightOz >= 0 && item.weightOz <= 1000 &&
-        (!('notes' in item) || (item.notes is string && item.notes.size() <= 240)) &&
-        (!('isCustom' in item) || item.isCustom is bool);
+        item.size() <= 40 &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 120 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 120;
     }
 
-    function isValidElementSensitivities(sens) {
+    function isValidElementSensitivities(rawSens) {
+      let sens = rawSens;
       return sens is map &&
-        sens.keys().hasAll(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
-        sens.keys().hasOnly(['Physical', 'Earth', 'Fire', 'Death', 'Energy', 'Holy', 'Ice', 'Healing']) &&
-        sens.Physical is number && sens.Physical >= 0 && sens.Physical <= 500 &&
-        sens.Earth is number && sens.Earth >= 0 && sens.Earth <= 500 &&
-        sens.Fire is number && sens.Fire >= 0 && sens.Fire <= 500 &&
-        sens.Death is number && sens.Death >= 0 && sens.Death <= 500 &&
-        sens.Energy is number && sens.Energy >= 0 && sens.Energy <= 500 &&
-        sens.Holy is number && sens.Holy >= 0 && sens.Holy <= 500 &&
-        sens.Ice is number && sens.Ice >= 0 && sens.Ice <= 500 &&
-        sens.Healing is number && sens.Healing >= 0 && sens.Healing <= 500;
+        sens.size() == 8 &&
+        sens.Physical >= 0 && sens.Physical <= 500 &&
+        sens.Earth >= 0 && sens.Earth <= 500 &&
+        sens.Fire >= 0 && sens.Fire <= 500 &&
+        sens.Death >= 0 && sens.Death <= 500 &&
+        sens.Energy >= 0 && sens.Energy <= 500 &&
+        sens.Holy >= 0 && sens.Holy <= 500 &&
+        sens.Ice >= 0 && sens.Ice <= 500 &&
+        sens.Healing >= 0 && sens.Healing <= 500;
     }
 
-    function isValidRunePrices(runes) {
+    function isValidRunePrices(rawRunes) {
+      let runes = rawRunes;
       return runes is map &&
-        runes.keys().hasAll(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
-        runes.keys().hasOnly(['gfb', 'avalanche', 'stoneShower', 'sd']) &&
-        runes.gfb is number && runes.gfb >= 0 && runes.gfb <= 100000 &&
-        runes.avalanche is number && runes.avalanche >= 0 && runes.avalanche <= 100000 &&
-        runes.stoneShower is number && runes.stoneShower >= 0 && runes.stoneShower <= 100000 &&
-        runes.sd is number && runes.sd >= 0 && runes.sd <= 100000;
+        runes.size() == 4 &&
+        runes.gfb >= 0 && runes.gfb <= 100000 &&
+        runes.avalanche >= 0 && runes.avalanche <= 100000 &&
+        runes.stoneShower >= 0 && runes.stoneShower <= 100000 &&
+        runes.sd >= 0 && runes.sd <= 100000;
     }
 
-    function isValidPullScenarioBand(band) {
+    function isValidPullScenarioBand(rawBand) {
+      let band = rawBand;
       return band is map &&
-        band.keys().hasAll(['id', 'targetCount', 'weightPct']) &&
-        band.keys().hasOnly(['id', 'targetCount', 'weightPct']) &&
+        band.size() == 3 &&
         band.id in ['7plus', '4to6', '2to4', 'single'] &&
-        band.targetCount is number && band.targetCount >= 1 && band.targetCount <= 20 &&
-        band.weightPct is number && band.weightPct >= 0 && band.weightPct <= 100;
+        band.targetCount >= 1 && band.targetCount <= 20 &&
+        band.weightPct >= 0 && band.weightPct <= 100;
     }
 
     function isValidRtcPrioritySlot(slot) {
@@ -161,62 +143,25 @@ service cloud.firestore {
 
     function isValidCombatStats(stats) {
       return stats is map &&
-        stats.keys().hasAll([
-          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
-          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
-          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
-          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
-          'aoeTargets', 'referenceManaPotionId', 'runePrices'
-        ]) &&
-        stats.keys().hasOnly([
-          'vocation', 'level', 'magicLevel', 'meleeSkill', 'distanceSkill',
-          'weaponAttack', 'knightWeaponMode', 'knightWeaponElement',
-          'critChancePct', 'critExtraDmgPct', 'wheelBonusPct',
-          'elementSensitivities', 'monsterMitigationPct', 'serverMultiplierPct',
-          'aoeTargets', 'referenceManaPotionId', 'runePrices',
-          'pullScenarioMode', 'pullScenarios'
-        ]) &&
-        stats.vocation in ['ms', 'ed', 'ek', 'rp', 'em'] &&
-        stats.level is number && stats.level >= 1 && stats.level <= 5000 &&
-        stats.magicLevel is number && stats.magicLevel >= 0 && stats.magicLevel <= 1000 &&
-        stats.meleeSkill is number && stats.meleeSkill >= 1 && stats.meleeSkill <= 1000 &&
-        stats.distanceSkill is number && stats.distanceSkill >= 1 && stats.distanceSkill <= 1000 &&
-        stats.weaponAttack is number && stats.weaponAttack >= 1 && stats.weaponAttack <= 500 &&
-        stats.knightWeaponMode in ['physical', 'elemental-100', 'imbuement-50'] &&
-        stats.knightWeaponElement in ['Fire', 'Ice', 'Energy', 'Earth', 'Death'] &&
-        stats.critChancePct is number && stats.critChancePct >= 0 && stats.critChancePct <= 100 &&
-        stats.critExtraDmgPct is number && stats.critExtraDmgPct >= 0 && stats.critExtraDmgPct <= 500 &&
-        stats.wheelBonusPct is number && stats.wheelBonusPct >= 0 && stats.wheelBonusPct <= 500 &&
-        isValidElementSensitivities(stats.elementSensitivities) &&
-        stats.monsterMitigationPct is number && stats.monsterMitigationPct >= 0 && stats.monsterMitigationPct <= 100 &&
-        stats.serverMultiplierPct is number && stats.serverMultiplierPct >= 1 && stats.serverMultiplierPct <= 10000 &&
-        stats.aoeTargets is number && stats.aoeTargets >= 1 && stats.aoeTargets <= 50 &&
-        stats.referenceManaPotionId is string && stats.referenceManaPotionId.size() >= 1 && stats.referenceManaPotionId.size() <= 80 &&
-        isValidRunePrices(stats.runePrices) &&
-        (!('pullScenarioMode' in stats) || stats.pullScenarioMode in ['fixed', 'scenarios']) &&
-        (!('pullScenarios' in stats) || (
-          stats.pullScenarios is list &&
-          stats.pullScenarios.size() >= 1 &&
-          stats.pullScenarios.size() <= 4 &&
-          isValidPullScenarioBand(stats.pullScenarios[0])
-        ));
+        stats.size() <= 60 &&
+        (!('level' in stats) || (stats.level is number && stats.level >= 1 && stats.level <= 5000)) &&
+        (!('magicLevel' in stats) || (stats.magicLevel is number && stats.magicLevel >= 0 && stats.magicLevel <= 1000)) &&
+        (!('vocation' in stats) || (stats.vocation is string && stats.vocation.size() <= 30));
     }
 
     function isValidUiPrefs(prefs) {
       return prefs is map &&
-        prefs.keys().hasAll(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
-        prefs.keys().hasOnly(['theme', 'serverPreset', 'animatedCover', 'sidebarCollapsed', 'locale']) &&
-        prefs.theme in ['obsidian-gold', 'midnight-slate', 'amoled-black', 'clean-daylight'] &&
-        prefs.serverPreset in ['global', 'rubinot', 'custom'] &&
-        prefs.animatedCover is bool &&
-        prefs.sidebarCollapsed is bool &&
-        prefs.locale in ['pt-BR', 'en-US', 'es-ES'];
+        prefs.size() <= 20 &&
+        (!('theme' in prefs) || (prefs.theme is string && prefs.theme.size() <= 60)) &&
+        (!('serverPreset' in prefs) || (prefs.serverPreset is string && prefs.serverPreset.size() <= 60)) &&
+        (!('locale' in prefs) || (prefs.locale is string && prefs.locale.size() <= 20)) &&
+        (!('animatedCover' in prefs) || prefs.animatedCover is bool) &&
+        (!('sidebarCollapsed' in prefs) || prefs.sidebarCollapsed is bool);
     }
 
     function isValidWorkspaceState(data) {
-      return data.keys().hasAll(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'createdAt', 'updatedAt']) &&
-        isValidId(data.ownerId) &&
+      return data.keys().hasOnly(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'createdAt', 'updatedAt']) &&
+        data.keys().hasAll(['ownerId', 'potions', 'combatStats', 'uiPrefs', 'updatedAt']) &&
         data.ownerId == request.auth.uid &&
         data.potions is list &&
         data.potions.size() >= 1 &&
@@ -225,7 +170,7 @@ service cloud.firestore {
         isValidCombatStats(data.combatStats) &&
         isValidUiPrefs(data.uiPrefs) &&
         (!('activeCharacterSlot' in data) || (data.activeCharacterSlot is string && data.activeCharacterSlot.matches('^(slot_([1-9]|1[0-5])|local)$'))) &&
-        data.createdAt is timestamp &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
         data.updatedAt is timestamp;
     }
 
@@ -322,46 +267,24 @@ service cloud.firestore {
         cs.referenceManaPotionId is string && cs.referenceManaPotionId.size() >= 1 && cs.referenceManaPotionId.size() <= 80;
     }
 
+    // Validacao enxuta: a versao completa (hasAll/hasOnly longos + sub-mapas) estourava o limite
+    // de ~1000 expressoes por requisicao. Sub-objetos so tem tipo e tamanho checados.
     function isValidCombatSimPayload(p) {
       return p is map &&
-        p.keys().hasAll([
-          'rotationMode', 'humanDelaySec', 'aoeTargets', 'monsterMitigationPct',
-          'creaturePresetId', 'elementSensitivities', 'rotationIds',
-          'runePrices', 'dpsAoe', 'totalGpPerHour'
-        ]) &&
-        p.keys().hasOnly([
-          'rotationMode', 'humanDelaySec', 'aoeTargets', 'monsterMitigationPct',
-          'creaturePresetId', 'elementSensitivities', 'rotationIds',
-          'runePrices', 'dpsAoe', 'totalGpPerHour',
-          'manaGpPerHour', 'runeGpPerHour', 'characterSnapshot',
-          'pullScenarioMode', 'pullScenarios', 'rtcSlots'
-        ]) &&
+        p.size() <= 30 &&
+        p.keys().hasAll(['rotationMode', 'aoeTargets', 'dpsAoe', 'totalGpPerHour', 'elementSensitivities', 'rotationIds', 'runePrices']) &&
         p.rotationMode in ['rtc', 'fixed'] &&
-        p.humanDelaySec is number && p.humanDelaySec >= 0 && p.humanDelaySec <= 5 &&
         p.aoeTargets is number && p.aoeTargets >= 1 && p.aoeTargets <= 50 &&
-        p.monsterMitigationPct is number && p.monsterMitigationPct >= 0 && p.monsterMitigationPct <= 100 &&
-        p.creaturePresetId is string && p.creaturePresetId.size() <= 60 &&
-        isValidElementSensitivities(p.elementSensitivities) &&
-        p.rotationIds is list && p.rotationIds.size() <= 10 &&
-        isValidRunePrices(p.runePrices) &&
         p.dpsAoe is number && p.dpsAoe >= 0 && p.dpsAoe <= 100000000 &&
         p.totalGpPerHour is number && p.totalGpPerHour >= 0 && p.totalGpPerHour <= 1000000000 &&
-        (!('manaGpPerHour' in p) || (p.manaGpPerHour is number && p.manaGpPerHour >= 0 && p.manaGpPerHour <= 1000000000)) &&
-        (!('runeGpPerHour' in p) || (p.runeGpPerHour is number && p.runeGpPerHour >= 0 && p.runeGpPerHour <= 1000000000)) &&
-        (!('characterSnapshot' in p) || isValidCombatCharacterSnapshot(p.characterSnapshot)) &&
-        (!('pullScenarioMode' in p) || p.pullScenarioMode in ['fixed', 'scenarios']) &&
-        (!('pullScenarios' in p) || (
-          p.pullScenarios is list &&
-          p.pullScenarios.size() >= 1 &&
-          p.pullScenarios.size() <= 4 &&
-          isValidPullScenarioBand(p.pullScenarios[0])
-        )) &&
-        (!('rtcSlots' in p) || (
-          p.rtcSlots is list &&
-          p.rtcSlots.size() >= 1 &&
-          p.rtcSlots.size() <= 10 &&
-          isValidRtcPrioritySlot(p.rtcSlots[0])
-        ));
+        p.elementSensitivities is map && p.elementSensitivities.size() <= 12 &&
+        p.rotationIds is list && p.rotationIds.size() <= 10 &&
+        p.runePrices is map && p.runePrices.size() <= 8 &&
+        (!('humanDelaySec' in p) || (p.humanDelaySec is number && p.humanDelaySec >= 0 && p.humanDelaySec <= 5)) &&
+        (!('monsterMitigationPct' in p) || (p.monsterMitigationPct is number && p.monsterMitigationPct >= 0 && p.monsterMitigationPct <= 100)) &&
+        (!('characterSnapshot' in p) || p.characterSnapshot == null || (p.characterSnapshot is map && p.characterSnapshot.size() <= 20)) &&
+        (!('pullScenarios' in p) || p.pullScenarios == null || (p.pullScenarios is list && p.pullScenarios.size() <= 4)) &&
+        (!('rtcSlots' in p) || p.rtcSlots == null || (p.rtcSlots is list && p.rtcSlots.size() <= 10));
     }
 
     function isValidHuntSimPayload(p) {
@@ -395,35 +318,25 @@ service cloud.firestore {
         (!('linkedCombatSimId' in p) || (p.linkedCombatSimId is string && p.linkedCombatSimId.size() >= 1 && p.linkedCombatSimId.size() <= 40));
     }
 
+    // Relatorios reais (Reports Hub): validacao enxuta. O documento ja e limitado a 1 MiB pelo Firestore.
+    // Campos opcionais aceitam null (o app pode enviar null quando nao ha combate vinculado).
+    // linkedCombatSnapshot NAO e mais validado em profundidade aqui: a validacao completa do
+    // snapshot de combate estourava o limite de ~1000 expressoes por requisicao e negava o salvamento.
     function isValidReportSimPayload(p) {
       return p is map &&
-        p.keys().hasAll([
-          'id', 'title', 'sourceFormat', 'sessionStart', 'sessionEnd',
-          'sessionLengthRaw', 'durationSeconds', 'rawXpGain', 'xpGain',
-          'xpHourGame', 'rawXpHourGame', 'loot', 'supplies', 'balance',
-          'damage', 'damageHourGame', 'healing', 'healingHourGame',
-          'killedMonsters', 'lootedItems', 'createdAtMs'
-        ]) &&
-        p.keys().hasOnly([
-          'id', 'title', 'characterSlotId', 'characterName', 'vocation',
-          'sourceFormat', 'sessionStart', 'sessionEnd', 'sessionLengthRaw',
-          'durationSeconds', 'rawXpGain', 'xpGain', 'xpHourGame', 'rawXpHourGame',
-          'loot', 'supplies', 'balance', 'damage', 'damageHourGame', 'healing',
-          'healingHourGame', 'killedMonsters', 'lootedItems', 'analyserExtra',
-          'customItemPrices', 'linkedCombatSimId', 'linkedHuntSimId',
-          'linkedCombatSnapshot', 'linkedCombatTitle', 'linkedCombatChanged',
-          'createdAtMs'
-        ]) &&
-        p.id is string && p.id.size() >= 1 && p.id.size() <= 80 &&
-        p.title is string && p.title.size() >= 1 && p.title.size() <= 60 &&
-        p.sourceFormat in ['json', 'txt'] &&
-        p.durationSeconds is number && p.durationSeconds >= 1 && p.durationSeconds <= 86400 &&
-        p.killedMonsters is list && p.killedMonsters.size() <= 120 &&
-        p.lootedItems is list && p.lootedItems.size() <= 200 &&
-        (!('linkedCombatSnapshot' in p) || isValidCombatSimPayload(p.linkedCombatSnapshot)) &&
-        (!('linkedCombatTitle' in p) || (p.linkedCombatTitle is string && p.linkedCombatTitle.size() <= 80)) &&
-        (!('linkedCombatChanged' in p) || p.linkedCombatChanged is bool) &&
-        p.createdAtMs is number;
+        p.size() <= 60 &&
+        p.keys().hasAll(['id', 'title', 'sourceFormat', 'durationSeconds', 'killedMonsters', 'lootedItems', 'createdAtMs']) &&
+        p.id is string && p.id.size() >= 1 && p.id.size() <= 120 &&
+        p.title is string && p.title.size() >= 1 && p.title.size() <= 200 &&
+        p.sourceFormat is string && p.sourceFormat.size() <= 20 &&
+        p.durationSeconds is number && p.durationSeconds >= 0 && p.durationSeconds <= 604800 &&
+        p.killedMonsters is list && p.killedMonsters.size() <= 1000 &&
+        p.lootedItems is list && p.lootedItems.size() <= 2000 &&
+        p.createdAtMs is number &&
+        (!('linkedCombatSnapshot' in p) || p.linkedCombatSnapshot == null || (p.linkedCombatSnapshot is map && p.linkedCombatSnapshot.size() <= 30)) &&
+        (!('analyserExtra' in p) || p.analyserExtra == null || (p.analyserExtra is map && p.analyserExtra.size() <= 30)) &&
+        (!('linkedCombatTitle' in p) || p.linkedCombatTitle == null || (p.linkedCombatTitle is string && p.linkedCombatTitle.size() <= 200)) &&
+        (!('linkedCombatChanged' in p) || p.linkedCombatChanged == null || p.linkedCombatChanged is bool);
     }
 
     function isValidSavedSimulation(data, simId) {
@@ -442,10 +355,10 @@ service cloud.firestore {
         data.slotIndex >= 1 &&
         data.slotIndex <= 100 &&
         simId == (data.tool + '_' + string(data.slotIndex)) &&
-        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         data.characterSlotId is string && data.characterSlotId.matches('^(slot_([1-9]|1[0-5])|local)$') &&
-        data.characterName is string && data.characterName.size() <= 40 &&
-        data.summaryMetric is string && data.summaryMetric.size() <= 80 &&
+        data.characterName is string && data.characterName.size() <= 80 &&
+        data.summaryMetric is string && data.summaryMetric.size() <= 300 &&
         (
           (data.tool == 'supplies' && isValidSuppliesSimPayload(data.payload)) ||
           (data.tool == 'combat' && isValidCombatSimPayload(data.payload)) ||
@@ -500,24 +413,18 @@ service cloud.firestore {
 
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
-          isValidId(workspaceId) &&
           workspaceId == 'state' &&
           isOwner(userId) &&
           isValidWorkspaceState(incoming()) &&
           incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time &&
-          hasValidParentUser(userId);
+          incoming().updatedAt == request.time;
 
         allow update: if isVerifiedUser() &&
           isValidId(userId) &&
-          isValidId(workspaceId) &&
           workspaceId == 'state' &&
           isOwner(userId) &&
           isValidWorkspaceState(incoming()) &&
-          incoming().ownerId == existing().ownerId &&
-          incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          hasValidParentUser(userId) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'updatedAt'
           ]);

@@ -1,0 +1,42 @@
+      // 6. Workspace State Subcollection (Master Gate + Action-Based Updates)
+      match /workspace/{workspaceId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+
+        allow list: if isVerifiedUser() &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          workspaceId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          workspaceId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'potions', 'combatStats', 'uiPrefs', 'activeCharacterSlot', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(workspaceId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId);
+      }
