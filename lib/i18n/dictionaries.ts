@@ -890,8 +890,6 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Visitantes podem testar e analisar 1 relatório no cache local. Faça login com Google (grátis) ou adquira um plano (Pro/Elite) para salvar e comparar múltiplos relatórios na nuvem.',
       visitorLimitCtaSignIn: 'Entrar com Google (Grátis)',
       visitorLimitCtaPlans: 'Ver Planos',
-      planLimitNotice:
-        'Limite do plano atingido ({used}/{max} relatórios). Exclua um relatório ou faça upgrade do seu plano para adicionar mais.',
       importCompSectionTitle: 'Composição Vinculada (Bloco A · Personagem & Criatura + RTC Caster)',
       importCompSectionHint:
         'Todo relatório nasce vinculado a uma composição de Dano & Rotação para cruzar atributos e rotação com os dados reais. Você poderá trocar depois, mas com aviso de possível distorção.',
@@ -909,19 +907,37 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tempQuotaSuffix: ' · +1 temp ({time})',
       tempBadgeLabel: 'Temporário · Não salvo · {time}',
       tempCardBadge: 'Temp · {time}',
-      tempAvailableBannerTitle:
-        'Cota salva atingida ({used}/{max}) · 1 relatório temporário disponível',
-      tempAvailableBannerBody:
-        'Você ainda pode adicionar 1 relatório temporário (não salvo no banco e expira em 15 min) para liberar o Comparador Lado a Lado nesta sessão.',
       tempActiveBannerTitle:
         'Relatório temporário ativo (expira em {time} ou ao recarregar)',
       tempActiveBannerBody:
         'Este relatório não é persistido no banco de dados e permite usar o Comparador Lado a Lado temporariamente.',
       tempExpiredBannerTitle: 'Relatório temporário expirado e removido',
       tempExpiredBannerBody:
-        'O relatório não persistido atingiu o limite de 15 minutos da sessão e sumiu automaticamente. Faça upgrade de plano para salvar múltiplos relatórios.',
+        'O relatório mais antigo ficou disponível por {minutes} minutos na sessão e foi removido automaticamente. Faça upgrade de plano para salvar múltiplos relatórios.',
       tempModalNotice:
-        'Cota salva cheia ({used}/{max}): este relatório será mantido apenas em memória (não persistido) e expirará após 15 minutos ou ao recarregar.',
+        'Cota salva cheia ({used}/{max}): ao salvar, o relatório mais antigo ficará {minutes} min apenas em memória (não persistido) e depois será removido.',
+      overflowBannerTitle:
+        'Cota salva cheia ({used}/{max})',
+      overflowFreeBannerBody:
+        'Ao importar um novo relatório, ele será salvo e o mais antigo ficará disponível por {minutes} min apenas nesta sessão (sem ser salvo no banco) antes de ser removido. Você será avisado antes de confirmar.',
+      overflowPaidBannerBody:
+        'Ao importar um novo relatório, o mais antigo poderá ser substituído por ele. Você será avisado antes de confirmar.',
+      overflowConfirmTitle:
+        'Confirmar importação',
+      overflowFreeDemoteBody:
+        'Sua cota salva está cheia ({used}/{max}). O novo relatório será salvo e o relatório "{oldTitle}" passará a existir apenas nesta sessão: será removido em {minutes} min ou ao recarregar a página.',
+      overflowFreeDiscardBody:
+        'O relatório temporário "{tempTitle}" será apagado agora. O relatório "{oldTitle}" passará a existir apenas nesta sessão por {minutes} min (ou até recarregar a página) e o novo relatório será salvo.',
+      overflowPaidBody:
+        'Sua cota salva está cheia ({used}/{max}). O relatório mais antigo, "{oldTitle}", será excluído para dar lugar ao novo. Esta ação não pode ser desfeita.',
+      overflowConfirmBtn:
+        'Entendi, continuar',
+      overflowPaidConfirmBtn:
+        'Excluir o mais antigo e continuar',
+      overflowCancelBtn:
+        'Cancelar',
+      overflowModalNoticePaid:
+        'Cota salva cheia ({used}/{max}): ao salvar, o relatório mais antigo será substituído por este.',
       sideCompareBtn: 'Comparador Lado a Lado',
       sideCompareCloseBtn: 'Fechar Comparador',
       sideCompareTitle: 'Comparador Lado a Lado · Relatório A vs Relatório B',
@@ -1900,8 +1916,6 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Visitors can add and analyze 1 report in local browser cache. Sign in with Google (Free) or upgrade to a plan (Pro/Elite) to save and compare more reports.',
       visitorLimitCtaSignIn: 'Sign in with Google (Free)',
       visitorLimitCtaPlans: 'View Plans',
-      planLimitNotice:
-        'Plan limit reached ({used}/{max} reports). Delete a report or upgrade your plan to add more.',
       importCompSectionTitle: 'Linked Composition (Block A · Character & Creature + RTC Caster)',
       importCompSectionHint:
         'Every report is linked on creation to a Damage & Rotation build to align attributes and rotation with real metrics. You can change it later with a distortion warning.',
@@ -1919,19 +1933,37 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tempQuotaSuffix: ' · +1 temp ({time})',
       tempBadgeLabel: 'Temporary · Unsaved · {time}',
       tempCardBadge: 'Temp · {time}',
-      tempAvailableBannerTitle:
-        'Saved quota reached ({used}/{max}) · 1 temporary report available',
-      tempAvailableBannerBody:
-        'You can still add 1 temporary report (not saved to database, expires in 15 min) to unlock the Side-by-Side Comparator for this session.',
       tempActiveBannerTitle:
         'Temporary report active (expires in {time} or on page reload)',
       tempActiveBannerBody:
         'This report is not persisted to the database and lets you test the Side-by-Side Comparator temporarily.',
       tempExpiredBannerTitle: 'Temporary report expired and cleared',
       tempExpiredBannerBody:
-        'Your unsaved report reached the 15-minute session limit and was removed. Upgrade your plan to save and compare multiple reports permanently.',
+        'Your oldest report stayed available for {minutes} minutes in this session and was removed automatically. Upgrade your plan to save and compare multiple reports permanently.',
       tempModalNotice:
-        'Saved quota full ({used}/{max}): this report will be kept in session memory only (not persisted) and will expire in 15 minutes or on reload.',
+        'Saved quota full ({used}/{max}): when you save, the oldest report will stay in session memory only (not persisted) for {minutes} min and then be removed.',
+      overflowBannerTitle:
+        'Saved quota full ({used}/{max})',
+      overflowFreeBannerBody:
+        'When you import a new report, it will be saved and the oldest one will stay available for {minutes} min in this session only (not saved to the database) before it is removed. You will be warned before you confirm.',
+      overflowPaidBannerBody:
+        'When you import a new report, the oldest one can be replaced by it. You will be warned before you confirm.',
+      overflowConfirmTitle:
+        'Confirm import',
+      overflowFreeDemoteBody:
+        'Your saved quota is full ({used}/{max}). The new report will be saved and the report "{oldTitle}" will exist in this session only: it will be removed in {minutes} min or on page reload.',
+      overflowFreeDiscardBody:
+        'The temporary report "{tempTitle}" will be deleted now. The report "{oldTitle}" will exist in this session only for {minutes} min (or until the page is reloaded) and the new report will be saved.',
+      overflowPaidBody:
+        'Your saved quota is full ({used}/{max}). The oldest report, "{oldTitle}", will be deleted to make room for the new one. This cannot be undone.',
+      overflowConfirmBtn:
+        'Got it, continue',
+      overflowPaidConfirmBtn:
+        'Delete the oldest and continue',
+      overflowCancelBtn:
+        'Cancel',
+      overflowModalNoticePaid:
+        'Saved quota full ({used}/{max}): when you save, the oldest report will be replaced by this one.',
       sideCompareBtn: 'Side-by-Side Compare',
       sideCompareCloseBtn: 'Close Comparator',
       sideCompareTitle: 'Side-by-Side Comparator · Report A vs Report B',
@@ -2913,8 +2945,6 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
         'Los visitantes pueden agregar y analizar 1 reporte en caché local. Inicia sesión con Google (gratis) o adquiere un plan (Pro/Elite) para guardar más reportes.',
       visitorLimitCtaSignIn: 'Entrar con Google (Gratis)',
       visitorLimitCtaPlans: 'Ver Planes',
-      planLimitNotice:
-        'Límite del plan alcanzado ({used}/{max} reportes). Elimina un reporte o mejora tu plan para añadir más.',
       importCompSectionTitle: 'Composición Vinculada (Bloque A · Personaje y Criatura + RTC Caster)',
       importCompSectionHint:
         'Cada reporte se vincula al crearse a una composición de Daño y Rotación para cruzar atributos y rotación con los datos reales. Podrás cambiarla luego con aviso de distorsión.',
@@ -2932,19 +2962,37 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tempQuotaSuffix: ' · +1 temp ({time})',
       tempBadgeLabel: 'Temporal · No guardado · {time}',
       tempCardBadge: 'Temp · {time}',
-      tempAvailableBannerTitle:
-        'Cuota guardada alcanzada ({used}/{max}) · 1 reporte temporal disponible',
-      tempAvailableBannerBody:
-        'Aún puedes añadir 1 reporte temporal (no guardado en la base de datos, expira en 15 min) para habilitar el Comparador Lado a Lado en esta sesión.',
       tempActiveBannerTitle:
         'Reporte temporal activo (expira en {time} o al recargar)',
       tempActiveBannerBody:
         'Este reporte no se persiste en la base de datos y te permite usar el Comparador Lado a Lado temporalmente.',
       tempExpiredBannerTitle: 'Reporte temporal expirado y eliminado',
       tempExpiredBannerBody:
-        'El reporte no persistido alcanzó el límite de 15 minutos de la sesión y se descartó automáticamente. Mejora tu plan para guardar múltiples reportes.',
+        'Tu reporte más antiguo estuvo disponible {minutes} minutos en la sesión y se eliminó automáticamente. Mejora tu plan para guardar y comparar múltiples reportes de forma permanente.',
       tempModalNotice:
-        'Cuota guardada llena ({used}/{max}): este reporte permanecerá solo en memoria (no persistido) y expirará en 15 minutos o al recargar.',
+        'Cuota guardada llena ({used}/{max}): al guardar, el reporte más antiguo permanecerá {minutes} min solo en memoria (no persistido) y luego se eliminará.',
+      overflowBannerTitle:
+        'Cuota guardada llena ({used}/{max})',
+      overflowFreeBannerBody:
+        'Al importar un nuevo reporte, este se guardará y el más antiguo seguirá disponible {minutes} min solo en esta sesión (sin guardarse en la base de datos) antes de eliminarse. Se te avisará antes de confirmar.',
+      overflowPaidBannerBody:
+        'Al importar un nuevo reporte, el más antiguo podrá ser reemplazado por este. Se te avisará antes de confirmar.',
+      overflowConfirmTitle:
+        'Confirmar importación',
+      overflowFreeDemoteBody:
+        'Tu cuota guardada está llena ({used}/{max}). El nuevo reporte se guardará y el reporte "{oldTitle}" existirá solo en esta sesión: se eliminará en {minutes} min o al recargar la página.',
+      overflowFreeDiscardBody:
+        'El reporte temporal "{tempTitle}" se eliminará ahora. El reporte "{oldTitle}" existirá solo en esta sesión durante {minutes} min (o hasta recargar la página) y el nuevo reporte se guardará.',
+      overflowPaidBody:
+        'Tu cuota guardada está llena ({used}/{max}). El reporte más antiguo, "{oldTitle}", se eliminará para dar lugar al nuevo. Esta acción no se puede deshacer.',
+      overflowConfirmBtn:
+        'Entendido, continuar',
+      overflowPaidConfirmBtn:
+        'Eliminar el más antiguo y continuar',
+      overflowCancelBtn:
+        'Cancelar',
+      overflowModalNoticePaid:
+        'Cuota guardada llena ({used}/{max}): al guardar, el reporte más antiguo será reemplazado por este.',
       sideCompareBtn: 'Comparador Lado a Lado',
       sideCompareCloseBtn: 'Cerrar Comparador',
       sideCompareTitle: 'Comparador Lado a Lado · Reporte A vs Reporte B',

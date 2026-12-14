@@ -68,6 +68,12 @@ import {
   readCombatRotationDraft,
   resolveSupplyItems,
 } from '@/lib/realReports';
+import {
+  type ReportOverflowKind,
+  TEMP_REPORT_TTL_MINUTES,
+  pickOldestReport,
+  resolveReportOverflow,
+} from '@/lib/reportOverflow';
 
 interface RealReportsHubProps {
   reports: RealHuntReport[];
@@ -240,10 +246,25 @@ export function RealReportsHub({
   const maxReportsAllowed = isSignedIn ? plan.maxSimsPerTool : 1;
   const isVisitorCapReached = !isSignedIn && reports.length >= 1;
   const canSaveToCloud = isSignedIn && savedReportsCount < plan.maxSimsPerTool;
-  const canAddTempReport = isSignedIn && !temporaryReportId;
-  const willImportBeTemporary = isSignedIn && !canSaveToCloud && canAddTempReport;
-  const isPlanCapReached = isSignedIn && !canSaveToCloud && !canAddTempReport;
-  const isAtCap = isVisitorCapReached || isPlanCapReached;
+  // Signed-in users with a full saved quota never get locked out: the newest report
+  // takes the slot of the oldest one (see lib/reportOverflow.ts, ADR-09).
+  const overflowKind = resolveReportOverflow({
+    isSignedIn,
+    tier: plan.tier,
+    savedCount: savedReportsCount,
+    maxSaved: plan.maxSimsPerTool,
+    hasTemporary: Boolean(temporaryReportId),
+  });
+  const isAtCap = isVisitorCapReached;
+  const overflowOldestReport = overflowKind
+    ? pickOldestReport(reports.filter((r) => r.id !== temporaryReportId))
+    : null;
+  const overflowTempReport = temporaryReportId
+    ? (reports.find((r) => r.id === temporaryReportId) ?? null)
+    : null;
+  const [pendingOverflowAction, setPendingOverflowAction] = useState<
+    'import' | 'demo' | null
+  >(null);
   const canSideBySideCompare = isSignedIn && reports.length >= 2;
 
   const [modalState, setModalState] = useState<{
@@ -445,15 +466,7 @@ export function RealReportsHub({
     }).filter((row) => row.realPct > 0 || row.simPct > 0);
   }, [realElementShares, simulatedCombatAnalysis]);
 
-  const openImportWithGate = () => {
-    if (isVisitorCapReached) {
-      onRequireAuth();
-      return;
-    }
-    if (isPlanCapReached) {
-      onOpenPlans();
-      return;
-    }
+  const openImportModal = () => {
     setModalState({
       isOpen: true,
       mode: 'create',
@@ -461,15 +474,38 @@ export function RealReportsHub({
     });
   };
 
+  const openImportWithGate = () => {
+    if (isVisitorCapReached) {
+      onRequireAuth();
+      return;
+    }
+    if (overflowKind) {
+      setPendingOverflowAction('import');
+      return;
+    }
+    openImportModal();
+  };
+
   const handleLoadDemo = () => {
     if (isVisitorCapReached) {
       onRequireAuth();
       return;
     }
-    if (isPlanCapReached) {
-      onOpenPlans();
+    if (overflowKind) {
+      setPendingOverflowAction('demo');
       return;
     }
+    runLoadDemo();
+  };
+
+  const confirmOverflowAction = () => {
+    const action = pendingOverflowAction;
+    setPendingOverflowAction(null);
+    if (action === 'import') openImportModal();
+    if (action === 'demo') runLoadDemo();
+  };
+
+  const runLoadDemo = () => {
     const baseDemo = createDemoRealReport();
     const matchingRpSim = combatSims.find(
       (s) => s.payload.characterSnapshot?.vocation === 'rp',
@@ -584,7 +620,9 @@ export function RealReportsHub({
           >
             {isAtCap ? (
               <Lock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : willImportBeTemporary ? (
+            ) : overflowKind === 'replace-oldest' ? (
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            ) : overflowKind ? (
               <Clock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
             ) : (
               <Sparkles className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
@@ -653,7 +691,9 @@ export function RealReportsHub({
                     {dict.reports.tempExpiredBannerTitle}
                   </p>
                   <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
-                    {dict.reports.tempExpiredBannerBody}
+                    {formatMsg(dict.reports.tempExpiredBannerBody, {
+                      minutes: TEMP_REPORT_TTL_MINUTES,
+                    })}
                   </p>
                 </div>
               </div>
@@ -714,50 +754,36 @@ export function RealReportsHub({
                 </button>
               </div>
             </div>
-          ) : willImportBeTemporary ? (
+          ) : overflowKind ? (
             <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <Columns2 className="w-4 h-4 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[var(--thl-text)]">
-                    {formatMsg(dict.reports.tempAvailableBannerTitle, {
+                    {formatMsg(dict.reports.overflowBannerTitle, {
                       used: savedReportsCount,
                       max: plan.maxSimsPerTool,
                     })}
                   </p>
                   <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
-                    {dict.reports.tempAvailableBannerBody}
+                    {overflowKind === 'replace-oldest'
+                      ? dict.reports.overflowPaidBannerBody
+                      : formatMsg(dict.reports.overflowFreeBannerBody, {
+                          minutes: TEMP_REPORT_TTL_MINUTES,
+                        })}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onOpenPlans}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <Crown className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-                <span>{dict.reports.visitorLimitCtaPlans}</span>
-              </button>
-            </div>
-          ) : isPlanCapReached ? (
-            <div className="rounded-xl bg-[var(--thl-card)] border border-amber-500/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-amber-200">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-                <span>
-                  {formatMsg(dict.reports.planLimitNotice, {
-                    used: savedReportsCount,
-                    max: plan.maxSimsPerTool,
-                  })}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenPlans}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <Crown className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-                <span>{dict.reports.visitorLimitCtaPlans}</span>
-              </button>
+              {overflowKind !== 'replace-oldest' && (
+                <button
+                  type="button"
+                  onClick={onOpenPlans}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Crown className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                  <span>{dict.reports.visitorLimitCtaPlans}</span>
+                </button>
+              )}
             </div>
           ) : null}
         </>
@@ -2427,6 +2453,66 @@ export function RealReportsHub({
         </div>
       )}
 
+      {/* Overflow confirmation: warns before the oldest report is displaced */}
+      {pendingOverflowAction && overflowKind && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 overflow-y-auto"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="overflow-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] shadow-2xl flex flex-col">
+            <div className="px-5 py-4 border-b border-[var(--thl-border)] flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+              <h2
+                id="overflow-confirm-title"
+                className="font-display text-base font-bold text-[var(--thl-text)]"
+              >
+                {dict.reports.overflowConfirmTitle}
+              </h2>
+            </div>
+            <p className="px-5 py-4 text-sm text-[var(--thl-text-muted)]">
+              {overflowKind === 'replace-oldest'
+                ? formatMsg(dict.reports.overflowPaidBody, {
+                    used: savedReportsCount,
+                    max: plan.maxSimsPerTool,
+                    oldTitle: overflowOldestReport?.title ?? '',
+                  })
+                : overflowKind === 'free-discard-and-demote'
+                  ? formatMsg(dict.reports.overflowFreeDiscardBody, {
+                      tempTitle: overflowTempReport?.title ?? '',
+                      oldTitle: overflowOldestReport?.title ?? '',
+                      minutes: TEMP_REPORT_TTL_MINUTES,
+                    })
+                  : formatMsg(dict.reports.overflowFreeDemoteBody, {
+                      used: savedReportsCount,
+                      max: plan.maxSimsPerTool,
+                      oldTitle: overflowOldestReport?.title ?? '',
+                      minutes: TEMP_REPORT_TTL_MINUTES,
+                    })}
+            </p>
+            <div className="px-5 py-4 border-t border-[var(--thl-border)] flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingOverflowAction(null)}
+                className="inline-flex items-center min-h-[40px] px-4 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer"
+              >
+                {dict.reports.overflowCancelBtn}
+              </button>
+              <button
+                type="button"
+                onClick={confirmOverflowAction}
+                className="inline-flex items-center min-h-[40px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                {overflowKind === 'replace-oldest'
+                  ? dict.reports.overflowPaidConfirmBtn
+                  : dict.reports.overflowConfirmBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Import / Edit Extra Modal */}
       {modalState.isOpen && (
         <ImportReportModal
@@ -2438,7 +2524,7 @@ export function RealReportsHub({
           combatStats={combatStats}
           serverPreset={serverPreset}
           combatSims={combatSims}
-          willCreateTemporary={modalState.mode === 'create' && willImportBeTemporary}
+          overflowKind={modalState.mode === 'create' ? overflowKind : null}
           savedReportsCount={savedReportsCount}
           maxReportsAllowed={maxReportsAllowed}
           onClose={() =>
@@ -2891,7 +2977,7 @@ interface ImportReportModalProps {
   combatStats: CharacterCombatStats;
   serverPreset: ServerPresetId;
   combatSims: Array<SavedSimulation<CombatSimPayload>>;
-  willCreateTemporary: boolean;
+  overflowKind: ReportOverflowKind | null;
   savedReportsCount: number;
   maxReportsAllowed: number;
   onClose: () => void;
@@ -2906,7 +2992,7 @@ function ImportReportModal({
   combatStats,
   serverPreset,
   combatSims,
-  willCreateTemporary,
+  overflowKind,
   savedReportsCount,
   maxReportsAllowed,
   onClose,
@@ -3096,14 +3182,20 @@ function ImportReportModal({
 
         {/* Scrollable Modal Body */}
         <div className="p-5 overflow-y-auto flex flex-col gap-6">
-          {mode === 'create' && willCreateTemporary && (
+          {mode === 'create' && overflowKind && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                {formatMsg(dict.reports.tempModalNotice, {
-                  used: savedReportsCount,
-                  max: maxReportsAllowed,
-                })}
+                {formatMsg(
+                  overflowKind === 'replace-oldest'
+                    ? dict.reports.overflowModalNoticePaid
+                    : dict.reports.tempModalNotice,
+                  {
+                    used: savedReportsCount,
+                    max: maxReportsAllowed,
+                    minutes: TEMP_REPORT_TTL_MINUTES,
+                  },
+                )}
               </span>
             </div>
           )}
