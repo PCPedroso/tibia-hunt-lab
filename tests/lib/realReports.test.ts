@@ -9,7 +9,9 @@ import {
   computeSessionDurationSeconds,
   createDemoRealReport,
   formatDurationExact,
+  getReportRecencyMs,
   normalizeHuntReport,
+  sortReportsByRecency,
   parseHuntAnalyserInput,
   parseSupplyAndDamageText,
   parseTibiaInteger,
@@ -305,5 +307,41 @@ describe('lib/realReports', () => {
       expect(payload.characterSnapshot?.vocation).toBe('ms');
       expect(payload.rtcSlots?.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('report recency (session date, not import order)', () => {
+  const mk = (id: string, sessionStart: string, createdAtMs: number) => ({
+    id,
+    sessionStart,
+    sessionEnd: sessionStart,
+    createdAtMs,
+  });
+
+  it('reads the session date from the report itself', () => {
+    expect(getReportRecencyMs(mk('a', '2026-12-12, 12:19:00', 1))).toBeGreaterThan(
+      getReportRecencyMs(mk('b', '2026-12-12, 01:21:35', 999)),
+    );
+  });
+
+  it('falls back to SessionEnd and then to the import time', () => {
+    const noStart = { id: 'x', sessionStart: '', sessionEnd: '2026-12-12, 05:00:00', createdAtMs: 5 };
+    expect(getReportRecencyMs(noStart)).toBe(Date.UTC(2026, 11, 12, 5, 0, 0));
+    const none = { id: 'y', sessionStart: 'invalid', sessionEnd: '', createdAtMs: 1234 };
+    expect(getReportRecencyMs(none)).toBe(1234);
+  });
+
+  it('sorts newest session first even when it was imported first', () => {
+    const newestImportedFirst = mk('new-session', '2026-12-12, 12:19:00', 100);
+    const oldestImportedLast = mk('old-session', '2026-12-12, 01:21:35', 200);
+    expect(
+      sortReportsByRecency([oldestImportedLast, newestImportedFirst]).map((r) => r.id),
+    ).toEqual(['new-session', 'old-session']);
+  });
+
+  it('breaks ties by the most recent import', () => {
+    const a = mk('a', '2026-12-12, 10:00:00', 100);
+    const b = mk('b', '2026-12-12, 10:00:00', 200);
+    expect(sortReportsByRecency([a, b]).map((r) => r.id)).toEqual(['b', 'a']);
   });
 });

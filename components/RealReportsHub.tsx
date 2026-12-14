@@ -67,6 +67,7 @@ import {
   parseSupplyAndDamageText,
   readCombatRotationDraft,
   resolveSupplyItems,
+  sortReportsByRecency,
 } from '@/lib/realReports';
 import {
   type ReportOverflowKind,
@@ -356,30 +357,30 @@ export function RealReportsHub({
     return huntSims[0] ?? null;
   }, [huntSims, selectedReport]);
 
+  // Comparator defaults: A (left, base) = the most recent session, B = the session just
+  // before it. Recency comes from the session date inside each report, not from import order.
+  const reportsByRecency = useMemo(() => sortReportsByRecency(reports), [reports]);
+
   const resolvedCompareReportA = useMemo(() => {
-    if (reports.length === 0) return null;
+    if (reportsByRecency.length === 0) return null;
     if (compareReportAId) {
-      const exact = reports.find((r) => r.id === compareReportAId);
+      const exact = reportsByRecency.find((r) => r.id === compareReportAId);
       if (exact) return exact;
     }
-    const firstSaved = reports.find((r) => r.id !== temporaryReportId);
-    return firstSaved ?? reports[0];
-  }, [reports, compareReportAId, temporaryReportId]);
+    return reportsByRecency[0];
+  }, [reportsByRecency, compareReportAId]);
 
   const resolvedCompareReportB = useMemo(() => {
-    if (reports.length < 2) return null;
+    if (reportsByRecency.length < 2) return null;
     if (compareReportBId) {
-      const exact = reports.find((r) => r.id === compareReportBId);
+      const exact = reportsByRecency.find((r) => r.id === compareReportBId);
       if (exact) return exact;
     }
-    if (temporaryReportId) {
-      const tempRep = reports.find((r) => r.id === temporaryReportId);
-      if (tempRep && tempRep.id !== resolvedCompareReportA?.id) return tempRep;
-    }
     return (
-      reports.find((r) => r.id !== resolvedCompareReportA?.id) ?? reports[1] ?? reports[0]
+      reportsByRecency.find((r) => r.id !== resolvedCompareReportA?.id) ??
+      reportsByRecency[1]
     );
-  }, [reports, compareReportBId, temporaryReportId, resolvedCompareReportA]);
+  }, [reportsByRecency, compareReportBId, resolvedCompareReportA]);
 
   const resolvedSupplies = useMemo(() => {
     if (!selectedReport?.analyserExtra) return [];
@@ -795,7 +796,7 @@ export function RealReportsHub({
         resolvedCompareReportA &&
         resolvedCompareReportB && (
           <ReportsSideBySidePanel
-            reports={reports}
+            reports={reportsByRecency}
             reportA={resolvedCompareReportA}
             reportB={resolvedCompareReportB}
             temporaryReportId={temporaryReportId}

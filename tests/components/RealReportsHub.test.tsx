@@ -317,3 +317,54 @@ describe('RealReportsHub · overflow confirmation (quota full, signed in)', () =
     expect(onCreateReport).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RealReportsHub · side-by-side comparator order', () => {
+  it('shows the most recent SESSION on the left (A), regardless of import order', async () => {
+    const user = userEvent.setup();
+    // The newer session (12:19) was imported FIRST; the older one (01:32) was imported last.
+    const newerSession = {
+      ...createDemoRealReport(),
+      id: 'newer-session',
+      title: 'Sessao Nova 12:19',
+      sessionStart: '2026-12-12, 12:19:00',
+      sessionEnd: '2026-12-12, 12:30:13',
+      createdAtMs: 1000,
+    };
+    const olderSession = {
+      ...createDemoRealReport(),
+      id: 'older-session',
+      title: 'Sessao Antiga 01:32',
+      sessionStart: '2026-12-12, 01:21:35',
+      sessionEnd: '2026-12-12, 01:32:09',
+      createdAtMs: 2000,
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[olderSession, newerSession]}
+        savedReportsCount={1}
+        temporaryReportId={newerSession.id}
+        temporaryReportExpiresAtMs={Date.now() + 20 * 60 * 1000}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.free}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getAllByRole('button', { name: 'Comparador Lado a Lado' })[0]);
+
+    expect(screen.getByLabelText('Relatório A (Base)')).toHaveValue('newer-session');
+    expect(screen.getByLabelText('Relatório B (Comparado)')).toHaveValue('older-session');
+  });
+});

@@ -155,7 +155,7 @@ export function parseTibiaInteger(value: unknown): number {
   return isNeg ? -parsed : parsed;
 }
 
-function parseSessionTimestampUtcMs(raw: string): number | null {
+export function parseSessionTimestampUtcMs(raw: string): number | null {
   if (!raw) return null;
   const match = raw
     .trim()
@@ -171,6 +171,32 @@ function parseSessionTimestampUtcMs(raw: string): number | null {
     Number(ss),
   );
   return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Instante em que a sessão de jogo aconteceu, lido do próprio relatório
+ * (SessionStart, com SessionEnd e a hora da importação como reserva).
+ * NÃO é a hora em que o relatório foi importado: serve para saber qual sessão é
+ * a mais recente, independentemente da ordem em que os arquivos foram colados.
+ */
+export function getReportRecencyMs(
+  report: Pick<RealHuntReport, 'sessionStart' | 'sessionEnd' | 'createdAtMs'>,
+): number {
+  return (
+    parseSessionTimestampUtcMs(report.sessionStart) ??
+    parseSessionTimestampUtcMs(report.sessionEnd) ??
+    report.createdAtMs
+  );
+}
+
+/** Ordena do mais recente para o mais antigo pela data da sessão (empate: importado por último). */
+export function sortReportsByRecency<
+  T extends Pick<RealHuntReport, 'sessionStart' | 'sessionEnd' | 'createdAtMs'>,
+>(reports: readonly T[]): T[] {
+  return [...reports].sort(
+    (a, b) =>
+      getReportRecencyMs(b) - getReportRecencyMs(a) || b.createdAtMs - a.createdAtMs,
+  );
 }
 
 export function computeSessionDurationSeconds(
