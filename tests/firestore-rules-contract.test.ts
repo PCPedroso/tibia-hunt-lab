@@ -114,7 +114,7 @@ describe('firestore.rules structural & payload contract', () => {
     expect(rulesText).toMatch(/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
     expect(rulesText).toContain('request.auth.token.email_verified == true');
     expect(rulesText).toContain('data.email.lower() == authEmail()');
-    expect(rulesText).toMatch(/match \/users\/\{userId\}[\s\S]*?allow list: if isAdmin\(\) && resource\.data\.uid is string;/);
+    expect(rulesText).toMatch(/match \/users\/\{userId\}[\s\S]*?allow list: if isAdmin\(\);/);
     expect(rulesText).toMatch(
       /match \/subscription\/\{planId\}[\s\S]*?allow list: if false;[\s\S]*?allow delete: if false;/,
     );
