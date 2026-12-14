@@ -97,6 +97,10 @@ import {
   getNextAvailableSimSlotIndex,
 } from '@/lib/plans';
 import {
+  TEMP_REPORT_TTL_MS,
+  pickOldestReport,
+} from '@/lib/reportOverflow';
+import {
   type CharacterProfile,
   applyCharacterToCombatStats,
   characterFromCombatStats,
@@ -118,7 +122,6 @@ const UI_PREFS_EVENT = 'thl-ui-prefs-storage';
 const LAST_SYNCED_UID_KEY = 'thl-last-synced-uid-v1';
 const REAL_REPORTS_STORAGE_KEY = 'thl-real-reports-v1';
 const REAL_REPORTS_STORAGE_EVENT = 'thl-real-reports-storage';
-const TEMP_REAL_REPORT_TTL_MS = 15 * 60 * 1000;
 const HUNT_DRAFT_KEY = 'thl-hunt-draft-v1';
 const HUNT_DRAFT_EVENT = 'thl-hunt-draft-storage';
 
@@ -1172,7 +1175,7 @@ export function PotionLabWorkspace() {
     setSimulationsState((prev) => prev.filter((s) => s.simId !== simId));
   };
 
-  // Automatically expire the temporary non-persisted report after TEMP_REAL_REPORT_TTL_MS
+  // Automatically expire the temporary non-persisted report after TEMP_REPORT_TTL_MS
   useEffect(() => {
     if (!activeTemporaryReportEntry) return;
     const remainingMs = activeTemporaryReportEntry.expiresAtMs - Date.now();
@@ -1285,18 +1288,82 @@ export function PotionLabWorkspace() {
       }
     }
 
-    // Saved quota reached for logged-in user -> 1 temporary non-persisted report (session + TTL)
-    if (!activeTemporaryReportEntry) {
-      setTemporaryReportExpired(false);
-      setTemporaryRealReportState({
-        uid,
-        report,
-        expiresAtMs: Date.now() + TEMP_REAL_REPORT_TTL_MS,
-      });
+    // Saved quota is full for a logged-in user: the NEWEST report always takes the
+    // saved slot of the OLDEST one (same slot, payload update).
+    //  - Free: the displaced oldest report moves to memory only (never persisted)
+    //    for TEMP_REPORT_TTL_MS. A report already on that countdown is discarded
+    //    instantly (ADR-09).
+    //  - Pro/Elite: the displaced oldest report is simply replaced (the UI asks
+    //    for confirmation first); there is no countdown.
+    const oldestSavedReport = pickOldestReport(
+      cloudReportSims
+        .map((s) => s.payload as RealHuntReport | undefined)
+        .filter((r): r is RealHuntReport => Boolean(r && r.id)),
+    );
+    const oldestSim = oldestSavedReport
+      ? cloudReportSims.find(
+          (s) =>
+            (s.payload as RealHuntReport | undefined)?.id ===
+            oldestSavedReport.id,
+        )
+      : undefined;
+    if (!oldestSim || !oldestSavedReport) {
+      setIsPlansModalOpen(true);
       return;
     }
 
-    setIsPlansModalOpen(true);
+    const previousTemporaryState = temporaryRealReportState;
+    const norm = normalizeHuntReport(report);
+    const summary = `${formatDurationExact(report.durationSeconds)} · ${Math.round(norm.dpsAvgReal)} DPS`;
+    const replacedSim: SavedSimulation = {
+      ...oldestSim,
+      title: report.title,
+      characterSlotId: activeCharacter.slotId,
+      characterName: activeCharacter.name,
+      summaryMetric: summary,
+      payload: report,
+      updatedAtMs: Date.now(),
+    };
+
+    setSimulationsState((prev) =>
+      prev.map((s) => (s.simId === oldestSim.simId ? replacedSim : s)),
+    );
+    if (plan.tier === 'free') {
+      setTemporaryReportExpired(false);
+      setTemporaryRealReportState({
+        uid,
+        report: oldestSavedReport,
+        expiresAtMs: Date.now() + TEMP_REPORT_TTL_MS,
+      });
+    }
+
+    void saveSimulationSlot(
+      uid,
+      {
+        ...oldestSim,
+        title: report.title,
+        characterSlotId: activeCharacter.slotId,
+        characterName: activeCharacter.name,
+        summaryMetric: summary,
+        payload: report,
+      },
+      false,
+    )
+      .then((saved) => {
+        setSimulationsState((prev) =>
+          prev.map((s) => (s.simId === saved.simId ? saved : s)),
+        );
+      })
+      .catch((err) => {
+        console.error('Real report cloud replace failed:', err);
+        // Roll back so the user does not lose the displaced report on a failed save.
+        setSimulationsState((prev) =>
+          prev.map((s) => (s.simId === oldestSim.simId ? oldestSim : s)),
+        );
+        if (plan.tier === 'free') {
+          setTemporaryRealReportState(previousTemporaryState);
+        }
+      });
   };
 
   const handleUpdateRealReport = (updated: RealHuntReport) => {

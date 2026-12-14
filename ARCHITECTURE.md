@@ -32,8 +32,8 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 ### ADR-02 — Modelo de Planos, Cotas e Persistência Híbrida
 - **Decisão:**
   - **Visitante (sem login):** Sem personagens/simulações na nuvem. Trabalha em cache local (`localStorage`). **Limite explícito de 1 Relatório Real de Hunt** no modo visitante (sem comparador lado a lado entre dois relatórios); ao tentar adicionar o 2º relatório (ou demo adicional), orientar que é possível adicionar mais fazendo login gratuito ou adquirindo um plano.
-  - **Gratuito (`free`):** 1 personagem na nuvem e **1 simulação salva por ferramenta** (`supplies`, `combat`, `hunt`, `reports` — 4 no total), além de 1 slot temporário não persistido em Relatórios Reais (ver ADR-09).
-  - **Pro (`pro`):** 5 personagens na nuvem e **25 simulações por ferramenta** (100 no total), além de comparador lado a lado permanente.
+  - **Gratuito (`free`):** 1 personagem na nuvem e **1 simulação salva por ferramenta** (`supplies`, `combat`, `hunt`, `reports` — 4 no total), além de 1 relatório temporário não persistido em Relatórios Reais, que é sempre o mais antigo deslocado pelo mais novo (ver ADR-09).
+  - **Pro (`pro`):** 5 personagens na nuvem e **25 simulações por ferramenta** (100 no total), além de comparador lado a lado permanente. Com a cota cheia, o novo relatório substitui o mais antigo mediante confirmação (ADR-09).
   - **Elite (`elite`):** 15 personagens na nuvem e **100 simulações por ferramenta** (400 no total).
 - **Validação:** Regras rígidas no Firestore (`firestore.rules`) e guardas no workspace (`components/PotionLabWorkspace.tsx`, `lib/plans.ts`).
 
@@ -68,18 +68,23 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 ### ADR-08 — Evolução Futura (Extensibilidade Planejada)
 - **Contexto:** Dados granulares adicionais do Hunt Analyser (como análise individualizada por quantidade/tipo de criaturas abatidas, impacto por monstro, XP/h por pull etc.) serão incorporados em iterações futuras. Estruturas de relatório (`RealHuntReport`) e regras do Firestore devem manter compatibilidade para novos campos opcionais sanitizados.
 
-### ADR-09 — Relatório Temporário Não Persistido, Expiração & Comparador Lado a Lado
-- **Decisão:**
-  - Usuários **logados** que já atingiram sua cota persistida (`plan.maxSimsPerTool`, ex.: `1/1` no plano Gratuito) podem adicionar **1 relatório temporário não persistido** em memória de sessão (`temporaryRealReportState` no `PotionLabWorkspace.tsx`), permitindo utilizar o **Comparador Lado a Lado (Relatório A vs Relatório B)** temporariamente.
-  - **Isolamento de persistência:** Esse relatório temporário **nunca** é gravado no Firestore nem em `localStorage` (`thl-real-reports-v1`). Ao recarregar a página, fazer logout ou atingir o tempo limite, ele deixa de existir.
-  - **Expiração automática (TTL):** O relatório temporário expira e desaparece automaticamente após **15 minutos** (`15 * 60 * 1000 ms`) a partir da criação, exibindo cronômetro regressivo (`MM:SS`) na lista e no inspetor do relatório. Ao expirar, um aviso discreto informa o usuário e oferece acesso aos planos caso deseje persistir múltiplos relatórios na nuvem.
-  - **Visitantes** permanecem restritos a 1 relatório local (ADR-02) e não têm acesso ao slot temporário nem ao comparador de 2 relatórios.
-  - Mesmo o relatório temporário respeita o **ADR-06** (vínculo obrigatório com Bloco A + RTC Caster na importação).
+### ADR-09 — Rotação de Relatórios com Cota Cheia: o Mais Novo Fica, o Mais Antigo Sai
+- **Regra geral:** com a cota salva cheia, o relatório **mais novo** sempre assume o slot salvo e o **mais antigo** é quem sai. Vale só para usuários **logados**; visitantes seguem o ADR-02 (1 relatório local, sem slot temporário, sem esta rotação). A lógica pura está em `lib/reportOverflow.ts` (`resolveReportOverflow`, `pickOldestReport`).
+- **Gratuito (`free`, cota 1):**
+  1. 1º relatório: salvo na nuvem normalmente.
+  2. 2º relatório (`free-demote`): o novo é salvo no slot (atualização de `payload`, sem mudar o schema) e o 1º é **rebaixado para memória de sessão**, com contagem de **30 minutos** (`TEMP_REPORT_TTL_MS`). Cronômetro regressivo `MM:SS` na lista e no inspetor.
+  3. 3º relatório com o anterior ainda em contagem (`free-discard-and-demote`): o relatório em contagem é **apagado na hora**; o salvo (2º, agora o mais antigo) entra na contagem de 30 min; o 3º fica salvo. A regra se repete indefinidamente: sempre 1 salvo + no máximo 1 em contagem.
+  4. O relatório em contagem **nunca** é gravado no Firestore nem em `localStorage`. Recarregar a página, sair da conta ou chegar a 0:00 o remove, e o aviso deve informar isso. Ele só existe para liberar o Comparador Lado a Lado temporariamente.
+- **Pro/Elite (`replace-oldest`):** sem contagem de tempo. Com a cota cheia, o novo relatório **substitui o salvo mais antigo**, após confirmação que **nomeia** o relatório que será excluído. Justificativa: no jogo a informação mais recente é a mais relevante (o personagem evolui de level), e as comparações só fazem sentido com o "agora". Um relatório temporário já existente (ex.: usuário que fez upgrade) apenas expira normalmente.
+- **Aviso obrigatório antes de agir:** toda importação (importar, colar ou carregar exemplo) que dispare a rotação abre antes um diálogo de confirmação (`alertdialog`) com texto específico para cada caso; cancelar não altera nada. Há também banner informativo na tela e aviso dentro do modal de importação.
+- **Falha de gravação:** se a atualização do slot na nuvem falhar, o estado local é revertido (relatório salvo restaurado e contagem desfeita) para não perder o relatório deslocado.
+- **Schema/regras:** nenhuma mudança em `firestore.rules`, `workspaceSync.ts` ou blueprint. A substituição usa a atualização já permitida de `title`, `characterSlotId`, `characterName`, `summaryMetric`, `payload`.
+- Todo relatório, inclusive o que entra em contagem, respeita o **ADR-06** (vínculo obrigatório com Bloco A + RTC Caster).
 
 ---
 
 ## 3. Checklist de Validação Antes de Novas Alterações
 1. **Conferir `firestore.rules` e `firebase-blueprint.json`:** Qualquer novo campo persistido em `RealHuntReport`, `CombatSimPayload`, `HuntSimPayload` ou `SuppliesSimPayload` exige atualização simultânea de `hasOnly([...])` em `firestore.rules` e da função de sanitização em `lib/firebase/workspaceSync.ts`. Dados estritamente em memória (como o relatório temporário do ADR-09) não devem alterar o schema persistido.
-2. **Conferir limites de Visitante vs. Free/Pro/Elite (`lib/plans.ts`):** Verificar se a nova funcionalidade respeita o limite de 1 relatório para visitantes, as cotas `maxCharacters` / `maxSimsPerTool` e o slot temporário único com TTL para contas logadas.
+2. **Conferir limites de Visitante vs. Free/Pro/Elite (`lib/plans.ts`):** Verificar se a nova funcionalidade respeita o limite de 1 relatório para visitantes, as cotas `maxCharacters` / `maxSimsPerTool` e a rotação do ADR-09 para contas logadas (Free: 1 salvo + 1 em contagem de 30 min; Pro/Elite: substituir o mais antigo).
 3. **Conferir padrão visual (`skills/system_skills/frontend_design`):** Cartões com borda `1px` (`--thl-border`), sem pills arredondadas com badges coloridos em excesso, números em `font-mono tabular-nums`, e zero opções de upload OCR no modal de importação de relatórios.
 4. **Conferir verificação técnica:** Executar `npx tsc --noEmit && npx eslint .` após as edições e validar servidor em `http://localhost:3000`.

@@ -207,3 +207,113 @@ describe('RealReportsHub', () => {
     expect(onDeleteReport).toHaveBeenCalledWith(demo.id);
   });
 });
+
+describe('RealReportsHub · overflow confirmation (quota full, signed in)', () => {
+  const renderHub = (
+    overrides: Partial<React.ComponentProps<typeof RealReportsHub>>,
+  ) => {
+    const onCreateReport = vi.fn();
+    const onOpenPlans = vi.fn();
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.free}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={onOpenPlans}
+        onCreateReport={onCreateReport}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        {...overrides}
+      />,
+    );
+    return { onCreateReport, onOpenPlans };
+  };
+
+  const mkReport = (title: string, createdAtMs: number) => ({
+    ...createDemoRealReport(),
+    title,
+    createdAtMs,
+  });
+
+  it('Free: warns the oldest saved report will get a 30 min countdown, and only proceeds after confirming', async () => {
+    const user = userEvent.setup();
+    const { onCreateReport } = renderHub({
+      reports: [mkReport('Hunt Antiga', 1000)],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Hunt Antiga');
+    expect(dialog).toHaveTextContent('30 min');
+    expect(onCreateReport).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onCreateReport).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    await user.click(screen.getByRole('button', { name: 'Entendi, continuar' }));
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+  });
+
+  it('Free: with a report already on the countdown, warns it will be deleted now', async () => {
+    const user = userEvent.setup();
+    const saved = mkReport('Hunt Salva', 2000);
+    const temp = mkReport('Hunt Em Contagem', 1000);
+    renderHub({
+      reports: [saved, temp],
+      temporaryReportId: temp.id,
+      temporaryReportExpiresAtMs: Date.now() + 10 * 60 * 1000,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Hunt Em Contagem');
+    expect(dialog).toHaveTextContent('será apagado agora');
+    expect(dialog).toHaveTextContent('Hunt Salva');
+
+    await user.click(screen.getByRole('button', { name: 'Entendi, continuar' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('Pro: names the oldest report and offers to delete it, without any countdown or plans redirect', async () => {
+    const user = userEvent.setup();
+    const { onCreateReport, onOpenPlans } = renderHub({
+      plan: PLAN_LIMITS.pro,
+      savedReportsCount: 25,
+      reports: [mkReport('Mais Nova', 3000), mkReport('Mais Antiga', 1000), mkReport('Meio', 2000)],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Mais Antiga');
+    expect(dialog).not.toHaveTextContent('30 min');
+    expect(onCreateReport).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Excluir o mais antigo e continuar' }));
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onOpenPlans).not.toHaveBeenCalled();
+  });
+
+  it('shows no warning while there is free saved quota', async () => {
+    const user = userEvent.setup();
+    const { onCreateReport } = renderHub({
+      plan: PLAN_LIMITS.pro,
+      savedReportsCount: 3,
+    });
+    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+  });
+});
