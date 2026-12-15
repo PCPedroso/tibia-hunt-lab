@@ -71,10 +71,13 @@ import { RealReportsHub } from '@/components/RealReportsHub';
 import { CalculationSources } from '@/components/CalculationSources';
 import { AdminPanel } from '@/components/AdminPanel';
 import {
+  COMBAT_ROTATION_DRAFT_EVENT,
+  COMBAT_ROTATION_DRAFT_KEY,
   type RealHuntReport,
   formatDurationExact,
   normalizeHuntReport,
 } from '@/lib/realReports';
+import type { HuntRotationRecommendation } from '@/lib/creatures';
 import {
   CharacterEditorModal,
   PlansModal,
@@ -1505,6 +1508,40 @@ export function PotionLabWorkspace() {
     handleNavigate('hunt');
   };
 
+  const handleApplyCombatSuggestion = (rec: HuntRotationRecommendation) => {
+    const isRubinOt = uiPrefs.serverPreset === 'rubinot';
+    writeJsonToStorage(
+      COMBAT_ROTATION_DRAFT_KEY,
+      COMBAT_ROTATION_DRAFT_EVENT,
+      {
+        vocation: combatStats.vocation,
+        rotationMode: rec.rotationMode,
+        humanDelaySec: 0,
+        creaturePresetId: '',
+        manualRtcState: {
+          isRubinOt,
+          spellSlots: rec.suggestedSpellSlots,
+          runeSlots: rec.suggestedRuneSlots,
+        },
+      },
+    );
+    writeCombatStatsToStorage({
+      ...combatStats,
+      monsterMitigationPct: rec.weightedMitigationPct,
+      elementSensitivities: { ...rec.weightedElements },
+      ...(combatStats.vocation === 'ek' && rec.suggestedKnightWeaponElement
+        ? {
+            knightWeaponMode:
+              combatStats.knightWeaponMode === 'physical'
+                ? 'elemental-100'
+                : combatStats.knightWeaponMode,
+            knightWeaponElement: rec.suggestedKnightWeaponElement,
+          }
+        : {}),
+    });
+    handleNavigate('spells');
+  };
+
   const safeActiveSection: WorkspaceSection =
     activeSection === 'admin' && !isAdmin ? 'home' : activeSection;
 
@@ -2502,6 +2539,7 @@ export function PotionLabWorkspace() {
                   onUpdateReport={handleUpdateRealReport}
                   onDeleteReport={handleDeleteRealReport}
                   onApplyToHunt={handleApplyReportToHunt}
+                  onApplyCombatSuggestion={handleApplyCombatSuggestion}
                 />
               ) : safeActiveSection === 'admin' && isAdmin && user ? (
                 <AdminPanel

@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  BookOpen,
   Check,
   CheckCircle2,
   ClipboardPaste,
@@ -75,6 +76,17 @@ import {
   pickOldestReport,
   resolveReportOverflow,
 } from '@/lib/reportOverflow';
+import {
+  type CreatureBestiaryInfo,
+  type HuntRotationRecommendation,
+  computeHuntBestiarySummary,
+  normalizeCreatureLookupKey,
+  recommendHuntRotation,
+} from '@/lib/creatures';
+import {
+  fetchCreaturesBestiary,
+  getCachedCreaturesSnapshot,
+} from '@/lib/creatureCache';
 
 interface RealReportsHubProps {
   reports: RealHuntReport[];
@@ -95,6 +107,10 @@ interface RealReportsHubProps {
   onUpdateReport: (report: RealHuntReport) => void;
   onDeleteReport: (reportId: string) => void;
   onApplyToHunt: (report: RealHuntReport) => void;
+  onApplyCombatSuggestion?: (
+    rec: HuntRotationRecommendation,
+    report: RealHuntReport,
+  ) => void;
 }
 
 type DetailTab = 'overview' | 'supplies' | 'monsters' | 'compare';
@@ -219,6 +235,7 @@ export function RealReportsHub({
   onUpdateReport,
   onDeleteReport,
   onApplyToHunt,
+  onApplyCombatSuggestion,
 }: RealReportsHubProps) {
   const { locale, dict, formatMsg } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -227,6 +244,13 @@ export function RealReportsHub({
   const [vocFilter, setVocFilter] = useState<VocationId | 'all'>('all');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [appliedToastId, setAppliedToastId] = useState<string | null>(null);
+  const [appliedCombatToastId, setAppliedCombatToastId] = useState<string | null>(
+    null,
+  );
+  const [fetchedCreaturesMap, setFetchedCreaturesMap] = useState<
+    Record<string, CreatureBestiaryInfo>
+  >({});
+  const [loadedBatchKey, setLoadedBatchKey] = useState<string | null>(null);
   const [editingPriceItemKey, setEditingPriceItemKey] = useState<string | null>(null);
   const [editingPriceValue, setEditingPriceValue] = useState<string>('');
   const [isSideBySideOpen, setIsSideBySideOpen] = useState(false);
@@ -467,6 +491,82 @@ export function RealReportsHub({
     }).filter((row) => row.realPct > 0 || row.simPct > 0);
   }, [realElementShares, simulatedCombatAnalysis]);
 
+  const selectedMonsterNames = useMemo(
+    () => selectedReport?.killedMonsters.map((m) => m.name) ?? [],
+    [selectedReport],
+  );
+
+  const monsterNamesKey = useMemo(
+    () =>
+      selectedMonsterNames
+        .map((n) => normalizeCreatureLookupKey(n))
+        .filter(Boolean)
+        .sort()
+        .join('|'),
+    [selectedMonsterNames],
+  );
+
+  const cachedCreaturesSnapshot = useMemo(
+    () => getCachedCreaturesSnapshot(selectedMonsterNames),
+    [selectedMonsterNames],
+  );
+
+  const resolvedCreatureMap = useMemo(
+    () => ({ ...cachedCreaturesSnapshot, ...fetchedCreaturesMap }),
+    [cachedCreaturesSnapshot, fetchedCreaturesMap],
+  );
+
+  useEffect(() => {
+    if (!monsterNamesKey || selectedMonsterNames.length === 0) return;
+    let cancelled = false;
+    void fetchCreaturesBestiary(selectedMonsterNames)
+      .then((res) => {
+        if (cancelled) return;
+        setFetchedCreaturesMap((prev) => ({ ...prev, ...res }));
+      })
+      .catch(() => {
+        // Non-fatal fallback when network/wiki is unavailable
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoadedBatchKey(monsterNamesKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [monsterNamesKey, selectedMonsterNames]);
+
+  const isBestiaryLoading = Boolean(
+    selectedReport &&
+      monsterNamesKey &&
+      loadedBatchKey !== monsterNamesKey &&
+      selectedMonsterNames.some(
+        (n) => !resolvedCreatureMap[normalizeCreatureLookupKey(n)],
+      ),
+  );
+
+  const bestiarySummary = useMemo(() => {
+    if (!selectedReport) return null;
+    return computeHuntBestiarySummary(
+      selectedReport.killedMonsters,
+      resolvedCreatureMap,
+      selectedReport.durationSeconds,
+      selectedReport.damage,
+      selectedReport.rawXpGain,
+    );
+  }, [selectedReport, resolvedCreatureMap]);
+
+  const huntRotationRec = useMemo(() => {
+    if (!bestiarySummary) return null;
+    return recommendHuntRotation(
+      bestiarySummary,
+      combatStats,
+      potions,
+      serverPreset === 'rubinot',
+      activeCombatPayload,
+    );
+  }, [bestiarySummary, combatStats, potions, serverPreset, activeCombatPayload]);
+
   const openImportModal = () => {
     setModalState({
       isOpen: true,
@@ -560,6 +660,15 @@ export function RealReportsHub({
     setAppliedToastId(report.id);
     window.setTimeout(() => {
       setAppliedToastId((curr) => (curr === report.id ? null : curr));
+    }, 2600);
+  };
+
+  const handleApplyCombatClick = () => {
+    if (!selectedReport || !huntRotationRec || !onApplyCombatSuggestion) return;
+    onApplyCombatSuggestion(huntRotationRec, selectedReport);
+    setAppliedCombatToastId(selectedReport.id);
+    window.setTimeout(() => {
+      setAppliedCombatToastId((curr) => (curr === selectedReport.id ? null : curr));
     }, 2600);
   };
 
@@ -1586,96 +1695,300 @@ export function RealReportsHub({
 
               {/* Tab 3: Monsters & Loot */}
               {activeTab === 'monsters' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
-                    <h3 className="text-sm font-semibold text-[var(--thl-text)]">
-                      {dict.reports.killedMonstersTitle}
-                    </h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-[var(--thl-border)] text-[var(--thl-text-muted)]">
-                            <th className="py-2 pr-2 font-medium">
-                              {dict.reports.colCreature}
-                            </th>
-                            <th className="py-2 px-2 font-medium text-right">
-                              {dict.reports.colCount}
-                            </th>
-                            <th className="py-2 pl-2 font-medium text-right">
-                              {dict.reports.colRateHour}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--thl-border)]/60">
-                          {selectedReport.killedMonsters.map((m) => (
-                            <tr key={m.name}>
-                              <td className="py-2 pr-2 text-[var(--thl-text)] font-medium">
-                                {m.name}
-                              </td>
-                              <td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--thl-text)]">
-                                {formatNumber(m.count, 0, locale)}
-                              </td>
-                              <td className="py-2 pl-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
-                                {formatNumber(
-                                  Math.round(
-                                    (m.count * 3600) /
-                                      Math.max(1, selectedReport.durationSeconds),
-                                  ),
-                                  0,
-                                  locale,
-                                )}
-                                /h
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                <div className="flex flex-col gap-4">
+                  {selectedReport.killedMonsters.length > 0 && bestiarySummary && (
+                    <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <BookOpen
+                            className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <h3 className="text-sm font-semibold text-[var(--thl-text)] truncate">
+                            {dict.reports.bestiaryCardTitle}
+                          </h3>
+                        </div>
+                        <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
+                          {isBestiaryLoading
+                            ? dict.reports.bestiaryLoadingLabel
+                            : dict.reports.bestiaryCacheBadge}
+                        </span>
+                      </div>
 
-                  <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
-                    <h3 className="text-sm font-semibold text-[var(--thl-text)]">
-                      {dict.reports.lootedItemsTitle}
-                    </h3>
-                    <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-[var(--thl-border)] text-[var(--thl-text-muted)]">
-                            <th className="py-2 pr-2 font-medium">
-                              {dict.reports.colLootItem}
-                            </th>
-                            <th className="py-2 px-2 font-medium text-right">
-                              {dict.reports.colCount}
-                            </th>
-                            <th className="py-2 pl-2 font-medium text-right">
-                              {dict.reports.colRateHour}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--thl-border)]/60">
-                          {selectedReport.lootedItems.map((item) => (
-                            <tr key={item.name}>
-                              <td className="py-2 pr-2 text-[var(--thl-text)]">
-                                {item.name}
-                              </td>
-                              <td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--thl-text)]">
-                                {formatNumber(item.count, 0, locale)}
-                              </td>
-                              <td className="py-2 pl-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
-                                {formatNumber(
-                                  Math.round(
-                                    (item.count * 3600) /
-                                      Math.max(1, selectedReport.durationSeconds),
-                                  ),
-                                  0,
-                                  locale,
-                                )}
-                                /h
-                              </td>
+                      {bestiarySummary.matchedCount > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                            <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                              {dict.reports.bestiaryHpAuditLabel}
+                            </span>
+                            <span className="font-mono text-sm font-bold tabular-nums text-[var(--thl-text)] block mt-0.5">
+                              {formatNumber(bestiarySummary.theoreticalTotalHp, 0, locale)}{' '}
+                              HP
+                            </span>
+                            <span className="font-mono text-[10px] text-[var(--thl-text-muted)] tabular-nums block mt-0.5">
+                              Real: {formatNumber(selectedReport.damage, 0, locale)}
+                              {bestiarySummary.damageToHpRatio !== null
+                                ? ` (${(bestiarySummary.damageToHpRatio * 100).toFixed(1)}%)`
+                                : ''}
+                            </span>
+                          </div>
+
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                            <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                              {dict.reports.bestiaryXpAuditLabel}
+                            </span>
+                            <span className="font-mono text-sm font-bold tabular-nums text-[var(--thl-text)] block mt-0.5">
+                              {formatNumber(bestiarySummary.theoreticalBaseExp, 0, locale)}{' '}
+                              XP
+                            </span>
+                            <span className="font-mono text-[10px] text-[var(--thl-text-muted)] tabular-nums block mt-0.5">
+                              Raw: {formatNumber(selectedReport.rawXpGain, 0, locale)}
+                              {bestiarySummary.rawXpToBaseXpRatio !== null
+                                ? ` (${bestiarySummary.rawXpToBaseXpRatio.toFixed(2)}x)`
+                                : ''}
+                            </span>
+                          </div>
+
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                            <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                              {dict.reports.bestiaryWeightedMitLabel}
+                            </span>
+                            <span className="font-mono text-sm font-bold tabular-nums text-[var(--thl-accent)] block mt-0.5">
+                              {bestiarySummary.weightedMitigationPct.toFixed(2)}%
+                            </span>
+                            <span className="font-mono text-[10px] text-[var(--thl-text-muted)] tabular-nums block mt-0.5">
+                              {bestiarySummary.matchedCount}/{bestiarySummary.totalCreatures}
+                            </span>
+                          </div>
+
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3 flex flex-col gap-1.5">
+                            <div>
+                              <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                                {dict.reports.bestiaryBestElementsLabel}
+                              </span>
+                              <div className="flex flex-wrap gap-1 mt-0.5">
+                                {bestiarySummary.bestElements.map((item) => (
+                                  <span
+                                    key={item.element}
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono text-[10px] font-semibold ${
+                                      ELEMENT_TEXT_CLASS[
+                                        item.element as AnalyserElementType
+                                      ] ?? 'text-emerald-400'
+                                    }`}
+                                  >
+                                    {item.element} {item.pct}%
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            {bestiarySummary.avoidElements.length > 0 && (
+                              <div>
+                                <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                                  {dict.reports.bestiaryAvoidElementsLabel}
+                                </span>
+                                <div className="flex flex-wrap gap-1 mt-0.5">
+                                  {bestiarySummary.avoidElements.map((item) => (
+                                    <span
+                                      key={item.element}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 font-mono text-[10px] font-semibold text-rose-300"
+                                    >
+                                      {item.element} {item.pct}%
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {bestiarySummary.unmatchedNames.length > 0 && !isBestiaryLoading && (
+                        <p className="text-[11px] text-[var(--thl-text-muted)]">
+                          {dict.reports.bestiaryPartialNotice} (
+                          {bestiarySummary.unmatchedNames.join(', ')})
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-7 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
+                      <h3 className="text-sm font-semibold text-[var(--thl-text)]">
+                        {dict.reports.killedMonstersTitle}
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-[var(--thl-border)] text-[var(--thl-text-muted)]">
+                              <th className="py-2 pr-2 font-medium">
+                                {dict.reports.colCreature}
+                              </th>
+                              <th className="py-2 px-2 font-medium text-right">
+                                {dict.reports.colCount}
+                              </th>
+                              <th className="py-2 px-2 font-medium text-right">
+                                {dict.reports.colRateHour}
+                              </th>
+                              <th className="py-2 px-2 font-medium text-right">
+                                {dict.reports.bestiaryColStats}
+                              </th>
+                              <th className="py-2 px-2 font-medium">
+                                {dict.reports.bestiaryColElements}
+                              </th>
+                              <th className="py-2 pl-2 font-medium text-right">
+                                {dict.reports.bestiaryColPace}
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--thl-border)]/60">
+                            {(bestiarySummary?.rows ?? []).map((row) => (
+                              <tr key={row.name}>
+                                <td className="py-2 pr-2 text-[var(--thl-text)] font-medium">
+                                  <span>{row.name}</span>
+                                  {row.bestiary?.bestiaryClass && (
+                                    <span className="block text-[10px] text-[var(--thl-text-muted)]">
+                                      {row.bestiary.bestiaryClass}
+                                      {row.bestiary.bestiaryLevel
+                                        ? ` · ${row.bestiary.bestiaryLevel}`
+                                        : ''}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--thl-text)]">
+                                  {formatNumber(row.count, 0, locale)}
+                                </td>
+                                <td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
+                                  {formatNumber(Math.round(row.killsPerHour), 0, locale)}/h
+                                </td>
+                                <td className="py-2 px-2 text-right font-mono tabular-nums text-[11px]">
+                                  {row.bestiary ? (
+                                    <div className="flex flex-col items-end">
+                                      <span className="text-[var(--thl-text)]">
+                                        {formatNumber(row.bestiary.hp, 0, locale)} HP ·{' '}
+                                        {formatNumber(row.bestiary.exp, 0, locale)} XP
+                                      </span>
+                                      <span className="text-[10px] text-[var(--thl-text-muted)]">
+                                        Mit {row.bestiary.mitigationPct}%
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[10px] text-[var(--thl-text-muted)]">
+                                      {isBestiaryLoading
+                                        ? '...'
+                                        : dict.reports.bestiaryUnmatchedLabel}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 px-2 text-[11px]">
+                                  {row.bestiary ? (
+                                    <div className="flex flex-wrap gap-1">
+                                      {row.topElement && (
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-[10px] ${
+                                            ELEMENT_TEXT_CLASS[
+                                              row.topElement
+                                                .element as AnalyserElementType
+                                            ] ?? 'text-emerald-400'
+                                          }`}
+                                        >
+                                          {row.topElement.element} {row.topElement.pct}%
+                                        </span>
+                                      )}
+                                      {row.worstElement &&
+                                        row.worstElement.pct <= 85 && (
+                                          <span className="px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 font-mono text-[10px] text-rose-300">
+                                            {row.worstElement.element}{' '}
+                                            {row.worstElement.pct}%
+                                          </span>
+                                        )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-[var(--thl-text-muted)]">—</span>
+                                  )}
+                                </td>
+                                <td className="py-2 pl-2 text-right font-mono tabular-nums text-[11px]">
+                                  {row.bestiary &&
+                                  row.bestiary.bestiaryKills > 0 &&
+                                  row.estimatedHoursToFinish !== null ? (
+                                    <div className="flex flex-col items-end">
+                                      <span className="text-[var(--thl-text)]">
+                                        {formatMsg(dict.reports.bestiaryEtaLabel, {
+                                          hours: row.estimatedHoursToFinish.toFixed(1),
+                                          target: formatNumber(
+                                            row.bestiary.bestiaryKills,
+                                            0,
+                                            locale,
+                                          ),
+                                          pts: String(row.bestiary.charmPoints),
+                                        })}
+                                      </span>
+                                      {row.bestiaryProgressPct !== null && (
+                                        <span className="text-[10px] text-[var(--thl-accent)]">
+                                          {formatMsg(
+                                            dict.reports.bestiaryDoneSessionLabel,
+                                            {
+                                              pct: row.bestiaryProgressPct.toFixed(1),
+                                            },
+                                          )}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-[var(--thl-text-muted)]">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-5 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
+                      <h3 className="text-sm font-semibold text-[var(--thl-text)]">
+                        {dict.reports.lootedItemsTitle}
+                      </h3>
+                      <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-[var(--thl-border)] text-[var(--thl-text-muted)]">
+                              <th className="py-2 pr-2 font-medium">
+                                {dict.reports.colLootItem}
+                              </th>
+                              <th className="py-2 px-2 font-medium text-right">
+                                {dict.reports.colCount}
+                              </th>
+                              <th className="py-2 pl-2 font-medium text-right">
+                                {dict.reports.colRateHour}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--thl-border)]/60">
+                            {selectedReport.lootedItems.map((item) => (
+                              <tr key={item.name}>
+                                <td className="py-2 pr-2 text-[var(--thl-text)]">
+                                  {item.name}
+                                </td>
+                                <td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--thl-text)]">
+                                  {formatNumber(item.count, 0, locale)}
+                                </td>
+                                <td className="py-2 pl-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
+                                  {formatNumber(
+                                    Math.round(
+                                      (item.count * 3600) /
+                                        Math.max(1, selectedReport.durationSeconds),
+                                    ),
+                                    0,
+                                    locale,
+                                  )}
+                                  /h
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1814,6 +2127,169 @@ export function RealReportsHub({
                       </div>
                     )}
                   </div>
+
+                  {/* Hunt-Specific Damage & Rotation Advisor */}
+                  {huntRotationRec && huntRotationRec.hasMatch && (
+                    <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold text-[var(--thl-text)] flex items-center gap-2">
+                            <Sparkles
+                              className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{dict.reports.advisorTitle}</span>
+                          </h4>
+                          <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                            {formatMsg(dict.reports.advisorSubtitle, {
+                              voc: VOCATION_META[huntRotationRec.vocation].label,
+                            })}
+                          </p>
+                        </div>
+
+                        {onApplyCombatSuggestion && (
+                          <button
+                            type="button"
+                            onClick={handleApplyCombatClick}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer shrink-0 whitespace-nowrap"
+                          >
+                            <span>{dict.reports.advisorApplyCombatBtn}</span>
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+
+                      {appliedCombatToastId === selectedReport.id && (
+                        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{dict.reports.advisorAppliedCombatToast}</span>
+                        </div>
+                      )}
+
+                      {huntRotationRec.ineffectiveAlerts.length > 0 && (
+                        <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                          <AlertTriangle
+                            className="w-4 h-4 text-rose-400 shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-rose-300">
+                              {dict.reports.advisorAlertImmunityTitle}
+                            </p>
+                            <ul className="mt-1 flex flex-wrap gap-2">
+                              {huntRotationRec.ineffectiveAlerts.map((alert) => (
+                                <li
+                                  key={`${alert.spellName}-${alert.element}`}
+                                  className="px-2 py-0.5 rounded bg-[var(--thl-bg)] border border-rose-500/30 font-mono text-[11px] text-rose-200"
+                                >
+                                  {formatMsg(dict.reports.advisorAlertImmunityItem, {
+                                    spell: alert.spellName,
+                                    element: alert.element,
+                                    pct: String(alert.sensitivityPct),
+                                  })}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                          <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                            {dict.reports.advisorSuggestedDpsLabel}
+                          </span>
+                          <span className="font-mono text-base font-bold tabular-nums text-[var(--thl-accent)] block mt-0.5">
+                            {formatNumber(huntRotationRec.suggestedDpsAoe, 0, locale)} DPS
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--thl-text-muted)] block mt-0.5">
+                            {huntRotationRec.rotationMode.toUpperCase()} · -
+                            {huntRotationRec.weightedMitigationPct.toFixed(2)}% mit
+                          </span>
+                        </div>
+
+                        {huntRotationRec.linkedDpsOnHunt !== null && (
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                            <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                              {dict.reports.advisorLinkedDpsHuntLabel}
+                            </span>
+                            <span className="font-mono text-base font-bold tabular-nums text-[var(--thl-text)] block mt-0.5">
+                              {formatNumber(huntRotationRec.linkedDpsOnHunt, 0, locale)}{' '}
+                              DPS
+                            </span>
+                          </div>
+                        )}
+
+                        {huntRotationRec.dpsGainPct !== null && (
+                          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                            <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                              {dict.reports.advisorDpsGainLabel}
+                            </span>
+                            <span
+                              className={`font-mono text-base font-bold tabular-nums block mt-0.5 ${
+                                huntRotationRec.dpsGainPct >= 1
+                                  ? 'text-emerald-400'
+                                  : 'text-[var(--thl-text)]'
+                              }`}
+                            >
+                              {huntRotationRec.dpsGainPct >= 0 ? '+' : ''}
+                              {huntRotationRec.dpsGainPct.toFixed(1)}%
+                            </span>
+                          </div>
+                        )}
+
+                        {huntRotationRec.vocation === 'ek' &&
+                          huntRotationRec.suggestedKnightWeaponElement && (
+                            <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
+                              <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                                {dict.reports.advisorEkElementLabel}
+                              </span>
+                              <span
+                                className={`font-mono text-base font-bold block mt-0.5 ${
+                                  ELEMENT_TEXT_CLASS[
+                                    huntRotationRec.suggestedKnightWeaponElement as AnalyserElementType
+                                  ] ?? 'text-[var(--thl-accent)]'
+                                }`}
+                              >
+                                {huntRotationRec.suggestedKnightWeaponElement}
+                              </span>
+                              {huntRotationRec.knightElementDpsGainPct !== null &&
+                                huntRotationRec.knightElementDpsGainPct > 0.5 && (
+                                  <span className="font-mono text-[10px] text-emerald-400 block mt-0.5">
+                                    {formatMsg(dict.reports.advisorEkElementGainNote, {
+                                      pct: huntRotationRec.knightElementDpsGainPct.toFixed(1),
+                                      current:
+                                        huntRotationRec.currentKnightWeaponElement ??
+                                        'Physical',
+                                    })}
+                                  </span>
+                                )}
+                            </div>
+                          )}
+                      </div>
+
+                      {huntRotationRec.suggestedOrderNames.length > 0 && (
+                        <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--thl-border)]/70">
+                          <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
+                            {dict.reports.advisorSuggestedRotationLabel}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {huntRotationRec.suggestedOrderNames.map((name, idx) => (
+                              <span
+                                key={`${name}-${idx}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-[11px] text-[var(--thl-text)]"
+                              >
+                                <span className="text-[10px] text-[var(--thl-accent)] font-bold">
+                                  {idx + 1}.
+                                </span>
+                                <span>{name}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* DPS & Efficiency Card */}
                   {(activeCombatPayload || linkedHuntSim) && (

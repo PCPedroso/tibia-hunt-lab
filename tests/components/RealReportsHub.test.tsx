@@ -1,13 +1,98 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RealReportsHub } from '@/components/RealReportsHub';
 import type { CombatSimPayload, SavedSimulation } from '@/lib/firebase/workspaceSync';
+import { clearClientCreatureCache } from '@/lib/creatureCache';
+import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { DEFAULT_POTIONS } from '@/lib/potions';
-import { createDemoRealReport } from '@/lib/realReports';
+import { createDemoRealReport, type RealHuntReport } from '@/lib/realReports';
 import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
+
+const MOCK_CREATURES_DB: Record<string, CreatureBestiaryInfo> = {
+  'exotic bat': {
+    name: 'Exotic Bat',
+    canonicalName: 'Exotic Bat',
+    hp: 1500,
+    exp: 1200,
+    armor: 28,
+    mitigationPct: 1.9,
+    maxDmg: 240,
+    bestiaryClass: 'Mammal',
+    bestiaryLevel: 'Medium',
+    bestiaryKills: 1000,
+    charmPoints: 25,
+    elements: {
+      Physical: 100,
+      Earth: 70,
+      Fire: 110,
+      Death: 100,
+      Energy: 100,
+      Holy: 100,
+      Ice: 100,
+      Healing: 100,
+    },
+    source: 'tibiawiki',
+    fetchedAtMs: 1700000000000,
+  },
+  'exotic cave spider': {
+    name: 'Exotic Cave Spider',
+    canonicalName: 'Exotic Cave Spider',
+    hp: 1900,
+    exp: 1400,
+    armor: 32,
+    mitigationPct: 2.4,
+    maxDmg: 310,
+    bestiaryClass: 'Vermin',
+    bestiaryLevel: 'Medium',
+    bestiaryKills: 1000,
+    charmPoints: 25,
+    elements: {
+      Physical: 100,
+      Earth: 0,
+      Fire: 110,
+      Death: 100,
+      Energy: 100,
+      Holy: 100,
+      Ice: 100,
+      Healing: 100,
+    },
+    source: 'tibiawiki',
+    fetchedAtMs: 1700000000000,
+  },
+};
+
+beforeEach(() => {
+  clearClientCreatureCache();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const urlStr = String(input);
+      const parsed = new URL(urlStr, 'http://localhost:3000');
+      const rawNames = (parsed.searchParams.get('names') ?? '')
+        .split(',')
+        .map((n) => n.trim().toLowerCase())
+        .filter(Boolean);
+      const creatures: Record<string, CreatureBestiaryInfo> = {};
+      for (const key of rawNames) {
+        if (MOCK_CREATURES_DB[key]) {
+          creatures[key] = MOCK_CREATURES_DB[key];
+        }
+      }
+      return {
+        ok: true,
+        json: async () => ({ creatures, partial: false }),
+      } as Response;
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const SAMPLE_HUNT_TXT = `Session data: From 2026-12-11, 21:06:21 to 2026-12-11, 21:16:21
 Session: 00:10h
@@ -366,5 +451,119 @@ describe('RealReportsHub · side-by-side comparator order', () => {
 
     expect(screen.getByLabelText('Relatório A (Base)')).toHaveValue('newer-session');
     expect(screen.getByLabelText('Relatório B (Comparado)')).toHaveValue('older-session');
+  });
+});
+
+describe('RealReportsHub · bestiary audit & rotation advisor', () => {
+  it('enriches killed monsters from cached wiki data, flags Earth immunity, and applies hunt matrix to combat', async () => {
+    const user = userEvent.setup();
+    const onApplyCombatSuggestion = vi.fn();
+
+    const exoticReport: RealHuntReport = {
+      ...createDemoRealReport(),
+      id: 'exotic-cave-report',
+      title: 'Exotic Cave',
+      vocation: 'ed',
+      durationSeconds: 600,
+      damage: 250_000,
+      rawXpGain: 195_000,
+      killedMonsters: [
+        { name: 'Exotic Bat', count: 84 },
+        { name: 'Exotic Cave Spider', count: 66 },
+      ],
+      linkedCombatSimId: 'combat_ed_earth',
+      linkedCombatChanged: false,
+    };
+
+    const edCombatSim: SavedSimulation<CombatSimPayload> = {
+      simId: 'combat_ed_earth',
+      tool: 'combat',
+      slotIndex: 1,
+      title: 'ED Earth/Ice Build',
+      characterSlotId: 'slot_1',
+      characterName: 'Druid Main',
+      summaryMetric: '2.500 DPS',
+      payload: {
+        rotationMode: 'rtc',
+        rotationIds: ['ed-tera-hur', 'ed-frigo-hur', 'ed-gfb'],
+        humanDelaySec: 0,
+        aoeTargets: 8,
+        monsterMitigationPct: 10,
+        creaturePresetId: 'custom',
+        elementSensitivities: { ...DEFAULT_COMBAT_STATS.elementSensitivities },
+        dpsAoe: 2500,
+        totalGpPerHour: 120_000,
+        manaGpPerHour: 80_000,
+        runeGpPerHour: 40_000,
+        runePrices: { ...DEFAULT_COMBAT_STATS.runePrices },
+        characterSnapshot: {
+          ...DEFAULT_COMBAT_STATS,
+          vocation: 'ed',
+          level: 300,
+          magicLevel: 95,
+        },
+      },
+      updatedAtMs: 1700000000000,
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[exoticReport]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ed', level: 300, magicLevel: 95 }}
+        serverPreset="rubinot"
+        simulations={[edCombatSim]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        onApplyCombatSuggestion={onApplyCombatSuggestion}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Criaturas & Loot' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Bestiário & Auditoria da Hunt (Cache)')).toBeInTheDocument();
+      expect(screen.getByText(/1\.500 HP · 1\.200 XP/)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Fire 110%').length).toBeGreaterThan(0);
+    expect(screen.getByText('Earth 0%')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Comparar Simulações' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Sugestão de Dano & Rotação para esta Hunt'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Terra Wave usa Earth \(35% efetivo\)/)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Aplicar matriz e rotação no Dano & Rotação',
+      }),
+    );
+
+    expect(onApplyCombatSuggestion).toHaveBeenCalledTimes(1);
+    expect(onApplyCombatSuggestion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        weightedMitigationPct: 2.15,
+        weightedElements: expect.objectContaining({
+          Fire: 110,
+          Earth: 35,
+        }),
+      }),
+      exoticReport,
+    );
   });
 });
