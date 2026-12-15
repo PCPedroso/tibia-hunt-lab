@@ -1,0 +1,3545 @@
+[
+  {
+    "id": "blue_spectacles",
+    "slug": "blue_spectacles",
+    "name": "Blue Spectacles",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/blue_spectacles.png",
+    "itemId": 27522,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "gryphon_mask",
+    "slug": "gryphon_mask",
+    "name": "Gryphon Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/gryphon_mask.png",
+    "itemId": 31369,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 20,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "ivory_mask",
+    "slug": "ivory_mask",
+    "name": "Ivory Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ivory_mask.png",
+    "itemId": 31371,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mirror_mask",
+    "slug": "mirror_mask",
+    "name": "Mirror Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mirror_mask.png",
+    "itemId": 31372,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 16,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "silver_mask",
+    "slug": "silver_mask",
+    "name": "Silver Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/silver_mask.png",
+    "itemId": 31370,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "spooky_hood",
+    "slug": "spooky_hood",
+    "name": "Spooky Hood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/spooky_hood.png",
+    "itemId": 32630,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 12.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "the_crown_of_the_percht_queen_fire",
+    "slug": "the_crown_of_the_percht_queen_fire",
+    "name": "The Crown of the Percht Queen (Fire)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/the_crown_of_the_percht_queen_fire.png",
+    "itemId": 30275,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "the_crown_of_the_percht_queen_ice",
+    "slug": "the_crown_of_the_percht_queen_ice",
+    "name": "The Crown of the Percht Queen (Ice)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/the_crown_of_the_percht_queen_ice.png",
+    "itemId": 30276,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "the_epic_wisdom",
+    "slug": "the_epic_wisdom",
+    "name": "The Epic Wisdom",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/the_epic_wisdom.png",
+    "itemId": 12809,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 8.05,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "ancient_tiara",
+    "slug": "ancient_tiara",
+    "name": "Ancient Tiara",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ancient_tiara.png",
+    "itemId": 3022,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 0,
+    "weightOz": 8.2,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "bridal_wreath",
+    "slug": "bridal_wreath",
+    "name": "Bridal Wreath",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/bridal_wreath.png",
+    "itemId": 37336,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 1,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "charred_mask",
+    "slug": "charred_mask",
+    "name": "Charred Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/charred_mask.png",
+    "itemId": 52964,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 8.5,
+    "resist": {
+      "Fire": 2
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "crown",
+    "slug": "crown",
+    "name": "Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/crown.png",
+    "itemId": 3011,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "flower_wreath",
+    "slug": "flower_wreath",
+    "name": "Flower Wreath",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/flower_wreath.png",
+    "itemId": 9013,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "golden_crown",
+    "slug": "golden_crown",
+    "name": "Golden Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/golden_crown.png",
+    "itemId": 32925,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 20,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "golden_horned_helmet",
+    "slug": "golden_horned_helmet",
+    "name": "Golden Horned Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/golden_horned_helmet.png",
+    "itemId": 37164,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 51,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "incandescent_crown",
+    "slug": "incandescent_crown",
+    "name": "Incandescent Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/incandescent_crown.png",
+    "itemId": 26189,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "iron_crown",
+    "slug": "iron_crown",
+    "name": "Iron Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/iron_crown.png",
+    "itemId": 26188,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "laurel_wreath",
+    "slug": "laurel_wreath",
+    "name": "Laurel Wreath",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/laurel_wreath.png",
+    "itemId": 9221,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 9,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "leaf_crown",
+    "slug": "leaf_crown",
+    "name": "Leaf Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/leaf_crown.png",
+    "itemId": 26187,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mining_helmet_budrik",
+    "slug": "mining_helmet_budrik",
+    "name": "Mining Helmet (Budrik)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mining_helmet_budrik.png",
+    "itemId": 875,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "pair_of_earmuffs",
+    "slug": "pair_of_earmuffs",
+    "name": "Pair of Earmuffs",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/pair_of_earmuffs.png",
+    "itemId": 7459,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 5,
+    "resist": {
+      "Ice": 2
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "piece_of_ratwear",
+    "slug": "piece_of_ratwear",
+    "name": "Piece of Ratwear",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/piece_of_ratwear.png",
+    "itemId": 55749,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 6.66,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "reflecting_crown",
+    "slug": "reflecting_crown",
+    "name": "Reflecting Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/reflecting_crown.png",
+    "itemId": 26190,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "sensing_crown",
+    "slug": "sensing_crown",
+    "name": "Sensing Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/sensing_crown.png",
+    "itemId": 50313,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "sphinx_tiara",
+    "slug": "sphinx_tiara",
+    "name": "Sphinx Tiara",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/sphinx_tiara.png",
+    "itemId": 31438,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 3.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "traditional_gamsbart_hat",
+    "slug": "traditional_gamsbart_hat",
+    "name": "Traditional Gamsbart Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/traditional_gamsbart_hat.png",
+    "itemId": 32100,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "bandana",
+    "slug": "bandana",
+    "name": "Bandana",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/bandana.png",
+    "itemId": 5917,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 8.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "broken_iks_headpiece",
+    "slug": "broken_iks_headpiece",
+    "name": "Broken Iks Headpiece",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/broken_iks_headpiece.png",
+    "itemId": 40532,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 9,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "broken_visor",
+    "slug": "broken_visor",
+    "name": "Broken Visor",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/broken_visor.png",
+    "itemId": 20184,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 14,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "ferumbras_candy_hat",
+    "slug": "ferumbras_candy_hat",
+    "name": "Ferumbras' Candy Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ferumbras_candy_hat.png",
+    "itemId": 24397,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 8.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "ferumbras_hat",
+    "slug": "ferumbras_hat",
+    "name": "Ferumbras' Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ferumbras_hat.png",
+    "itemId": 5903,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 8.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "jester_hat",
+    "slug": "jester_hat",
+    "name": "Jester Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/jester_hat.png",
+    "itemId": 894,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "leather_helmet",
+    "slug": "leather_helmet",
+    "name": "Leather Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/leather_helmet.png",
+    "itemId": 3355,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 22,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "magician_hat",
+    "slug": "magician_hat",
+    "name": "Magician Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/magician_hat.png",
+    "itemId": 3573,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 7.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mining_helmet",
+    "slug": "mining_helmet",
+    "name": "Mining Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mining_helmet.png",
+    "itemId": 875,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mystic_turban",
+    "slug": "mystic_turban",
+    "name": "Mystic Turban",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mystic_turban.png",
+    "itemId": 3574,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 8.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "party_hat",
+    "slug": "party_hat",
+    "name": "Party Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/party_hat.png",
+    "itemId": 6578,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 7.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "porcelain_mask",
+    "slug": "porcelain_mask",
+    "name": "Porcelain Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/porcelain_mask.png",
+    "itemId": 25088,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 4.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "post_officer_s_hat",
+    "slug": "post_officer_s_hat",
+    "name": "Post Officer's Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/post_officer_s_hat.png",
+    "itemId": 3576,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "santa_hat",
+    "slug": "santa_hat",
+    "name": "Santa Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/santa_hat.png",
+    "itemId": 6531,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 7.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "chain_helmet",
+    "slug": "chain_helmet",
+    "name": "Chain Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/chain_helmet.png",
+    "itemId": 3352,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 42,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "charmer_s_tiara",
+    "slug": "charmer_s_tiara",
+    "name": "Charmer's Tiara",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/charmer_s_tiara.png",
+    "itemId": 3407,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 22,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "feather_headdress",
+    "slug": "feather_headdress",
+    "name": "Feather Headdress",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/feather_headdress.png",
+    "itemId": 3406,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 21,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "helmet_of_the_deep",
+    "slug": "helmet_of_the_deep",
+    "name": "Helmet of the Deep",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/helmet_of_the_deep.png",
+    "itemId": 5460,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 210,
+    "resist": {
+      "Drowning": 100
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "rusty_winged_helmet",
+    "slug": "rusty_winged_helmet",
+    "name": "Rusty Winged Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/rusty_winged_helmet.png",
+    "itemId": 3368,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "sedge_hat",
+    "slug": "sedge_hat",
+    "name": "Sedge Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/sedge_hat.png",
+    "itemId": 11700,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "studded_helmet",
+    "slug": "studded_helmet",
+    "name": "Studded Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/studded_helmet.png",
+    "itemId": 3376,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 24.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "tribal_mask",
+    "slug": "tribal_mask",
+    "name": "Tribal Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/tribal_mask.png",
+    "itemId": 3403,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "brass_helmet",
+    "slug": "brass_helmet",
+    "name": "Brass Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/brass_helmet.png",
+    "itemId": 3354,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 27,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "cobra_crown",
+    "slug": "cobra_crown",
+    "name": "Cobra Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/cobra_crown.png",
+    "itemId": 11674,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 8.5,
+    "resist": {
+      "Earth": 5,
+      "Fire": -5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "fur_cap",
+    "slug": "fur_cap",
+    "name": "Fur Cap",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/fur_cap.png",
+    "itemId": 7458,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "hat_of_the_mad",
+    "slug": "hat_of_the_mad",
+    "name": "Hat of the Mad",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/hat_of_the_mad.png",
+    "itemId": 3210,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "helmet_of_nature",
+    "slug": "helmet_of_nature",
+    "name": "Helmet of Nature",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/helmet_of_nature.png",
+    "itemId": 9382,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 11,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "helmet_of_ultimate_terror",
+    "slug": "helmet_of_ultimate_terror",
+    "name": "Helmet of Ultimate Terror",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/helmet_of_ultimate_terror.png",
+    "itemId": 9381,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 12.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "light_bandana",
+    "slug": "light_bandana",
+    "name": "Light Bandana",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/light_bandana.png",
+    "itemId": 5917,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 8.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mage_hat",
+    "slug": "mage_hat",
+    "name": "Mage Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mage_hat.png",
+    "itemId": 7992,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 1,
+    "weightOz": 9,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mage_s_cap",
+    "slug": "mage_s_cap",
+    "name": "Mage's Cap",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mage_s_cap.png",
+    "itemId": 12599,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 10,
+    "resist": {
+      "Fire": 4
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "pirate_hat",
+    "slug": "pirate_hat",
+    "name": "Pirate Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/pirate_hat.png",
+    "itemId": 6096,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 12.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "witch_hat",
+    "slug": "witch_hat",
+    "name": "Witch Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/witch_hat.png",
+    "itemId": 9653,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.8,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "wood_cape",
+    "slug": "wood_cape",
+    "name": "Wood Cape",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/wood_cape.png",
+    "itemId": 3575,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 11,
+    "resist": {
+      "Earth": 4
+    },
+    "bonuses": {
+      "distanceSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "batwing_hat",
+    "slug": "batwing_hat",
+    "name": "Batwing Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/batwing_hat.png",
+    "itemId": 9103,
+    "armor": 3,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 6,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "legion_helmet",
+    "slug": "legion_helmet",
+    "name": "Legion Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/legion_helmet.png",
+    "itemId": 3374,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 31,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "shamanic_mask",
+    "slug": "shamanic_mask",
+    "name": "Shamanic Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/shamanic_mask.png",
+    "itemId": 22192,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 31,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "jade_hat",
+    "slug": "jade_hat",
+    "name": "Jade Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/jade_hat.png",
+    "itemId": 10451,
+    "armor": 4,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 9,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "coned_hat_of_enlightenment",
+    "slug": "coned_hat_of_enlightenment",
+    "name": "Coned Hat of Enlightenment",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/coned_hat_of_enlightenment.png",
+    "itemId": 50274,
+    "armor": 4,
+    "levelRequired": 70,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 1,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "augments": "Chained Penance -> +6% base damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "damaged_helmet",
+    "slug": "damaged_helmet",
+    "name": "Damaged Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/damaged_helmet.png",
+    "itemId": 3226,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "glacier_mask",
+    "slug": "glacier_mask",
+    "name": "Glacier Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/glacier_mask.png",
+    "itemId": 829,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 10,
+    "resist": {
+      "Ice": 4,
+      "Energy": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "iron_helmet",
+    "slug": "iron_helmet",
+    "name": "Iron Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/iron_helmet.png",
+    "itemId": 3353,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 30,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "lightning_headband",
+    "slug": "lightning_headband",
+    "name": "Lightning Headband",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/lightning_headband.png",
+    "itemId": 828,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 10,
+    "resist": {
+      "Energy": 4,
+      "Earth": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "magma_monocle",
+    "slug": "magma_monocle",
+    "name": "Magma Monocle",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/magma_monocle.png",
+    "itemId": 827,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 10,
+    "resist": {
+      "Fire": 4,
+      "Ice": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "odd_hat",
+    "slug": "odd_hat",
+    "name": "Odd Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/odd_hat.png",
+    "itemId": 9374,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "soldier_helmet",
+    "slug": "soldier_helmet",
+    "name": "Soldier Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/soldier_helmet.png",
+    "itemId": 3375,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "terra_hood",
+    "slug": "terra_hood",
+    "name": "Terra Hood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/terra_hood.png",
+    "itemId": 830,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 10,
+    "resist": {
+      "Earth": 4,
+      "Fire": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "rubber_cap",
+    "slug": "rubber_cap",
+    "name": "Rubber Cap",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/rubber_cap.png",
+    "itemId": 21165,
+    "armor": 5,
+    "levelRequired": 70,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 8,
+    "resist": {
+      "Earth": 3,
+      "Fire": -3
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "yalahari_mask",
+    "slug": "yalahari_mask",
+    "name": "Yalahari Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/yalahari_mask.png",
+    "itemId": 8864,
+    "armor": 5,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "jade_conical_hat",
+    "slug": "jade_conical_hat",
+    "name": "Jade Conical Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/jade_conical_hat.png",
+    "itemId": 50193,
+    "armor": 5,
+    "levelRequired": 110,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 21,
+    "resist": {
+      "Ice": 4
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "gill_gugel",
+    "slug": "gill_gugel",
+    "name": "Gill Gugel",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/gill_gugel.png",
+    "itemId": 16104,
+    "armor": 5,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 9,
+    "resist": {
+      "Earth": 6,
+      "Fire": -6
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "dark_vision_bandana",
+    "slug": "dark_vision_bandana",
+    "name": "Dark Vision Bandana",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dark_vision_bandana.png",
+    "itemId": 50190,
+    "armor": 5,
+    "levelRequired": 180,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 11,
+    "resist": {
+      "Energy": 4
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "norcferatu_bonehood",
+    "slug": "norcferatu_bonehood",
+    "name": "Norcferatu Bonehood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/norcferatu_bonehood.png",
+    "itemId": 51261,
+    "armor": 5,
+    "levelRequired": 230,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 14,
+    "resist": {
+      "Physical": 2,
+      "Ice": 5
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "augments": "Greater Tiger Clash -> +33% base damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "dark_helmet",
+    "slug": "dark_helmet",
+    "name": "Dark Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dark_helmet.png",
+    "itemId": 3384,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 46,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "dwarven_helmet",
+    "slug": "dwarven_helmet",
+    "name": "Dwarven Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dwarven_helmet.png",
+    "itemId": 3396,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 42,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "horseman_helmet",
+    "slug": "horseman_helmet",
+    "name": "Horseman Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/horseman_helmet.png",
+    "itemId": 3405,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 42,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "krimhorn_helmet",
+    "slug": "krimhorn_helmet",
+    "name": "Krimhorn Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/krimhorn_helmet.png",
+    "itemId": 7461,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 51,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "mighty_helm_of_green_sparks",
+    "slug": "mighty_helm_of_green_sparks",
+    "name": "Mighty Helm of Green Sparks",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/mighty_helm_of_green_sparks.png",
+    "itemId": 9399,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 46,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "ragnir_helmet",
+    "slug": "ragnir_helmet",
+    "name": "Ragnir Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ragnir_helmet.png",
+    "itemId": 7462,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 31,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "steel_helmet",
+    "slug": "steel_helmet",
+    "name": "Steel Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/steel_helmet.png",
+    "itemId": 3351,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 46,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "strange_helmet",
+    "slug": "strange_helmet",
+    "name": "Strange Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/strange_helmet.png",
+    "itemId": 3373,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 46,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "demon_mengu",
+    "slug": "demon_mengu",
+    "name": "Demon Mengu",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/demon_mengu.png",
+    "itemId": 50189,
+    "armor": 6,
+    "levelRequired": 300,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 19,
+    "resist": {
+      "Physical": 2,
+      "Death": 6
+    },
+    "bonuses": {
+      "fistSkill": 2,
+      "magicLevel": 1
+    },
+    "augments": "Flurry of Blows -> +3% mana leech",
+    "wikiMatched": true
+  },
+  {
+    "id": "amazon_helmet",
+    "slug": "amazon_helmet",
+    "name": "Amazon Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/amazon_helmet.png",
+    "itemId": 3393,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 29.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "bonelord_helmet",
+    "slug": "bonelord_helmet",
+    "name": "Bonelord Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/bonelord_helmet.png",
+    "itemId": 3408,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 46,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "crown_helmet",
+    "slug": "crown_helmet",
+    "name": "Crown Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/crown_helmet.png",
+    "itemId": 3385,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 29.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "devil_helmet",
+    "slug": "devil_helmet",
+    "name": "Devil Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/devil_helmet.png",
+    "itemId": 3356,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 50,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "helmet_of_the_lost",
+    "slug": "helmet_of_the_lost",
+    "name": "Helmet of The Lost",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/helmet_of_the_lost.png",
+    "itemId": 17852,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "crest_of_the_deep_seas",
+    "slug": "crest_of_the_deep_seas",
+    "name": "Crest of the Deep Seas",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/crest_of_the_deep_seas.png",
+    "itemId": 21892,
+    "armor": 7,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 45,
+    "resist": {
+      "Ice": 5
+    },
+    "bonuses": {
+      "speed": 5
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "tiara_of_power",
+    "slug": "tiara_of_power",
+    "name": "Tiara of Power",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/tiara_of_power.png",
+    "itemId": 23474,
+    "armor": 7,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 11.5,
+    "resist": {
+      "Energy": 8
+    },
+    "bonuses": {
+      "speed": 20
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "shroud_of_despair",
+    "slug": "shroud_of_despair",
+    "name": "Shroud of Despair",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/shroud_of_despair.png",
+    "itemId": 22757,
+    "armor": 7,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 34,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "dark_whispers",
+    "slug": "dark_whispers",
+    "name": "Dark Whispers",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dark_whispers.png",
+    "itemId": 29427,
+    "armor": 7,
+    "levelRequired": 180,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 34,
+    "resist": {
+      "Ice": 3
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "galea_mortis",
+    "slug": "galea_mortis",
+    "name": "Galea Mortis",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/galea_mortis.png",
+    "itemId": 31582,
+    "armor": 7,
+    "levelRequired": 220,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 23,
+    "resist": {
+      "Death": 6,
+      "Holy": -3
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "lion_spangenhelm",
+    "slug": "lion_spangenhelm",
+    "name": "Lion Spangenhelm",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/lion_spangenhelm.png",
+    "itemId": 34156,
+    "armor": 7,
+    "levelRequired": 230,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 30,
+    "resist": {
+      "Physical": 3,
+      "Earth": 5
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "eldritch_cowl",
+    "slug": "eldritch_cowl",
+    "name": "Eldritch Cowl",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/eldritch_cowl.png",
+    "itemId": 36670,
+    "armor": 7,
+    "levelRequired": 250,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 26,
+    "resist": {
+      "Ice": 7
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "eldritch_hood",
+    "slug": "eldritch_hood",
+    "name": "Eldritch Hood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/eldritch_hood.png",
+    "itemId": 36671,
+    "armor": 7,
+    "levelRequired": 250,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 27,
+    "resist": {
+      "Earth": 7
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "ethereal_coned_hat",
+    "slug": "ethereal_coned_hat",
+    "name": "Ethereal Coned Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ethereal_coned_hat.png",
+    "itemId": 50188,
+    "armor": 7,
+    "levelRequired": 400,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {
+      "Physical": 4,
+      "Fire": 8
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "crusader_helmet",
+    "slug": "crusader_helmet",
+    "name": "Crusader Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/crusader_helmet.png",
+    "itemId": 3391,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 52,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "helmet_of_the_ancients",
+    "slug": "helmet_of_the_ancients",
+    "name": "Helmet of the Ancients",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/helmet_of_the_ancients.png",
+    "itemId": 3229,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 27.6,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "warrior_helmet",
+    "slug": "warrior_helmet",
+    "name": "Warrior Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/warrior_helmet.png",
+    "itemId": 3369,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 68,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "depth_galea",
+    "slug": "depth_galea",
+    "name": "Depth Galea",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/depth_galea.png",
+    "itemId": 13995,
+    "armor": 8,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 46,
+    "resist": {
+      "Drowning": 100
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "gnome_helmet",
+    "slug": "gnome_helmet",
+    "name": "Gnome Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/gnome_helmet.png",
+    "itemId": 27647,
+    "armor": 8,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 24,
+    "resist": {
+      "Physical": 3,
+      "Energy": 8,
+      "Ice": -2
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "stoic_iks_casque",
+    "slug": "stoic_iks_casque",
+    "name": "Stoic Iks Casque",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/stoic_iks_casque.png",
+    "itemId": 44636,
+    "armor": 8,
+    "levelRequired": 250,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 35,
+    "resist": {
+      "Physical": 3,
+      "Energy": 6
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "augments": "Divine Missile -> +13% Base Damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "stoic_iks_headpiece",
+    "slug": "stoic_iks_headpiece",
+    "name": "Stoic Iks Headpiece",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/stoic_iks_headpiece.png",
+    "itemId": 44637,
+    "armor": 8,
+    "levelRequired": 250,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 21,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "augments": "Wrath of Nature -> +5% Critical Extra Damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "demonfang_mask",
+    "slug": "demonfang_mask",
+    "name": "Demonfang Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/demonfang_mask.png",
+    "itemId": 49534,
+    "armor": 8,
+    "levelRequired": 300,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 15,
+    "resist": {
+      "Physical": 2,
+      "Death": 5
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "augments": "Terra Wave -> +2% mana leech",
+    "wikiMatched": true
+  },
+  {
+    "id": "dreadfire_headpiece",
+    "slug": "dreadfire_headpiece",
+    "name": "Dreadfire Headpiece",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dreadfire_headpiece.png",
+    "itemId": 49533,
+    "armor": 8,
+    "levelRequired": 300,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 16,
+    "resist": {
+      "Physical": 2,
+      "Death": 6
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "augments": "Energy Wave -> +4% mana leech",
+    "wikiMatched": true
+  },
+  {
+    "id": "falcon_circlet",
+    "slug": "falcon_circlet",
+    "name": "Falcon Circlet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/falcon_circlet.png",
+    "itemId": 28714,
+    "armor": 8,
+    "levelRequired": 300,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Fire": 9
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "stag_helmet",
+    "slug": "stag_helmet",
+    "name": "Stag Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/stag_helmet.png",
+    "itemId": 52348,
+    "armor": 8,
+    "levelRequired": 350,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 14,
+    "resist": {
+      "Physical": 2,
+      "Energy": 8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Great Fire Wave -> +6.5% critical extra damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "moonsilver_strike_helm",
+    "slug": "moonsilver_strike_helm",
+    "name": "Moonsilver Strike Helm",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/moonsilver_strike_helm.png",
+    "itemId": 53233,
+    "armor": 8,
+    "levelRequired": 800,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 41,
+    "resist": {
+      "Physical": 5,
+      "Earth": 8
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 3
+    },
+    "augments": "Thousand Fist Blows -> +12% critical extra damage, Restore Balance -> +10% base healing",
+    "wikiMatched": true
+  },
+  {
+    "id": "ceremonial_mask",
+    "slug": "ceremonial_mask",
+    "name": "Ceremonial Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/ceremonial_mask.png",
+    "itemId": 3395,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 40,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "dragon_scale_helmet",
+    "slug": "dragon_scale_helmet",
+    "name": "Dragon Scale Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/dragon_scale_helmet.png",
+    "itemId": 3400,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 32.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "royal_helmet",
+    "slug": "royal_helmet",
+    "name": "Royal Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/royal_helmet.png",
+    "itemId": 3392,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 48,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "skull_helmet",
+    "slug": "skull_helmet",
+    "name": "Skull Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/skull_helmet.png",
+    "itemId": 5741,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 42,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "zaoan_helmet",
+    "slug": "zaoan_helmet",
+    "name": "Zaoan Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/zaoan_helmet.png",
+    "itemId": 10385,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 66,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "elite_draken_helmet",
+    "slug": "elite_draken_helmet",
+    "name": "Elite Draken Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/elite_draken_helmet.png",
+    "itemId": 11689,
+    "armor": 9,
+    "levelRequired": 100,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 43,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "distanceSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_axe",
+    "slug": "enchanted_werewolf_helmet_axe",
+    "name": "Enchanted Werewolf Helmet (Axe)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_axe.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "axeSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_club",
+    "slug": "enchanted_werewolf_helmet_club",
+    "name": "Enchanted Werewolf Helmet (Club)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_club.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "clubSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_distance",
+    "slug": "enchanted_werewolf_helmet_distance",
+    "name": "Enchanted Werewolf Helmet (Distance)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_distance.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_fist",
+    "slug": "enchanted_werewolf_helmet_fist",
+    "name": "Enchanted Werewolf Helmet (Fist)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_fist.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_magic",
+    "slug": "enchanted_werewolf_helmet_magic",
+    "name": "Enchanted Werewolf Helmet (Magic)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_magic.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "enchanted_werewolf_helmet_sword",
+    "slug": "enchanted_werewolf_helmet_sword",
+    "name": "Enchanted Werewolf Helmet (Sword)",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/enchanted_werewolf_helmet_sword.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "swordSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "werewolf_helmet",
+    "slug": "werewolf_helmet",
+    "name": "Werewolf Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/werewolf_helmet.png",
+    "itemId": 22062,
+    "armor": 9,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "speed": 15
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "prismatic_helmet",
+    "slug": "prismatic_helmet",
+    "name": "Prismatic Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/prismatic_helmet.png",
+    "itemId": 16109,
+    "armor": 9,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 56,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "shielding": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "terra_helmet",
+    "slug": "terra_helmet",
+    "name": "Terra Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/terra_helmet.png",
+    "itemId": 31577,
+    "armor": 9,
+    "levelRequired": 230,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 31,
+    "resist": {
+      "Physical": 5,
+      "Earth": 5
+    },
+    "bonuses": {
+      "swordSkill": 2,
+      "clubSkill": 2,
+      "axeSkill": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "antler_horn_helmet",
+    "slug": "antler_horn_helmet",
+    "name": "Antler-Horn Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/antler_horn_helmet.png",
+    "itemId": 40588,
+    "armor": 9,
+    "levelRequired": 250,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 22,
+    "resist": {
+      "Physical": 3,
+      "Ice": 7
+    },
+    "bonuses": {
+      "swordSkill": 1,
+      "axeSkill": 1,
+      "clubSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "cobra_hood",
+    "slug": "cobra_hood",
+    "name": "Cobra Hood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/cobra_hood.png",
+    "itemId": 30397,
+    "armor": 9,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 27,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "swordSkill": 1,
+      "clubSkill": 1,
+      "axeSkill": 1
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "norcferatu_skullguard",
+    "slug": "norcferatu_skullguard",
+    "name": "Norcferatu Skullguard",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/norcferatu_skullguard.png",
+    "itemId": 51260,
+    "armor": 9,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 32,
+    "resist": {
+      "Physical": 3,
+      "Ice": 6
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "augments": "Ethereal Spear -> +40% base damage, Ethereal Spear -> +2% critical hit chance",
+    "wikiMatched": true
+  },
+  {
+    "id": "arboreal_crown",
+    "slug": "arboreal_crown",
+    "name": "Arboreal Crown",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/arboreal_crown.png",
+    "itemId": 39153,
+    "armor": 9,
+    "levelRequired": 400,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {
+      "Physical": 2,
+      "Ice": 9
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "arcanomancer_regalia",
+    "slug": "arcanomancer_regalia",
+    "name": "Arcanomancer Regalia",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/arcanomancer_regalia.png",
+    "itemId": 39151,
+    "armor": 9,
+    "levelRequired": 400,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 15,
+    "resist": {
+      "Physical": 3,
+      "Earth": 7
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "demon_helmet",
+    "slug": "demon_helmet",
+    "name": "Demon Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/demon_helmet.png",
+    "itemId": 3387,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 29.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "green_demon_helmet",
+    "slug": "green_demon_helmet",
+    "name": "Green Demon Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/green_demon_helmet.png",
+    "itemId": 37609,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 29.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "visage_of_the_end_days",
+    "slug": "visage_of_the_end_days",
+    "name": "Visage of the End Days",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/visage_of_the_end_days.png",
+    "itemId": 22754,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "winged_helmet",
+    "slug": "winged_helmet",
+    "name": "Winged Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/winged_helmet.png",
+    "itemId": 3368,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "falcon_coif",
+    "slug": "falcon_coif",
+    "name": "Falcon Coif",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/falcon_coif.png",
+    "itemId": 28715,
+    "armor": 10,
+    "levelRequired": 300,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 28,
+    "resist": {
+      "Physical": 3,
+      "Fire": 10
+    },
+    "bonuses": {
+      "distanceSkill": 2,
+      "shielding": 2
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "hellstalker_visor",
+    "slug": "hellstalker_visor",
+    "name": "Hellstalker Visor",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/hellstalker_visor.png",
+    "itemId": 49532,
+    "armor": 10,
+    "levelRequired": 300,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 36,
+    "resist": {
+      "Physical": 3,
+      "Death": 6
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "augments": "Strong Ethereal Spear -> +3% mana leech",
+    "wikiMatched": true
+  },
+  {
+    "id": "maliceforged_helmet",
+    "slug": "maliceforged_helmet",
+    "name": "Maliceforged Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/maliceforged_helmet.png",
+    "itemId": 49531,
+    "armor": 10,
+    "levelRequired": 300,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 24,
+    "resist": {
+      "Physical": 3,
+      "Death": 6
+    },
+    "bonuses": {
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "augments": "Front Sweep -> +3% mana leech",
+    "wikiMatched": true
+  },
+  {
+    "id": "moonsilver_nimbus_hat",
+    "slug": "moonsilver_nimbus_hat",
+    "name": "Moonsilver Nimbus Hat",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/moonsilver_nimbus_hat.png",
+    "itemId": 53231,
+    "armor": 10,
+    "levelRequired": 800,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Physical": 3,
+      "Ice": 8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Death Echo-> +8% critical extra damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "moonsilver_spirit_mask",
+    "slug": "moonsilver_spirit_mask",
+    "name": "Moonsilver Spirit Mask",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/moonsilver_spirit_mask.png",
+    "itemId": 53232,
+    "armor": 10,
+    "levelRequired": 800,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {
+      "Physical": 3,
+      "Energy": 8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Forked Glacier -> +8% critical extra damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "full_helmet_of_the_ancients",
+    "slug": "full_helmet_of_the_ancients",
+    "name": "Full Helmet of the Ancients",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/full_helmet_of_the_ancients.png",
+    "itemId": 3229,
+    "armor": 11,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 27.6,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "horned_helmet",
+    "slug": "horned_helmet",
+    "name": "Horned Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/horned_helmet.png",
+    "itemId": 3390,
+    "armor": 11,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 51,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "alicorn_headguard",
+    "slug": "alicorn_headguard",
+    "name": "Alicorn Headguard",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/alicorn_headguard.png",
+    "itemId": 39149,
+    "armor": 11,
+    "levelRequired": 400,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 39,
+    "resist": {
+      "Fire": 5,
+      "Earth": 5,
+      "Energy": 5,
+      "Ice": 5,
+      "Holy": 5,
+      "Death": 5,
+      "Physical": 5
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "golden_helmet",
+    "slug": "golden_helmet",
+    "name": "Golden Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/golden_helmet.png",
+    "itemId": 3365,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true
+  },
+  {
+    "id": "spiritthorn_helmet",
+    "slug": "spiritthorn_helmet",
+    "name": "Spiritthorn Helmet",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/spiritthorn_helmet.png",
+    "itemId": 39148,
+    "armor": 12,
+    "levelRequired": 400,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 44,
+    "resist": {
+      "Physical": 6,
+      "Energy": 10
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "axeSkill": 3,
+      "clubSkill": 3,
+      "damageReflection": 13
+    },
+    "wikiMatched": true
+  },
+  {
+    "id": "moonsilver_trail_hood",
+    "slug": "moonsilver_trail_hood",
+    "name": "Moonsilver Trail Hood",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/moonsilver_trail_hood.png",
+    "itemId": 53230,
+    "armor": 12,
+    "levelRequired": 800,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {
+      "Physical": 6,
+      "Earth": 10
+    },
+    "bonuses": {
+      "distanceSkill": 4,
+      "magicLevel": 2
+    },
+    "augments": "Divine Barrage -> +8% critical extra damage",
+    "wikiMatched": true
+  },
+  {
+    "id": "moonsilver_battle_visor",
+    "slug": "moonsilver_battle_visor",
+    "name": "Moonsilver Battle Visor",
+    "slot": "helmet",
+    "spritePath": "/equipment/helmets/moonsilver_battle_visor.png",
+    "itemId": 53229,
+    "armor": 14,
+    "levelRequired": 800,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 14.5,
+    "resist": {
+      "Physical": 8,
+      "Fire": 10
+    },
+    "bonuses": {
+      "swordSkill": 4,
+      "axeSkill": 4,
+      "clubSkill": 4,
+      "magicLevel": 1
+    },
+    "augments": "Groundshaker -> +12% critical extra damage",
+    "wikiMatched": true
+  }
+]

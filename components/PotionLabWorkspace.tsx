@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   Palette,
   PanelLeft,
+  Shield,
   ShieldCheck,
   Swords,
   User as UserIcon,
@@ -66,6 +67,7 @@ import {
 import { SuppliesLab } from '@/components/SuppliesLab';
 import { AddCustomPotionModal } from '@/components/AddCustomPotionModal';
 import { SpellDamageCalculator } from '@/components/SpellDamageCalculator';
+import { EquipmentBuilder } from '@/components/EquipmentBuilder';
 import { HuntEvaluator } from '@/components/HuntEvaluator';
 import { RealReportsHub } from '@/components/RealReportsHub';
 import { CalculationSources } from '@/components/CalculationSources';
@@ -206,6 +208,7 @@ const NAV_CONFIG: Array<{
     | 'navHome'
     | 'navSupplies'
     | 'navSpells'
+    | 'navEquipment'
     | 'navHunt'
     | 'navReports'
     | 'navSources';
@@ -213,6 +216,7 @@ const NAV_CONFIG: Array<{
     | 'navHome'
     | 'navSupplies'
     | 'navSpellsMobile'
+    | 'navEquipmentMobile'
     | 'navHuntMobile'
     | 'navReportsMobile'
     | 'navSources';
@@ -220,6 +224,7 @@ const NAV_CONFIG: Array<{
     | 'topHub'
     | 'topSupplies'
     | 'topSpells'
+    | 'topEquipment'
     | 'topHunt'
     | 'topReports'
     | 'topSources';
@@ -245,6 +250,13 @@ const NAV_CONFIG: Array<{
     mobileLabelKey: 'navSpellsMobile',
     topTitleKey: 'topSpells',
     Icon: Swords,
+  },
+  {
+    id: 'equipment',
+    labelKey: 'navEquipment',
+    mobileLabelKey: 'navEquipmentMobile',
+    topTitleKey: 'topEquipment',
+    Icon: Shield,
   },
   {
     id: 'hunt',
@@ -2496,6 +2508,22 @@ export function PotionLabWorkspace() {
                   onDeleteSimulation={handleDeleteSimulation}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
                 />
+              ) : safeActiveSection === 'equipment' ? (
+                <EquipmentBuilder
+                  combatStats={combatStats}
+                  onChangeCombatStats={writeCombatStatsToStorage}
+                  onNavigateToSpells={() => handleNavigate('spells')}
+                  isSignedIn={Boolean(user)}
+                  plan={plan}
+                  characters={characters}
+                  activeCharacterSlot={activeCharacter.slotId}
+                  currentCharacterPreview={currentCharacterPreview}
+                  onSelectCharacter={handleSelectCharacter}
+                  onRequestNewCharacter={handleRequestNewCharacter}
+                  onRequestEditCharacter={handleRequestEditCharacter}
+                  onRequestDeleteCharacter={handleDeleteCharacter}
+                  onOpenPlans={() => setIsPlansModalOpen(true)}
+                />
               ) : safeActiveSection === 'hunt' ? (
                 <HuntEvaluator
                   potions={potions}
@@ -2579,10 +2607,10 @@ export function PotionLabWorkspace() {
           </footer>
         </div>
 
-        {/* Fixed Mobile Bottom Tab Bar (5 Touch Targets >= 44px) */}
+        {/* Fixed Mobile Bottom Tab Bar (6 Touch Targets >= 44px) */}
         <nav
           aria-label={dict.shell.bottomNavAria}
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--thl-sidebar)] border-t border-[var(--thl-border)] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--thl-sidebar)] border-t border-[var(--thl-border)] grid grid-cols-6 pb-[env(safe-area-inset-bottom)]"
         >
           {mobileNavItems.map(({ id, mobileLabel, Icon }) => {
             const isActive = safeActiveSection === id;

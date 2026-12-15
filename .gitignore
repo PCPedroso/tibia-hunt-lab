@@ -7,7 +7,3 @@ coverage/
 .env*
 !.env.example
 public/assets/aistudio/
-
-.aistudio/
-*.tsbuildinfo
-package-lock.json

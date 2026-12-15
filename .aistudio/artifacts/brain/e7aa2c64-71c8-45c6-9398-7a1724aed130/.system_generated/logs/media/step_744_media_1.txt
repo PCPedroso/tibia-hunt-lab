@@ -1,0 +1,7 @@
+2026-12-15 12:20:36.250 [info] > git rebase --continue [152ms]
+2026-12-15 12:20:36.302 [info] > git config --get-all user.name [49ms]
+2026-12-15 12:20:36.352 [info] > git config --get-all user.email [48ms]
+2026-12-15 12:20:36.408 [info] > git for-each-ref --format %(refname)%00%(objectname)%00%(*objectname) refs/tags [52ms]
+2026-12-15 12:20:36.438 [info] > git show -s --decorate=full --shortstat --format=%H%n%aN%n%aE%n%at%n%ct%n%P%n%D%n%B -z b44781cc58a728b7b7e75ba91c4bdd5880719a41 -- [80ms]
+2026-12-15 12:20:36.501 [info] > git for-each-ref --sort -committerdate --format %(refname)%00%(objectname)%00%(*objectname) [58ms]
+2026-12-15 12:20:36.628 [info] > git status -z -uall [187ms]

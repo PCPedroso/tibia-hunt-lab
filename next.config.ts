@@ -23,6 +23,18 @@ export default function createNextConfig(phase: string): NextConfig {
       ],
     },
     output: 'standalone',
+    outputFileTracingExcludes: {
+      '*': [
+        'public/assets/**',
+        'public/equipment/**',
+        '.next-dev/**',
+        'docs/**',
+        'scripts/**',
+      ],
+    },
+    experimental: {
+      webpackMemoryOptimizations: true,
+    },
     transpilePackages: ['motion'],
     webpack: (config, {dev}) => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

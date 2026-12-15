@@ -34,6 +34,7 @@ export type WorkspaceSection =
   | 'home'
   | 'potions'
   | 'spells'
+  | 'equipment'
   | 'hunt'
   | 'reports'
   | 'sources'

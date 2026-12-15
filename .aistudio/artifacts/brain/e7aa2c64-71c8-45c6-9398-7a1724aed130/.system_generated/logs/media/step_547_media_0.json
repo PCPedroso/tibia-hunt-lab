@@ -1,0 +1,68 @@
+{
+  "Balance": "7,188",
+  "Damage": "832,397",
+  "DamageHour": "832,397",
+  "Healing": "206,108",
+  "HealingHour": "206,108",
+  "KilledMonsters": [
+    {
+      "Count": 306,
+      "Name": "Exotic Bat"
+    },
+    {
+      "Count": 164,
+      "Name": "Exotic Cave Spider"
+    }
+  ],
+  "Loot": "116,500",
+  "LootedItems": [
+    {
+      "Count": 27,
+      "Name": "bat wing"
+    },
+    {
+      "Count": 178,
+      "Name": "dark mushroom"
+    },
+    {
+      "Count": 3,
+      "Name": "garlic necklace"
+    },
+    {
+      "Count": 14,
+      "Name": "great health potion"
+    },
+    {
+      "Count": 74,
+      "Name": "great mana potion"
+    },
+    {
+      "Count": 88,
+      "Name": "green mushroom"
+    },
+    {
+      "Count": 765,
+      "Name": "platinum coin"
+    },
+    {
+      "Count": 4,
+      "Name": "spider silk"
+    },
+    {
+      "Count": 6,
+      "Name": "terra amulet"
+    },
+    {
+      "Count": 1,
+      "Name": "terra boots"
+    }
+  ],
+  "RawXPGain": "418,180",
+  "RawXPGainHour": "558,104",
+  "SessionEnd": "2026-12-14, 00:39:03",
+  "SessionLength": "00:44h",
+  "SessionStart": "2026-12-13, 23:54:06",
+  "Supplies": "109,312",
+  "XPGain": "9,409,050",
+  "XPGainHour": "12,557,348"
+}
