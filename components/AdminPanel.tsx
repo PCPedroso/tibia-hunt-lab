@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth';
 import {
   CheckCircle2,
   Crown,
+  FolderGit2,
   History,
   Lock,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { GitHubSyncTab } from '@/components/GitHubSyncTab';
 import { useI18n } from '@/lib/i18n/context';
 import {
   PLAN_LIMITS,
@@ -46,7 +48,7 @@ interface AdminPanelProps {
   onOwnPlanUpdated?: (plan: SubscriptionPlan) => void;
 }
 
-type AdminTab = 'users' | 'admins' | 'audit';
+type AdminTab = 'users' | 'admins' | 'audit' | 'github';
 
 export function AdminPanel({
   currentUser,
@@ -437,6 +439,7 @@ export function AdminPanel({
             { id: 'users' as const, label: dict.admin.tabUsers, Icon: Users },
             { id: 'admins' as const, label: dict.admin.tabAdmins, Icon: ShieldCheck },
             { id: 'audit' as const, label: dict.admin.tabAudit, Icon: History },
+            { id: 'github' as const, label: dict.admin.tabGithub, Icon: FolderGit2 },
           ] as const
         ).map(({ id, label, Icon }) => {
           const active = activeTab === id;
@@ -896,7 +899,7 @@ export function AdminPanel({
             </div>
           </section>
         </div>
-      ) : (
+      ) : activeTab === 'audit' ? (
         <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 space-y-3">
           <h2 className="font-display text-base font-semibold text-[var(--thl-text)]">
             {dict.admin.auditTitle}
@@ -939,6 +942,8 @@ export function AdminPanel({
             </div>
           )}
         </section>
+      ) : (
+        <GitHubSyncTab currentUser={currentUser} />
       )}
     </div>
   );
