@@ -79,3 +79,16 @@ A suíte do projeto usa **Vitest** + **Testing Library** (`jsdom`) cobrindo quat
 2. **Persistência (`tests/lib/workspaceSync.test.ts`):** sanitização completa, merge entre cache local e nuvem e tratamento de erros do Firestore.
 3. **Contrato & Segurança (`tests/firestore-rules-contract.test.ts`):** validação de sincronia entre sanitizadores e regras do `firestore.rules`, além da especificação adversarial (`firestore.rules.test.ts`).
 4. **Componentes React (`tests/components/`):** testes de interação nos formulários, calculadoras, barras de personagem/simulação, modais e fluxos principais.
+
+---
+
+## 5. Leitura de Prints dos Analysers (ADR-11)
+
+1. **Fonte e janelas fixas:** os painéis têm o mesmo tamanho e a mesma fonte bitmap em qualquer resolução/escala do cliente (validado em 1190, 1819 e 1920 px de largura). Por isso a leitura é por comparação exata de glifos, sem normalizar escala. Se um dia aparecer um print que não casa, o leitor devolve erro (`read.unreadable_glyph`), nunca um valor adivinhado.
+2. **Ordem não é identidade:** a ordem dos painéis muda e as linhas de "Damage Types" aparecem na ordem de primeiro uso do tipo. Painéis são achados pelo texto do título (cinza exato 144,144,144) e tipos de dano pelo ícone.
+3. **Print editado falha alto:** retângulos/anotações sobre as barras de título (ou um dígito apagado) viram erro explícito. Não existe assinatura no PNG nativo, então a defesa é a consistência interna (somas, Balance, Gold Value) e não um bloqueio de "imagem editada".
+4. **O jogo mostra 1 gp de diferença** entre Supplies (Hunt Analyser) e Gold Value (Supply Analyser) em alguns prints; as comparações usam tolerância de 2 gp. Já o "Per Hour" do Loot usa uma base de tempo ~4% menor que a sessão: valores por hora só validam, nunca alimentam cálculos (ADR-04).
+5. **Valores com `k`:** XP Gain e XP/h aparecem abreviados (`6,250k`). `parseTibiaInteger` agora entende o sufixo; o leitor de imagem marca esses campos como arredondados (±500).
+6. **Canvas e alfa:** capturas nativas têm alguns pixels com alfa 0, só na borda direita da imagem (fora da coluna esquerda onde ficam os painéis). Se painéis docados à direita forem suportados, validar de novo a decodificação via canvas.
+7. **Fixtures leves:** os testes usam recortes sem perda da coluna esquerda (`tests/fixtures/analyser/*-left.png`) e uma imagem de largura inteira sem a área de chat (para não versionar nomes de terceiros). Ao adicionar prints novos, recorte o chat antes de versionar.
+8. **Regenerar os dados de referência:** `lib/analyserImageData.ts` foi gerado a partir de capturas reais (glifos, títulos e ícones de dano). Se o cliente mudar a fonte/tema, gere de novo a partir de capturas novas em vez de editar à mão.

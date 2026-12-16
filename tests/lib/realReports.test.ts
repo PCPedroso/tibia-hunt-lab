@@ -17,6 +17,8 @@ import {
   parseTibiaInteger,
   readCombatRotationDraft,
   resolveSupplyItems,
+  computeSustainCoverage,
+  listKnownSupplyNames,
 } from '@/lib/realReports';
 
 describe('lib/realReports', () => {
@@ -34,6 +36,14 @@ describe('lib/realReports', () => {
       expect(parseTibiaInteger('  ')).toBe(0);
       expect(parseTibiaInteger('abc')).toBe(0);
       expect(parseTibiaInteger(null)).toBe(0);
+    });
+
+    it('understands the client "k" abbreviation (XP Gain / XP/h in the Hunt Analyser panel)', () => {
+      expect(parseTibiaInteger('6,250k')).toBe(6_250_000);
+      expect(parseTibiaInteger('19,954K')).toBe(19_954_000);
+      expect(parseTibiaInteger('-3,698k')).toBe(-3_698_000);
+      // sem o sufixo nada muda
+      expect(parseTibiaInteger('6,250')).toBe(6_250);
     });
   });
 
@@ -343,5 +353,28 @@ describe('report recency (session date, not import order)', () => {
     const a = mk('a', '2026-12-12, 10:00:00', 100);
     const b = mk('b', '2026-12-12, 10:00:00', 200);
     expect(sortReportsByRecency([a, b]).map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
+  describe('helpers for data read from a game screenshot (ADR-11)', () => {
+    it('listKnownSupplyNames only suggests names the app can price', () => {
+      const names = listKnownSupplyNames(DEFAULT_POTIONS);
+      expect(names).toEqual(expect.arrayContaining(['Great Mana Potion', 'Avalanche Rune', 'Burst Arrow', 'Brown Mushroom']));
+      expect(new Set(names).size).toBe(names.length);
+      const resolved = resolveSupplyItems(
+        names.map((name) => ({ name, count: 1 })),
+        600,
+        DEFAULT_POTIONS,
+        DEFAULT_RUNE_PRICES,
+      );
+      expect(resolved.filter((r) => r.priceSource === 'unknown').map((r) => r.name)).toEqual([]);
+    });
+
+    it('computeSustainCoverage = cura ÷ dano recebido, só quando os dois vêm do print', () => {
+      expect(computeSustainCoverage({ suppliesUsed: [], damageByElement: {}, healingTotal: 134_553, damageReceivedTotal: 139_709 })).toBeCloseTo(96.31, 1);
+      expect(computeSustainCoverage({ suppliesUsed: [], damageByElement: {}, healingTotal: 0, damageReceivedTotal: 1_000 })).toBe(0);
+      expect(computeSustainCoverage({ suppliesUsed: [], damageByElement: {}, healingTotal: 500 })).toBeNull();
+      expect(computeSustainCoverage({ suppliesUsed: [], damageByElement: {}, damageReceivedTotal: 0, healingTotal: 500 })).toBeNull();
+      expect(computeSustainCoverage(undefined)).toBeNull();
+    });
   });
 });

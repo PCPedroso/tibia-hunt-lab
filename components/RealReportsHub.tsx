@@ -16,7 +16,6 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  ClipboardPaste,
   Clock,
   Coins,
   Columns2,
@@ -35,6 +34,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { AnalyserImageImport } from '@/components/AnalyserImageImport';
+import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import { useI18n } from '@/lib/i18n/context';
 import {
   type PotionItem,
@@ -61,11 +62,12 @@ import {
   type RealHuntReport,
   buildActiveCombatSimPayload,
   computeCombatSimulationElementShares,
+  computeSustainCoverage,
+  listKnownSupplyNames,
   createDemoRealReport,
   formatDurationExact,
   normalizeHuntReport,
   parseHuntAnalyserInput,
-  parseSupplyAndDamageText,
   readCombatRotationDraft,
   resolveSupplyItems,
   sortReportsByRecency,
@@ -114,7 +116,7 @@ interface RealReportsHubProps {
 }
 
 type DetailTab = 'overview' | 'supplies' | 'monsters' | 'compare';
-type ExtraInputMode = 'text' | 'manual';
+type ExtraInputMode = 'image' | 'manual';
 
 const VOCATION_LIST: VocationId[] = ['ms', 'ed', 'ek', 'rp', 'em'];
 
@@ -145,6 +147,8 @@ function hasExtraContent(extra: AnalyserExtraData | undefined): boolean {
   if (typeof extra.damageTotal === 'number' && extra.damageTotal > 0) return true;
   if (typeof extra.maxDps === 'number' && extra.maxDps > 0) return true;
   if (typeof extra.healingTotal === 'number' && extra.healingTotal > 0) return true;
+  if (typeof extra.lootGoldValue === 'number' && extra.lootGoldValue > 0) return true;
+  if (typeof extra.damageReceivedTotal === 'number' && extra.damageReceivedTotal > 0) return true;
   return ANALYSER_ELEMENTS.some((el) => (extra.damageByElement[el] ?? 0) > 0);
 }
 
@@ -671,6 +675,11 @@ export function RealReportsHub({
       setAppliedCombatToastId((curr) => (curr === selectedReport.id ? null : curr));
     }, 2600);
   };
+
+  const sustainCoverage = useMemo(
+    () => computeSustainCoverage(selectedReport?.analyserExtra),
+    [selectedReport?.analyserExtra],
+  );
 
   const calculatedSuppliesSum = useMemo(
     () => resolvedSupplies.reduce((acc, row) => acc + row.totalGp, 0),
@@ -1458,6 +1467,42 @@ export function RealReportsHub({
                             : '—'}
                         </dd>
                       </div>
+                      {selectedReport.analyserExtra?.damageReceivedTotal ? (
+                        <>
+                          <div>
+                            <dt className="text-[var(--thl-text-muted)]">
+                              {dict.reports.extraDamageReceivedLabel}
+                            </dt>
+                            <dd className="font-mono text-sm font-semibold tabular-nums text-[var(--thl-text)] mt-0.5">
+                              {formatNumber(
+                                selectedReport.analyserExtra.damageReceivedTotal,
+                                0,
+                                locale,
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[var(--thl-text-muted)]">
+                              {dict.reports.extraMaxDamageReceivedDpsLabel}
+                            </dt>
+                            <dd className="font-mono text-sm font-semibold tabular-nums text-[var(--thl-text)] mt-0.5">
+                              {selectedReport.analyserExtra.maxDamageReceivedDps
+                                ? `${formatNumber(selectedReport.analyserExtra.maxDamageReceivedDps, 0, locale)} DPS`
+                                : '—'}
+                            </dd>
+                          </div>
+                          {sustainCoverage !== null && (
+                            <div>
+                              <dt className="text-[var(--thl-text-muted)]">
+                                {dict.reports.healingCoverageLabel}
+                              </dt>
+                              <dd className="font-mono text-sm font-semibold tabular-nums text-emerald-400 mt-0.5">
+                                {formatNumber(sustainCoverage, 0, locale)}%
+                              </dd>
+                            </div>
+                          )}
+                        </>
+                      ) : null}
                     </dl>
                   </div>
                 </div>
@@ -3494,9 +3539,21 @@ function ImportReportModal({
   );
 
   const [extraMode, setExtraMode] = useState<ExtraInputMode>(
-    mode === 'edit-extra' ? 'manual' : 'text',
+    mode === 'edit-extra' ? 'manual' : 'image',
   );
-  const [extraText, setExtraText] = useState('');
+  const [printApplied, setPrintApplied] = useState(false);
+  const knownSupplyNames = useMemo(() => listKnownSupplyNames(potions), [potions]);
+  const isSupplyPriced = useCallback(
+    (name: string) =>
+      resolveSupplyItems(
+        [{ name, count: 1 }],
+        600,
+        potions,
+        combatStats.runePrices,
+        targetReport?.customItemPrices,
+      )[0]?.priceSource !== 'unknown',
+    [potions, combatStats.runePrices, targetReport?.customItemPrices],
+  );
   const [extraDraft, setExtraDraft] = useState<AnalyserExtraData>(
     () => targetReport?.analyserExtra ?? emptyExtraData(),
   );
@@ -3579,10 +3636,9 @@ function ImportReportModal({
     tryParseHuntText(text);
   };
 
-  const handleParseExtraText = () => {
-    if (!extraText.trim()) return;
-    const parsedExtra = parseSupplyAndDamageText(extraText);
-    setExtraDraft(parsedExtra);
+  const handleApplyPrintExtra = (extra: AnalyserExtraData) => {
+    setExtraDraft(extra);
+    setPrintApplied(true);
     setExtraMode('manual');
   };
 
@@ -3854,9 +3910,9 @@ function ImportReportModal({
               {(
                 [
                   {
-                    id: 'text',
-                    label: dict.reports.modePasteText,
-                    Icon: ClipboardPaste,
+                    id: 'image',
+                    label: dict.reports.modeOcrPhoto,
+                    Icon: Upload,
                   },
                   {
                     id: 'manual',
@@ -3884,36 +3940,40 @@ function ImportReportModal({
               })}
             </div>
 
-            {/* Mode A: Paste Text */}
-            {extraMode === 'text' && (
-              <div className="flex flex-col gap-2.5">
-                <label className="flex flex-col gap-1 text-xs">
-                  <span className="text-[var(--thl-text-muted)]">
-                    {dict.reports.pasteExtraLabel}
-                  </span>
-                  <textarea
-                    rows={6}
-                    value={extraText}
-                    onChange={(e) => setExtraText(e.target.value)}
-                    placeholder={dict.reports.pasteExtraPlaceholder}
-                    className="w-full p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
-                  />
-                </label>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleParseExtraText}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-accent)] cursor-pointer"
-                  >
-                    <span>{dict.reports.parseExtraTextBtn}</span>
-                  </button>
-                </div>
-              </div>
+            {/* Mode A: Read a native game screenshot (ADR-11) */}
+            {extraMode === 'image' && (
+              <AnalyserImageImport
+                onApply={handleApplyPrintExtra}
+                knownItemNames={knownSupplyNames}
+                isPriced={isSupplyPriced}
+                baseReport={
+                  parsedBaseReport
+                    ? {
+                        supplies: parsedBaseReport.supplies,
+                        loot: parsedBaseReport.loot,
+                        damage: parsedBaseReport.damage,
+                        healing: parsedBaseReport.healing,
+                      }
+                    : undefined
+                }
+              />
             )}
 
             {/* Mode B: Manual Fields */}
             {extraMode === 'manual' && (
               <div className="flex flex-col gap-4">
+                {printApplied && (
+                  <p
+                    role="status"
+                    className="flex items-start gap-1.5 text-xs text-emerald-400"
+                  >
+                    <CheckCircle2
+                      className="w-3.5 h-3.5 mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{dict.reports.ocrSuccessNotice}</span>
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <label className="flex flex-col gap-1">
@@ -3952,6 +4012,33 @@ function ImportReportModal({
                   </label>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {(
+                    [
+                      ['lootGoldValue', dict.reports.extraLootGoldValueLabel],
+                      ['lootPerHour', dict.reports.extraLootPerHourLabel],
+                      ['damageReceivedTotal', dict.reports.extraDamageReceivedLabel],
+                      ['maxDamageReceivedDps', dict.reports.extraMaxDamageReceivedDpsLabel],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <label key={field} className="flex flex-col gap-1">
+                      <span className="text-[var(--thl-text-muted)]">{label}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={extraDraft[field] ?? ''}
+                        onChange={(e) =>
+                          setExtraDraft((prev) => ({
+                            ...prev,
+                            [field]: e.target.value ? Number(e.target.value) : undefined,
+                          }))
+                        }
+                        className="min-h-[38px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-[var(--thl-text)]"
+                      />
+                    </label>
+                  ))}
+                </div>
+
                 {/* Supplies List Editor */}
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
@@ -3974,19 +4061,20 @@ function ImportReportModal({
 
                   {extraDraft.suppliesUsed.map((item, idx) => (
                     <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                      <input
-                        type="text"
+                      <SupplyItemCombobox
                         value={item.name}
-                        placeholder={dict.reports.supplyNamePlaceholder}
-                        onChange={(e) =>
+                        onChange={(nextValue) =>
                           setExtraDraft((prev) => ({
                             ...prev,
                             suppliesUsed: prev.suppliesUsed.map((row, rIdx) =>
-                              rIdx === idx ? { ...row, name: e.target.value } : row,
+                              rIdx === idx ? { ...row, name: nextValue } : row,
                             ),
                           }))
                         }
-                        className="col-span-7 min-h-[36px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)]"
+                        options={knownSupplyNames}
+                        placeholder={dict.reports.supplyNamePlaceholder}
+                        className="col-span-7"
+                        inputClassName="min-h-[36px]"
                       />
                       <input
                         type="number"

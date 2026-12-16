@@ -66,6 +66,14 @@ export interface AnalyserExtraData {
   healingTotal?: number;
   maxHps?: number;
   allTimeHighHealing?: number;
+  /** Loot Analyser (lido do print): Gold Value. O custo/loot "oficial" continua vindo do .json/.txt. */
+  lootGoldValue?: number;
+  /** Loot Analyser: valor por hora informado pelo cliente (não confiável; recalcule pela duração, ADR-04). */
+  lootPerHour?: number;
+  /** Input Analyser (lido do print): dano total recebido. */
+  damageReceivedTotal?: number;
+  /** Input Analyser: maior DPS recebido. */
+  maxDamageReceivedDps?: number;
   sourceMode?: AnalyserExtraSource;
 }
 
@@ -148,9 +156,11 @@ export function parseTibiaInteger(value: unknown): number {
   if (!trimmed) return 0;
 
   const isNeg = trimmed.startsWith('-');
+  // O Hunt Analyser abrevia valores grandes com "k" (ex.: "6,250k" = 6.250.000).
+  const multiplier = /\d\s*k$/i.test(trimmed) ? 1000 : 1;
   const digitsOnly = trimmed.replace(/[^\d]/g, '');
   if (!digitsOnly) return 0;
-  const parsed = Number.parseInt(digitsOnly, 10);
+  const parsed = Number.parseInt(digitsOnly, 10) * multiplier;
   if (!Number.isFinite(parsed)) return 0;
   return isNeg ? -parsed : parsed;
 }
@@ -559,6 +569,10 @@ const ELEMENT_KEY_MAP: Record<string, AnalyserElementType> = {
   morte: 'Death',
 };
 
+/**
+ * @deprecated ADR-11: a Colagem de Texto saiu da interface (pouco confiável). Os dados extras agora vêm
+ * da leitura de print (`lib/analyserImage.ts`) ou dos Campos Manuais. Mantida apenas para compatibilidade/testes.
+ */
 export function parseSupplyAndDamageText(rawText: string): AnalyserExtraData {
   const lines = rawText.split(/\r?\n/);
   const result: AnalyserExtraData = {
@@ -712,6 +726,44 @@ const POTION_ALIAS_TO_ID: Record<string, string> = {
 
 function normalizeItemKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+const KNOWN_RUNE_SUPPLY_NAMES = [
+  'Avalanche Rune',
+  'Great Fireball Rune',
+  'Stone Shower Rune',
+  'Sudden Death Rune',
+  'Thunderstorm Rune',
+];
+
+function titleCase(value: string): string {
+  return value.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Nomes de itens com preço conhecido pelo app (poções do catálogo, runas, munições e comidas).
+ * Usado como sugestão ao nomear os ícones do Supply Analyser: o nome certo já sai com preço.
+ */
+export function listKnownSupplyNames(potions: PotionItem[]): string[] {
+  const names = new Set<string>();
+  for (const p of potions) names.add(p.name);
+  for (const r of KNOWN_RUNE_SUPPLY_NAMES) names.add(r);
+  for (const a of KNOWN_AMMO_AND_FOOD_PRICES) {
+    const first = a.patterns[0];
+    if (first) names.add(titleCase(first));
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Quanto da cura cobriu o dano recebido (Input Analyser × Impact Analyser), em %.
+ * Só existe quando os dois totais vêm do mesmo print.
+ */
+export function computeSustainCoverage(extra?: AnalyserExtraData): number | null {
+  const received = extra?.damageReceivedTotal;
+  const healing = extra?.healingTotal;
+  if (!received || received <= 0 || healing === undefined || healing < 0) return null;
+  return (healing / received) * 100;
 }
 
 export function resolveSupplyItems(

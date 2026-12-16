@@ -178,7 +178,13 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
   }, [fetchWithAdminToken]);
 
   useEffect(() => {
-    void loadStatus();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadStatus();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadStatus]);
 
   const allDiffEntries = useMemo<GitHubDiffEntry[]>(() => {
