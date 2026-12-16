@@ -1016,6 +1016,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabUsers: 'Usuários & Níveis',
       tabAdmins: 'Administradores',
       tabAudit: 'Auditoria',
+      tabGithub: 'GitHub & Sync',
       setPlanTitle: 'Definir nível por e-mail',
       setPlanSubtitle:
         'Defina o plano de qualquer e-mail (mesmo antes do primeiro login) ou atualize um usuário existente imediatamente.',
@@ -2380,6 +2381,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabUsers: 'Users & Tiers',
       tabAdmins: 'Administrators',
       tabAudit: 'Audit Log',
+      tabGithub: 'GitHub & Sync',
       setPlanTitle: 'Assign tier by email',
       setPlanSubtitle:
         'Assign a tier to any email (even before first sign-in) or update an existing user immediately.',
@@ -3747,6 +3749,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabUsers: 'Usuarios y Niveles',
       tabAdmins: 'Administradores',
       tabAudit: 'Auditoría',
+      tabGithub: 'GitHub & Sync',
       setPlanTitle: 'Asignar nivel por correo',
       setPlanSubtitle:
         'Define el nivel para cualquier correo (incluso antes de su primer inicio de sesión) o actualiza un usuario existente al instante.',

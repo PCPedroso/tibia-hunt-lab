@@ -873,6 +873,7 @@ export interface TranslationDictionary {
     tabUsers: string;
     tabAdmins: string;
     tabAudit: string;
+    tabGithub: string;
     setPlanTitle: string;
     setPlanSubtitle: string;
     emailPlaceholder: string;

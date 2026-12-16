@@ -234,4 +234,49 @@ describe('AdminPanel', () => {
       );
     });
   });
+
+  it('switches to the GitHub & Sync administrative tab', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          environment: 'development',
+          availableInThisEnv: true,
+          directPushAllowed: false,
+          repoFullName: 'PCPedroso/tibia-hunt-lab',
+          baseBranch: 'main',
+          tokenConfigured: false,
+          connectionOk: true,
+          connectionError: null,
+          remoteHead: null,
+          localVersion: null,
+          openPullRequests: [],
+          ignoredRulesSummary: [],
+          configError: null,
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithI18n(
+      <AdminPanel
+        currentUser={makeMockUser({
+          getIdToken: vi.fn().mockResolvedValue('token'),
+        })}
+        isAdmin={true}
+      />,
+    );
+
+    const githubTab = await screen.findByRole('tab', {
+      name: /GitHub & Sync/i,
+    });
+    await user.click(githubTab);
+
+    expect(
+      await screen.findByText('GitHub & Sync Administrativo'),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });
