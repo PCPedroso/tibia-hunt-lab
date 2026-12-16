@@ -222,6 +222,60 @@ describe('lib/firebase/errors & workspaceSync', () => {
     });
   });
 
+  describe('analyserExtra fields read from a screenshot (ADR-11)', () => {
+    it('keeps the Loot/Input Analyser fields, rounds them and clamps invalid values', () => {
+      const report = createDemoRealReport();
+      report.analyserExtra = {
+        ...report.analyserExtra!,
+        sourceMode: 'ocr',
+        lootGoldValue: 82_900.4,
+        lootPerHour: 292_301,
+        damageReceivedTotal: 139_709,
+        maxDamageReceivedDps: 704,
+      };
+      const sim = sanitizeSavedSimulation({
+        simId: 'reports_2',
+        tool: 'reports',
+        slotIndex: 2,
+        title: report.title,
+        characterSlotId: 'slot_1',
+        characterName: 'RP Main',
+        summaryMetric: '1kk/h',
+        payload: report,
+      });
+      const extra = (sim.payload as typeof report).analyserExtra!;
+      expect(extra.sourceMode).toBe('ocr');
+      expect(extra.lootGoldValue).toBe(82_900);
+      expect(extra.lootPerHour).toBe(292_301);
+      expect(extra.damageReceivedTotal).toBe(139_709);
+      expect(extra.maxDamageReceivedDps).toBe(704);
+
+      const bad = createDemoRealReport();
+      bad.analyserExtra = {
+        ...bad.analyserExtra!,
+        lootGoldValue: -5,
+        lootPerHour: Number.NaN,
+        damageReceivedTotal: 1e15,
+        maxDamageReceivedDps: Number.POSITIVE_INFINITY,
+      };
+      const badSim = sanitizeSavedSimulation({
+        simId: 'reports_3',
+        tool: 'reports',
+        slotIndex: 3,
+        title: bad.title,
+        characterSlotId: 'slot_1',
+        characterName: 'RP Main',
+        summaryMetric: '1kk/h',
+        payload: bad,
+      });
+      const badExtra = (badSim.payload as typeof bad).analyserExtra!;
+      expect(badExtra.lootGoldValue).toBe(0);
+      expect(badExtra.lootPerHour).toBeUndefined();
+      expect(badExtra.damageReceivedTotal).toBe(100_000_000_000);
+      expect(badExtra.maxDamageReceivedDps).toBeUndefined();
+    });
+  });
+
   describe('Firestore async operations (mocked SDK)', () => {
     it('ensureUserProfile creates doc when missing and updates only changed profile fields', async () => {
       const user = makeMockUser();

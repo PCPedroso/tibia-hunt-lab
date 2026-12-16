@@ -704,6 +704,18 @@ function sanitizeReportSimPayload(p: RealHuntReport): RealHuntReport {
     if (typeof e.allTimeHighHealing === 'number' && Number.isFinite(e.allTimeHighHealing)) {
       cleanExtra.allTimeHighHealing = Math.round(clampNum(e.allTimeHighHealing, 0, 0, 100_000_000));
     }
+    if (typeof e.lootGoldValue === 'number' && Number.isFinite(e.lootGoldValue)) {
+      cleanExtra.lootGoldValue = Math.round(clampNum(e.lootGoldValue, 0, 0, 10_000_000_000));
+    }
+    if (typeof e.lootPerHour === 'number' && Number.isFinite(e.lootPerHour)) {
+      cleanExtra.lootPerHour = Math.round(clampNum(e.lootPerHour, 0, 0, 10_000_000_000));
+    }
+    if (typeof e.damageReceivedTotal === 'number' && Number.isFinite(e.damageReceivedTotal)) {
+      cleanExtra.damageReceivedTotal = Math.round(clampNum(e.damageReceivedTotal, 0, 0, 100_000_000_000));
+    }
+    if (typeof e.maxDamageReceivedDps === 'number' && Number.isFinite(e.maxDamageReceivedDps)) {
+      cleanExtra.maxDamageReceivedDps = Math.round(clampNum(e.maxDamageReceivedDps, 0, 0, 100_000_000));
+    }
     if (e.sourceMode === 'text' || e.sourceMode === 'manual' || e.sourceMode === 'ocr') {
       cleanExtra.sourceMode = e.sourceMode;
     }

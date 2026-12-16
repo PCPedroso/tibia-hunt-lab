@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +10,7 @@ import { clearClientCreatureCache } from '@/lib/creatureCache';
 import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { DEFAULT_POTIONS } from '@/lib/potions';
+import { buildAnalyserExtra, readAnalyserCapture } from '@/lib/analyserImage';
 import { createDemoRealReport, type RealHuntReport } from '@/lib/realReports';
 import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
@@ -112,14 +116,24 @@ Killed Monsters:
 Looted Items:
   50x Platinum Coin`;
 
-const SAMPLE_EXTRA_TXT = `Supplies
-Gold Value: 60000
-Great Mana Potion: 200
-Damage
-Total: 450000
-Damage Types:
-Physical: 300000
-Holy: 150000`;
+vi.mock('@/lib/analyserImageDecode', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/analyserImageDecode')>();
+  return {
+    ...actual,
+    // jsdom não tem canvas: decodifica o PNG do fixture com pngjs.
+    decodePrintBlob: async (blob: Blob) => {
+      const png = PNG.sync.read(Buffer.from(await blob.arrayBuffer()));
+      return { width: png.width, height: png.height, data: png.data };
+    },
+  };
+});
+
+const analyserPrint = () =>
+  new File(
+    [new Uint8Array(readFileSync(path.join(__dirname, '..', 'fixtures', 'analyser', 'osordep-168-left.png')))],
+    'Osordep_Pala_168_2026-12-13_16-02-02.png',
+    { type: 'image/png' },
+  );
 
 function makeCombatSim(): SavedSimulation<CombatSimPayload> {
   return {
@@ -156,7 +170,7 @@ function makeCombatSim(): SavedSimulation<CombatSimPayload> {
 }
 
 describe('RealReportsHub', () => {
-  it('loads demo report from empty state and imports valid Hunt + Extra analyser text', async () => {
+  it('loads demo report from empty state and imports a valid Hunt report + Extra analyser data read from a game screenshot', async () => {
     const user = userEvent.setup();
     const onCreateReport = vi.fn();
 
@@ -210,9 +224,13 @@ describe('RealReportsHub', () => {
     expect(screen.getByText(/Sessão lida com sucesso:/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar Relatório' })).toBeEnabled();
 
-    const extraInput = screen.getByLabelText('Cole o bloco de Supplies / Damage / Healing');
-    fireEvent.change(extraInput, { target: { value: SAMPLE_EXTRA_TXT } });
-    await user.click(screen.getByRole('button', { name: 'Extrair Dados do Texto' }));
+    // Dados extras: leitura de um print nativo do jogo (ADR-11), conferida contra o relatório acima.
+    await user.upload(screen.getByTestId('analyser-print-input'), analyserPrint());
+    expect(await screen.findByText(/Os Supplies do print diferem dos do relatório importado/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Usar estes dados' }));
+    expect(screen.getByText(/Print lido! Confira os valores abaixo/)).toBeInTheDocument();
+    // os campos manuais já vêm preenchidos para revisão/ajuste
+    expect(screen.getByLabelText('Gold Value (Loot Analyser)')).toHaveValue(82_900);
 
     await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
 
@@ -222,14 +240,59 @@ describe('RealReportsHub', () => {
         durationSeconds: 600,
         xpGain: 1_350_000,
         analyserExtra: expect.objectContaining({
-          goldValue: 60_000,
+          sourceMode: 'ocr',
+          goldValue: 69_228,
+          lootGoldValue: 82_900,
+          damageReceivedTotal: 139_709,
           damageByElement: expect.objectContaining({
-            Physical: 300_000,
-            Holy: 150_000,
+            Physical: 242_904,
+            Holy: 175_476,
+            Fire: 21_241,
           }),
         }),
       }),
     );
+  });
+
+  it('uses the data read from a print: sustain (healing ÷ damage received), priced supplies and elements', async () => {
+    const user = userEvent.setup();
+    const png = PNG.sync.read(readFileSync(path.join(__dirname, '..', 'fixtures', 'analyser', 'osordep-168-left.png')));
+    const capture = readAnalyserCapture({ width: png.width, height: png.height, data: png.data });
+    const extra = buildAnalyserExtra(capture, ['Great Spirit Potion', 'Great Mana Potion', 'Ham', 'Brown Mushroom']);
+    const report = { ...createDemoRealReport(), analyserExtra: extra };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[report]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+
+    // 134.553 de cura ÷ 139.709 de dano recebido ≈ 96%
+    expect(screen.getByText('Cura ÷ dano recebido')).toBeInTheDocument();
+    expect(screen.getByText('96%')).toBeInTheDocument();
+    expect(screen.getByText('Dano recebido (Input Analyser)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Supplies & Elementos' }));
+    expect(screen.getByText('Dano Real por Elemento (Impact Analyser)')).toBeInTheDocument();
+    expect(screen.getByText('Brown Mushroom')).toBeInTheDocument();
+    expect(screen.getByText('Great Mana Potion')).toBeInTheDocument();
   });
 
   it('inspects report tabs, applies metrics to Hunt Evaluator, links simulation, and deletes report', async () => {
