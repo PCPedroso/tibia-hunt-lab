@@ -38,6 +38,7 @@ export type WorkspaceSection =
   | 'hunt'
   | 'reports'
   | 'sources'
+  | 'settings'
   | 'admin';
 
 interface DecisionHubProps {

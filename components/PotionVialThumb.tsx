@@ -3,15 +3,21 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { FlaskConical } from 'lucide-react';
+import { useUserSettings } from '@/hooks/useUserSettings';
 import manaVialImg from '@/src/assets/images/potion_mana_vial_1797007287419.jpg';
 import healthVialImg from '@/src/assets/images/potion_health_vial_1797007287624.jpg';
 import spiritVialImg from '@/src/assets/images/potion_spirit_vial_1797007287914.jpg';
-import type { PotionCategory } from '@/lib/potions';
+import {
+  type PotionCategory,
+  resolveOriginalPotionSpriteUrl,
+} from '@/lib/potions';
 
 interface PotionVialThumbProps {
+  potionId?: string;
   category: PotionCategory;
   name: string;
   size?: 'sm' | 'md' | 'lg';
+  spriteStyleOverride?: 'custom' | 'tibia';
 }
 
 const IMAGE_BY_CATEGORY = {
@@ -33,11 +39,22 @@ const ICON_COLOR_BY_CATEGORY: Record<PotionCategory, string> = {
 };
 
 export function PotionVialThumb({
+  potionId,
   category,
   name,
   size = 'md',
+  spriteStyleOverride,
 }: PotionVialThumbProps) {
-  const [hasError, setHasError] = useState(false);
+  const { settings } = useUserSettings();
+  const [hasCustomError, setHasCustomError] = useState(false);
+  const [failedExternalUrl, setFailedExternalUrl] = useState<string | null>(null);
+
+  const effectiveStyle = spriteStyleOverride ?? settings.itemSpriteStyle;
+  const originalUrl =
+    effectiveStyle === 'tibia' ? resolveOriginalPotionSpriteUrl(potionId) : null;
+  const showOriginalTibia = Boolean(
+    originalUrl && failedExternalUrl !== originalUrl,
+  );
 
   const dimensionClass =
     size === 'sm'
@@ -50,7 +67,18 @@ export function PotionVialThumb({
     <div
       className={`relative ${dimensionClass} rounded-lg border border-[#262B3D] bg-[#0E1118] overflow-hidden shrink-0 flex items-center justify-center`}
     >
-      {!hasError ? (
+      {showOriginalTibia && originalUrl ? (
+        <Image
+          src={originalUrl}
+          alt={`${name} — Sprite original Tibia`}
+          fill
+          sizes="56px"
+          unoptimized
+          referrerPolicy="no-referrer"
+          className="object-contain [image-rendering:pixelated] p-1"
+          onError={() => setFailedExternalUrl(originalUrl)}
+        />
+      ) : !hasCustomError ? (
         <Image
           src={IMAGE_BY_CATEGORY[category]}
           alt={`${name} — ${ALT_BY_CATEGORY[category]}`}
@@ -58,7 +86,7 @@ export function PotionVialThumb({
           sizes="56px"
           referrerPolicy="no-referrer"
           className="object-cover"
-          onError={() => setHasError(true)}
+          onError={() => setHasCustomError(true)}
         />
       ) : (
         <FlaskConical

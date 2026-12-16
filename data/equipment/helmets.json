@@ -20,7 +20,8 @@
     "weightOz": 2.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/44/Blue_Spectacles.gif/revision/latest?cb=20171205105749&path-prefix=en"
   },
   {
     "id": "gryphon_mask",
@@ -43,7 +44,8 @@
     "weightOz": 20,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5f/Gryphon_Mask.gif/revision/latest?cb=20190701193456&path-prefix=en"
   },
   {
     "id": "ivory_mask",
@@ -66,7 +68,8 @@
     "weightOz": 18,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e6/Ivory_Mask.gif/revision/latest?cb=20190701193631&path-prefix=en"
   },
   {
     "id": "mirror_mask",
@@ -89,7 +92,8 @@
     "weightOz": 16,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/50/Mirror_Mask.gif/revision/latest?cb=20190701193634&path-prefix=en"
   },
   {
     "id": "silver_mask",
@@ -112,7 +116,8 @@
     "weightOz": 32,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7a/Silver_Mask.gif/revision/latest?cb=20190701193755&path-prefix=en"
   },
   {
     "id": "spooky_hood",
@@ -135,7 +140,8 @@
     "weightOz": 12.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Spooky_Hood.gif/revision/latest?cb=20191113131239&path-prefix=en"
   },
   {
     "id": "the_crown_of_the_percht_queen_fire",
@@ -158,7 +164,8 @@
     "weightOz": 19,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0f/The_Crown_of_the_Percht_Queen_%28Fire%29.gif/revision/latest?cb=20181212132918&path-prefix=en"
   },
   {
     "id": "the_crown_of_the_percht_queen_ice",
@@ -181,7 +188,8 @@
     "weightOz": 19,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e5/The_Crown_of_the_Percht_Queen_%28Ice%29.gif/revision/latest?cb=20181212132918&path-prefix=en"
   },
   {
     "id": "the_epic_wisdom",
@@ -204,7 +212,8 @@
     "weightOz": 8.05,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/ce/The_Epic_Wisdom.gif/revision/latest?cb=20180125135903&path-prefix=en"
   },
   {
     "id": "ancient_tiara",
@@ -227,7 +236,8 @@
     "weightOz": 8.2,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Ancient_Tiara.gif/revision/latest?cb=20060222192731&path-prefix=en"
   },
   {
     "id": "bridal_wreath",
@@ -250,7 +260,8 @@
     "weightOz": 1,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Bridal_Wreath.gif/revision/latest?cb=20220107174729&path-prefix=en"
   },
   {
     "id": "charred_mask",
@@ -275,7 +286,8 @@
       "Fire": 2
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0e/Charred_Mask.gif/revision/latest?cb=20260317125211&path-prefix=en"
   },
   {
     "id": "crown",
@@ -298,7 +310,8 @@
     "weightOz": 19,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d5/Crown.gif/revision/latest?cb=20051003133453&path-prefix=en"
   },
   {
     "id": "flower_wreath",
@@ -321,7 +334,8 @@
     "weightOz": 5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6e/Flower_Wreath.gif/revision/latest?cb=20090601123257&path-prefix=en"
   },
   {
     "id": "golden_crown",
@@ -344,7 +358,8 @@
     "weightOz": 20,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7f/Golden_Crown.gif/revision/latest?cb=20200419223514&path-prefix=en"
   },
   {
     "id": "golden_horned_helmet",
@@ -367,7 +382,8 @@
     "weightOz": 51,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0a/Golden_Horned_Helmet.gif/revision/latest?cb=20211012140408&path-prefix=en"
   },
   {
     "id": "incandescent_crown",
@@ -390,7 +406,8 @@
     "weightOz": 10,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e6/Incandescent_Crown.gif/revision/latest?cb=20170730140333&path-prefix=en"
   },
   {
     "id": "iron_crown",
@@ -413,7 +430,8 @@
     "weightOz": 10,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c6/Iron_Crown.gif/revision/latest?cb=20170730140227&path-prefix=en"
   },
   {
     "id": "laurel_wreath",
@@ -436,7 +454,8 @@
     "weightOz": 9,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/00/Laurel_Wreath.gif/revision/latest?cb=20111204173013&path-prefix=en"
   },
   {
     "id": "leaf_crown",
@@ -459,7 +478,8 @@
     "weightOz": 5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/db/Leaf_Crown.gif/revision/latest?cb=20170730135951&path-prefix=en"
   },
   {
     "id": "mining_helmet_budrik",
@@ -482,7 +502,8 @@
     "weightOz": 7,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/19/Mining_Helmet_%28Budrik%29.gif/revision/latest?cb=20141213104711&path-prefix=en"
   },
   {
     "id": "pair_of_earmuffs",
@@ -507,7 +528,8 @@
       "Ice": 2
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/45/Pair_of_Earmuffs.gif/revision/latest?cb=20170904201145&path-prefix=en"
   },
   {
     "id": "piece_of_ratwear",
@@ -530,7 +552,8 @@
     "weightOz": 6.66,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Piece_of_Ratwear.gif/revision/latest?cb=20261110190508&path-prefix=en"
   },
   {
     "id": "reflecting_crown",
@@ -553,7 +576,8 @@
     "weightOz": 5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/14/Reflecting_Crown.gif/revision/latest?cb=20170730140452&path-prefix=en"
   },
   {
     "id": "sensing_crown",
@@ -576,7 +600,8 @@
     "weightOz": 10,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/aa/Sensing_Crown.gif/revision/latest?cb=20250225110151&path-prefix=en"
   },
   {
     "id": "sphinx_tiara",
@@ -599,7 +624,8 @@
     "weightOz": 3.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/aa/Sphinx_Tiara.gif/revision/latest?cb=20190701193757&path-prefix=en"
   },
   {
     "id": "traditional_gamsbart_hat",
@@ -622,7 +648,8 @@
     "weightOz": 2.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Traditional_Gamsbart_Hat.gif/revision/latest?cb=20191009142235&path-prefix=en"
   },
   {
     "id": "bandana",
@@ -645,7 +672,8 @@
     "weightOz": 8.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a2/Bandana.gif/revision/latest?cb=20170904200448&path-prefix=en"
   },
   {
     "id": "broken_iks_headpiece",
@@ -668,7 +696,8 @@
     "weightOz": 9,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/31/Broken_Iks_Headpiece.gif/revision/latest?cb=20221108174942&path-prefix=en"
   },
   {
     "id": "broken_visor",
@@ -691,7 +720,8 @@
     "weightOz": 14,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9e/Broken_Visor.gif/revision/latest?cb=20131126171926&path-prefix=en"
   },
   {
     "id": "ferumbras_candy_hat",
@@ -714,7 +744,8 @@
     "weightOz": 8.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b6/Ferumbras%27_Candy_Hat.gif/revision/latest?cb=20161108195933&path-prefix=en"
   },
   {
     "id": "ferumbras_hat",
@@ -737,7 +768,8 @@
     "weightOz": 8.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8f/Ferumbras%27_Hat.gif/revision/latest?cb=20170904201002&path-prefix=en"
   },
   {
     "id": "jester_hat",
@@ -760,7 +792,8 @@
     "weightOz": 10,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/70/Jester_Hat.gif/revision/latest?cb=20071205231745&path-prefix=en"
   },
   {
     "id": "leather_helmet",
@@ -783,7 +816,8 @@
     "weightOz": 22,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Leather_Helmet.gif/revision/latest?cb=20050601144039&path-prefix=en"
   },
   {
     "id": "magician_hat",
@@ -806,7 +840,8 @@
     "weightOz": 7.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Magician_Hat.gif/revision/latest?cb=20120726135834&path-prefix=en"
   },
   {
     "id": "mining_helmet",
@@ -829,7 +864,8 @@
     "weightOz": 7,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5c/Mining_Helmet.gif/revision/latest?cb=20141213104641&path-prefix=en"
   },
   {
     "id": "mystic_turban",
@@ -852,7 +888,8 @@
     "weightOz": 8.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9c/Mystic_Turban.gif/revision/latest?cb=20120726135558&path-prefix=en"
   },
   {
     "id": "party_hat",
@@ -875,7 +912,8 @@
     "weightOz": 7.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Party_Hat.gif/revision/latest?cb=20070109011716&path-prefix=en"
   },
   {
     "id": "porcelain_mask",
@@ -898,7 +936,8 @@
     "weightOz": 4.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Porcelain_Mask.gif/revision/latest?cb=20161108200043&path-prefix=en"
   },
   {
     "id": "post_officer_s_hat",
@@ -921,7 +960,8 @@
     "weightOz": 7,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Post_Officer%27s_Hat.gif/revision/latest?cb=20050610024446&path-prefix=en"
   },
   {
     "id": "santa_hat",
@@ -944,7 +984,8 @@
     "weightOz": 7.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e4/Santa_Hat.gif/revision/latest?cb=20061211204907&path-prefix=en"
   },
   {
     "id": "chain_helmet",
@@ -967,7 +1008,8 @@
     "weightOz": 42,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/88/Chain_Helmet.gif/revision/latest?cb=20170904200721&path-prefix=en"
   },
   {
     "id": "charmer_s_tiara",
@@ -990,7 +1032,8 @@
     "weightOz": 22,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6c/Charmer%27s_Tiara.gif/revision/latest?cb=20060804184642&path-prefix=en"
   },
   {
     "id": "feather_headdress",
@@ -1013,7 +1056,8 @@
     "weightOz": 21,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a2/Feather_Headdress.gif/revision/latest?cb=20051217163003&path-prefix=en"
   },
   {
     "id": "helmet_of_the_deep",
@@ -1038,7 +1082,8 @@
       "Drowning": 100
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/39/Helmet_of_the_Deep.gif/revision/latest?cb=20170904201645&path-prefix=en"
   },
   {
     "id": "rusty_winged_helmet",
@@ -1061,7 +1106,8 @@
     "weightOz": 12,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6d/Rusty_Winged_Helmet.gif/revision/latest?cb=20161108195935&path-prefix=en"
   },
   {
     "id": "sedge_hat",
@@ -1084,7 +1130,8 @@
     "weightOz": 18,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Sedge_Hat.gif/revision/latest?cb=20100823162121&path-prefix=en"
   },
   {
     "id": "studded_helmet",
@@ -1107,7 +1154,8 @@
     "weightOz": 24.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Studded_Helmet.gif/revision/latest?cb=20061213001312&path-prefix=en"
   },
   {
     "id": "tribal_mask",
@@ -1130,7 +1178,8 @@
     "weightOz": 25,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/59/Tribal_Mask.gif/revision/latest?cb=20051125201217&path-prefix=en"
   },
   {
     "id": "brass_helmet",
@@ -1153,7 +1202,8 @@
     "weightOz": 27,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/dc/Brass_Helmet.gif/revision/latest?cb=20051204105435&path-prefix=en"
   },
   {
     "id": "cobra_crown",
@@ -1178,7 +1228,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a2/Cobra_Crown.gif/revision/latest?cb=20101126232120&path-prefix=en"
   },
   {
     "id": "fur_cap",
@@ -1201,7 +1252,8 @@
     "weightOz": 18,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/13/Fur_Cap.gif/revision/latest?cb=20170904201108&path-prefix=en"
   },
   {
     "id": "hat_of_the_mad",
@@ -1223,7 +1275,8 @@
     "bonuses": {
       "magicLevel": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c7/Hat_of_the_Mad.gif/revision/latest?cb=20170904201451&path-prefix=en"
   },
   {
     "id": "helmet_of_nature",
@@ -1246,7 +1299,8 @@
     "weightOz": 11,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/65/Helmet_of_Nature.gif/revision/latest?cb=20090702110746&path-prefix=en"
   },
   {
     "id": "helmet_of_ultimate_terror",
@@ -1269,7 +1323,8 @@
     "weightOz": 12.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/09/Helmet_of_Ultimate_Terror.gif/revision/latest?cb=20190808171849&path-prefix=en"
   },
   {
     "id": "light_bandana",
@@ -1292,7 +1347,8 @@
     "weightOz": 8.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/81/Light_Bandana.gif/revision/latest?cb=20250225123233&path-prefix=en"
   },
   {
     "id": "mage_hat",
@@ -1312,7 +1368,8 @@
     "weightOz": 9,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d9/Mage_Hat.gif/revision/latest?cb=20170904201805&path-prefix=en"
   },
   {
     "id": "mage_s_cap",
@@ -1334,7 +1391,8 @@
       "Fire": 4
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/22/Mage%27s_Cap.gif/revision/latest?cb=20110701105322&path-prefix=en"
   },
   {
     "id": "pirate_hat",
@@ -1357,7 +1415,8 @@
     "weightOz": 12.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/15/Pirate_Hat.gif/revision/latest?cb=20170904201324&path-prefix=en"
   },
   {
     "id": "witch_hat",
@@ -1377,7 +1436,8 @@
     "weightOz": 7.8,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4b/Witch_Hat.gif/revision/latest?cb=20091204231739&path-prefix=en"
   },
   {
     "id": "wood_cape",
@@ -1400,7 +1460,8 @@
     "bonuses": {
       "distanceSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/68/Wood_Cape.gif/revision/latest?cb=20091229222706&path-prefix=en"
   },
   {
     "id": "batwing_hat",
@@ -1422,7 +1483,8 @@
     "bonuses": {
       "magicLevel": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/47/Batwing_Hat.gif/revision/latest?cb=20170904200612&path-prefix=en"
   },
   {
     "id": "legion_helmet",
@@ -1445,7 +1507,8 @@
     "weightOz": 31,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c7/Legion_Helmet.gif/revision/latest?cb=20050808112038&path-prefix=en"
   },
   {
     "id": "shamanic_mask",
@@ -1468,7 +1531,8 @@
     "weightOz": 31,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/40/Shamanic_Mask.gif/revision/latest?cb=20151113115126&path-prefix=en"
   },
   {
     "id": "jade_hat",
@@ -1490,7 +1554,8 @@
     "bonuses": {
       "magicLevel": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/52/Jade_Hat.gif/revision/latest?cb=20091129024210&path-prefix=en"
   },
   {
     "id": "coned_hat_of_enlightenment",
@@ -1513,7 +1578,8 @@
       "fistSkill": 1
     },
     "augments": "Chained Penance -> +6% base damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/39/Coned_Hat_of_Enlightenment.gif/revision/latest?cb=20250225123439&path-prefix=en"
   },
   {
     "id": "damaged_helmet",
@@ -1536,7 +1602,8 @@
     "weightOz": 18,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/34/Damaged_Helmet.gif/revision/latest?cb=20180203191251&path-prefix=en"
   },
   {
     "id": "glacier_mask",
@@ -1559,7 +1626,8 @@
       "Energy": -5
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/11/Glacier_Mask.gif/revision/latest?cb=20071217004014&path-prefix=en"
   },
   {
     "id": "iron_helmet",
@@ -1582,7 +1650,8 @@
     "weightOz": 30,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/95/Iron_Helmet.gif/revision/latest?cb=20120403180648&path-prefix=en"
   },
   {
     "id": "lightning_headband",
@@ -1605,7 +1674,8 @@
       "Earth": -5
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/30/Lightning_Headband.gif/revision/latest?cb=20071218060610&path-prefix=en"
   },
   {
     "id": "magma_monocle",
@@ -1628,7 +1698,8 @@
       "Ice": -5
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c5/Magma_Monocle.gif/revision/latest?cb=20071215072656&path-prefix=en"
   },
   {
     "id": "odd_hat",
@@ -1651,7 +1722,8 @@
     "weightOz": 7,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fc/Odd_Hat.gif/revision/latest?cb=20090627170416&path-prefix=en"
   },
   {
     "id": "soldier_helmet",
@@ -1674,7 +1746,8 @@
     "weightOz": 32,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8e/Soldier_Helmet.gif/revision/latest?cb=20050531202841&path-prefix=en"
   },
   {
     "id": "terra_hood",
@@ -1697,7 +1770,8 @@
       "Fire": -5
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/30/Terra_Hood.gif/revision/latest?cb=20120403183449&path-prefix=en"
   },
   {
     "id": "rubber_cap",
@@ -1722,7 +1796,8 @@
     "bonuses": {
       "magicLevel": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Rubber_Cap.gif/revision/latest?cb=20140613223150&path-prefix=en"
   },
   {
     "id": "yalahari_mask",
@@ -1744,7 +1819,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f6/Yalahari_Mask.gif/revision/latest?cb=20170904202045&path-prefix=en"
   },
   {
     "id": "jade_conical_hat",
@@ -1767,7 +1843,8 @@
     "bonuses": {
       "fistSkill": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3e/Jade_Conical_Hat.gif/revision/latest?cb=20250225123231&path-prefix=en"
   },
   {
     "id": "gill_gugel",
@@ -1792,7 +1869,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/24/Gill_Gugel.gif/revision/latest?cb=20120622174234&path-prefix=en"
   },
   {
     "id": "dark_vision_bandana",
@@ -1815,7 +1893,8 @@
     "bonuses": {
       "fistSkill": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ea/Dark_Vision_Bandana.gif/revision/latest?cb=20250225123227&path-prefix=en"
   },
   {
     "id": "norcferatu_bonehood",
@@ -1840,7 +1919,8 @@
       "fistSkill": 2
     },
     "augments": "Greater Tiger Clash -> +33% base damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/04/Norcferatu_Bonehood.gif/revision/latest?cb=20250624145834&path-prefix=en"
   },
   {
     "id": "dark_helmet",
@@ -1863,7 +1943,8 @@
     "weightOz": 46,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/09/Dark_Helmet.gif/revision/latest?cb=20170904200812&path-prefix=en"
   },
   {
     "id": "dwarven_helmet",
@@ -1888,7 +1969,8 @@
       "Physical": 2
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b9/Dwarven_Helmet.gif/revision/latest?cb=20060222135025&path-prefix=en"
   },
   {
     "id": "horseman_helmet",
@@ -1911,7 +1993,8 @@
     "weightOz": 42,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/79/Horseman_Helmet.gif/revision/latest?cb=20050921195213&path-prefix=en"
   },
   {
     "id": "krimhorn_helmet",
@@ -1934,7 +2017,8 @@
     "weightOz": 51,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/98/Krimhorn_Helmet.gif/revision/latest?cb=20070622213248&path-prefix=en"
   },
   {
     "id": "mighty_helm_of_green_sparks",
@@ -1957,7 +2041,8 @@
     "weightOz": 46,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e8/Mighty_Helm_of_Green_Sparks.gif/revision/latest?cb=20090625165541&path-prefix=en"
   },
   {
     "id": "ragnir_helmet",
@@ -1980,7 +2065,8 @@
     "weightOz": 31,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4d/Ragnir_Helmet.gif/revision/latest?cb=20070622213150&path-prefix=en"
   },
   {
     "id": "steel_helmet",
@@ -2003,7 +2089,8 @@
     "weightOz": 46,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cd/Steel_Helmet.gif/revision/latest?cb=20050531085331&path-prefix=en"
   },
   {
     "id": "strange_helmet",
@@ -2026,7 +2113,8 @@
     "weightOz": 46,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Strange_Helmet.gif/revision/latest?cb=20050609230809&path-prefix=en"
   },
   {
     "id": "demon_mengu",
@@ -2052,7 +2140,8 @@
       "magicLevel": 1
     },
     "augments": "Flurry of Blows -> +3% mana leech",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d5/Demon_Mengu.gif/revision/latest?cb=20250220115143&path-prefix=en"
   },
   {
     "id": "amazon_helmet",
@@ -2075,7 +2164,8 @@
     "weightOz": 29.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bd/Amazon_Helmet.gif/revision/latest?cb=20120726135747&path-prefix=en"
   },
   {
     "id": "bonelord_helmet",
@@ -2098,7 +2188,8 @@
     "weightOz": 46,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b0/Bonelord_Helmet.gif/revision/latest?cb=20051228162517&path-prefix=en"
   },
   {
     "id": "crown_helmet",
@@ -2121,7 +2212,8 @@
     "weightOz": 29.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cc/Crown_Helmet.gif/revision/latest?cb=20051004233810&path-prefix=en"
   },
   {
     "id": "devil_helmet",
@@ -2144,7 +2236,8 @@
     "weightOz": 50,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bf/Devil_Helmet.gif/revision/latest?cb=20170904200901&path-prefix=en"
   },
   {
     "id": "helmet_of_the_lost",
@@ -2167,7 +2260,8 @@
     "weightOz": 35,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/23/Helmet_of_the_Lost.gif/revision/latest?cb=20121129191607&path-prefix=en"
   },
   {
     "id": "crest_of_the_deep_seas",
@@ -2194,7 +2288,8 @@
     "bonuses": {
       "speed": 5
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Crest_of_the_Deep_Seas.gif/revision/latest?cb=20141127150245&path-prefix=en"
   },
   {
     "id": "tiara_of_power",
@@ -2218,7 +2313,8 @@
     "bonuses": {
       "speed": 20
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e8/Tiara_of_Power.gif/revision/latest?cb=20160425191910&path-prefix=en"
   },
   {
     "id": "shroud_of_despair",
@@ -2243,7 +2339,8 @@
       "Death": 3
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3c/Shroud_of_Despair.gif/revision/latest?cb=20151112195350&path-prefix=en"
   },
   {
     "id": "dark_whispers",
@@ -2266,7 +2363,8 @@
     "bonuses": {
       "distanceSkill": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/04/Dark_Whispers.gif/revision/latest?cb=20181107131746&path-prefix=en"
   },
   {
     "id": "galea_mortis",
@@ -2290,7 +2388,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/34/Galea_Mortis.gif/revision/latest?cb=20190701193451&path-prefix=en"
   },
   {
     "id": "lion_spangenhelm",
@@ -2314,7 +2413,8 @@
     "bonuses": {
       "distanceSkill": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Lion_Spangenhelm.gif/revision/latest?cb=20200611034242&path-prefix=en"
   },
   {
     "id": "eldritch_cowl",
@@ -2337,7 +2437,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Eldritch_Cowl.gif/revision/latest?cb=20210526222854&path-prefix=en"
   },
   {
     "id": "eldritch_hood",
@@ -2360,7 +2461,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Eldritch_Hood.gif/revision/latest?cb=20210526222858&path-prefix=en"
   },
   {
     "id": "ethereal_coned_hat",
@@ -2385,7 +2487,8 @@
       "fistSkill": 3,
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2d/Ethereal_Coned_Hat.gif/revision/latest?cb=20250225123225&path-prefix=en"
   },
   {
     "id": "crusader_helmet",
@@ -2408,7 +2511,8 @@
     "weightOz": 52,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Crusader_Helmet.gif/revision/latest?cb=20050531092848&path-prefix=en"
   },
   {
     "id": "helmet_of_the_ancients",
@@ -2431,7 +2535,8 @@
     "weightOz": 27.6,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/af/Helmet_of_the_Ancients.gif/revision/latest?cb=20060527110606&path-prefix=en"
   },
   {
     "id": "warrior_helmet",
@@ -2454,7 +2559,8 @@
     "weightOz": 68,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/de/Warrior_Helmet.gif/revision/latest?cb=20050611020531&path-prefix=en"
   },
   {
     "id": "depth_galea",
@@ -2479,7 +2585,8 @@
       "Drowning": 100
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/dc/Depth_Galea.gif/revision/latest?cb=20111201005847&path-prefix=en"
   },
   {
     "id": "gnome_helmet",
@@ -2505,7 +2612,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/97/Gnome_Helmet.gif/revision/latest?cb=20171108141047&path-prefix=en"
   },
   {
     "id": "stoic_iks_casque",
@@ -2530,7 +2638,8 @@
       "distanceSkill": 2
     },
     "augments": "Divine Missile -> +13% Base Damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7c/Stoic_Iks_Casque.gif/revision/latest?cb=20231115110707&path-prefix=en"
   },
   {
     "id": "stoic_iks_headpiece",
@@ -2554,7 +2663,8 @@
       "magicLevel": 2
     },
     "augments": "Wrath of Nature -> +5% Critical Extra Damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/18/Stoic_Iks_Headpiece.gif/revision/latest?cb=20231115110708&path-prefix=en"
   },
   {
     "id": "demonfang_mask",
@@ -2579,7 +2689,8 @@
       "magicLevel": 3
     },
     "augments": "Terra Wave -> +2% mana leech",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/97/Demonfang_Mask.gif/revision/latest?cb=20241105152428&path-prefix=en"
   },
   {
     "id": "dreadfire_headpiece",
@@ -2604,7 +2715,8 @@
       "magicLevel": 2
     },
     "augments": "Energy Wave -> +4% mana leech",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3d/Dreadfire_Headpiece.gif/revision/latest?cb=20241105152426&path-prefix=en"
   },
   {
     "id": "falcon_circlet",
@@ -2628,7 +2740,8 @@
     "bonuses": {
       "magicLevel": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/65/Falcon_Circlet.gif/revision/latest?cb=20180605182034&path-prefix=en"
   },
   {
     "id": "stag_helmet",
@@ -2653,7 +2766,8 @@
       "magicLevel": 4
     },
     "augments": "Great Fire Wave -> +6.5% critical extra damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/69/Stag_Helmet.gif/revision/latest?cb=20251104203646&path-prefix=en"
   },
   {
     "id": "moonsilver_strike_helm",
@@ -2679,7 +2793,8 @@
       "magicLevel": 3
     },
     "augments": "Thousand Fist Blows -> +12% critical extra damage, Restore Balance -> +10% base healing",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bf/Moonsilver_Strike_Helm.gif/revision/latest?cb=20260619063848&path-prefix=en"
   },
   {
     "id": "ceremonial_mask",
@@ -2702,7 +2817,8 @@
     "weightOz": 40,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e1/Ceremonial_Mask.gif/revision/latest?cb=20171114000521&path-prefix=en"
   },
   {
     "id": "dragon_scale_helmet",
@@ -2725,7 +2841,8 @@
     "weightOz": 32.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f8/Dragon_Scale_Helmet.gif/revision/latest?cb=20060912030536&path-prefix=en"
   },
   {
     "id": "royal_helmet",
@@ -2748,7 +2865,8 @@
     "weightOz": 48,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9e/Royal_Helmet.gif/revision/latest?cb=20070626214908&path-prefix=en"
   },
   {
     "id": "skull_helmet",
@@ -2771,7 +2889,8 @@
     "weightOz": 42,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/11/Skull_Helmet.gif/revision/latest?cb=20170904201922&path-prefix=en"
   },
   {
     "id": "zaoan_helmet",
@@ -2793,7 +2912,8 @@
       "Physical": 5
     },
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2f/Zaoan_Helmet.gif/revision/latest?cb=20091202011847&path-prefix=en"
   },
   {
     "id": "elite_draken_helmet",
@@ -2816,7 +2936,8 @@
     "bonuses": {
       "distanceSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c6/Elite_Draken_Helmet.gif/revision/latest?cb=20100630203749&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_axe",
@@ -2837,7 +2958,8 @@
     "bonuses": {
       "axeSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Enchanted_Werewolf_Helmet.gif/revision/latest?cb=20150906202916&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_club",
@@ -2858,7 +2980,8 @@
     "bonuses": {
       "clubSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Enchanted_Werewolf_Helmet.gif/revision/latest?cb=20150906202916&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_distance",
@@ -2879,7 +3002,8 @@
     "bonuses": {
       "distanceSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Enchanted_Werewolf_Helmet.gif/revision/latest?cb=20150906202916&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_fist",
@@ -2900,7 +3024,8 @@
     "bonuses": {
       "fistSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3f/Enchanted_Werewolf_Helmet_%28Fist%29.gif/revision/latest?cb=20250225123229&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_magic",
@@ -2922,7 +3047,8 @@
     "bonuses": {
       "magicLevel": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Enchanted_Werewolf_Helmet.gif/revision/latest?cb=20150906202916&path-prefix=en"
   },
   {
     "id": "enchanted_werewolf_helmet_sword",
@@ -2943,7 +3069,8 @@
     "bonuses": {
       "swordSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Enchanted_Werewolf_Helmet.gif/revision/latest?cb=20150906202916&path-prefix=en"
   },
   {
     "id": "werewolf_helmet",
@@ -2968,7 +3095,8 @@
     "bonuses": {
       "speed": 15
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/63/Werewolf_Helmet.gif/revision/latest?cb=20150624115057&path-prefix=en"
   },
   {
     "id": "prismatic_helmet",
@@ -2991,7 +3119,8 @@
     "bonuses": {
       "shielding": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/68/Prismatic_Helmet.gif/revision/latest?cb=20120622164102&path-prefix=en"
   },
   {
     "id": "terra_helmet",
@@ -3017,7 +3146,8 @@
       "clubSkill": 2,
       "axeSkill": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/af/Terra_Helmet.gif/revision/latest?cb=20190701193849&path-prefix=en"
   },
   {
     "id": "antler_horn_helmet",
@@ -3043,7 +3173,8 @@
       "axeSkill": 1,
       "clubSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/78/Antler-Horn_Helmet.gif/revision/latest?cb=20221108174936&path-prefix=en"
   },
   {
     "id": "cobra_hood",
@@ -3068,7 +3199,8 @@
       "clubSkill": 1,
       "axeSkill": 1
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5b/Cobra_Hood.gif/revision/latest?cb=20190701193331&path-prefix=en"
   },
   {
     "id": "norcferatu_skullguard",
@@ -3093,7 +3225,8 @@
       "distanceSkill": 2
     },
     "augments": "Ethereal Spear -> +40% base damage, Ethereal Spear -> +2% critical hit chance",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/18/Norcferatu_Skullguard.gif/revision/latest?cb=20250624145831&path-prefix=en"
   },
   {
     "id": "arboreal_crown",
@@ -3117,7 +3250,8 @@
     "bonuses": {
       "magicLevel": 3
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Arboreal_Crown.gif/revision/latest?cb=20220630021504&path-prefix=en"
   },
   {
     "id": "arcanomancer_regalia",
@@ -3141,7 +3275,8 @@
     "bonuses": {
       "magicLevel": 3
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b1/Arcanomancer_Regalia.gif/revision/latest?cb=20220630021445&path-prefix=en"
   },
   {
     "id": "demon_helmet",
@@ -3164,7 +3299,8 @@
     "weightOz": 29.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4e/Demon_Helmet.gif/revision/latest?cb=20050611022335&path-prefix=en"
   },
   {
     "id": "green_demon_helmet",
@@ -3187,7 +3323,8 @@
     "weightOz": 29.5,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1e/Green_Demon_Helmet.gif/revision/latest?cb=20220107160523&path-prefix=en"
   },
   {
     "id": "visage_of_the_end_days",
@@ -3210,7 +3347,8 @@
     "weightOz": 38,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/13/Visage_of_the_End_Days.gif/revision/latest?cb=20151112195351&path-prefix=en"
   },
   {
     "id": "winged_helmet",
@@ -3233,7 +3371,8 @@
     "weightOz": 12,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Winged_Helmet.gif/revision/latest?cb=20171214210907&path-prefix=en"
   },
   {
     "id": "falcon_coif",
@@ -3259,7 +3398,8 @@
       "distanceSkill": 2,
       "shielding": 2
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b9/Falcon_Coif.gif/revision/latest?cb=20180605182034&path-prefix=en"
   },
   {
     "id": "hellstalker_visor",
@@ -3284,7 +3424,8 @@
       "distanceSkill": 2
     },
     "augments": "Strong Ethereal Spear -> +3% mana leech",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/60/Hellstalker_Visor.gif/revision/latest?cb=20241105152424&path-prefix=en"
   },
   {
     "id": "maliceforged_helmet",
@@ -3311,7 +3452,8 @@
       "clubSkill": 2
     },
     "augments": "Front Sweep -> +3% mana leech",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/66/Maliceforged_Helmet.gif/revision/latest?cb=20241105152422&path-prefix=en"
   },
   {
     "id": "moonsilver_nimbus_hat",
@@ -3336,7 +3478,8 @@
       "magicLevel": 4
     },
     "augments": "Death Echo-> +8% critical extra damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1b/Moonsilver_Nimbus_Hat.gif/revision/latest?cb=20260619063845&path-prefix=en"
   },
   {
     "id": "moonsilver_spirit_mask",
@@ -3361,7 +3504,8 @@
       "magicLevel": 4
     },
     "augments": "Forked Glacier -> +8% critical extra damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8a/Moonsilver_Spirit_Mask.gif/revision/latest?cb=20260619063847&path-prefix=en"
   },
   {
     "id": "full_helmet_of_the_ancients",
@@ -3384,7 +3528,8 @@
     "weightOz": 27.6,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d7/Helmet_of_the_Ancients_%28Enchanted%29.gif/revision/latest?cb=20050611163550&path-prefix=en"
   },
   {
     "id": "horned_helmet",
@@ -3407,7 +3552,8 @@
     "weightOz": 51,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1a/Horned_Helmet.gif/revision/latest?cb=20050611164913&path-prefix=en"
   },
   {
     "id": "alicorn_headguard",
@@ -3436,7 +3582,8 @@
     "bonuses": {
       "distanceSkill": 3
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/95/Alicorn_Headguard.gif/revision/latest?cb=20220630021524&path-prefix=en"
   },
   {
     "id": "golden_helmet",
@@ -3459,7 +3606,8 @@
     "weightOz": 32,
     "resist": {},
     "bonuses": {},
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/60/Golden_Helmet.gif/revision/latest?cb=20050530002925&path-prefix=en"
   },
   {
     "id": "spiritthorn_helmet",
@@ -3486,7 +3634,8 @@
       "clubSkill": 3,
       "damageReflection": 13
     },
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3e/Spiritthorn_Helmet.gif/revision/latest?cb=20220718142718&path-prefix=en"
   },
   {
     "id": "moonsilver_trail_hood",
@@ -3512,7 +3661,8 @@
       "magicLevel": 2
     },
     "augments": "Divine Barrage -> +8% critical extra damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c7/Moonsilver_Trail_Hood.gif/revision/latest?cb=20260619063849&path-prefix=en"
   },
   {
     "id": "moonsilver_battle_visor",
@@ -3540,6 +3690,7 @@
       "magicLevel": 1
     },
     "augments": "Groundshaker -> +12% critical extra damage",
-    "wikiMatched": true
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Moonsilver_Battle_Visor.gif/revision/latest?cb=20260619063834&path-prefix=en"
   }
 ]

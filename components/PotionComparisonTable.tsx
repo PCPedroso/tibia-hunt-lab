@@ -324,6 +324,7 @@ export function PotionComparisonTable({
                     <td className="py-3.5 px-6 min-w-[260px]">
                       <div className="flex items-center gap-3.5">
                         <PotionVialThumb
+                          potionId={potion.id}
                           category={potion.category}
                           name={potion.name}
                           size="sm"

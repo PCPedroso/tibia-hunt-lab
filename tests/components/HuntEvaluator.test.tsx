@@ -149,4 +149,56 @@ describe('HuntEvaluator', () => {
     await user.click(screen.getByRole('button', { name: 'Ajustar rotação' }));
     expect(onOpenCombat).toHaveBeenCalledTimes(1);
   });
+
+  it('reads equipped consumable ring/amulet hourly cost from localStorage and syncs to extraCostPerHourGp', async () => {
+    const user = userEvent.setup();
+    const activeChar = characterFromCombatStats(DEFAULT_COMBAT_STATS, 'global', 1, 'Main MS');
+    window.localStorage.setItem(
+      'thl-equipment-loadouts-v1',
+      JSON.stringify({
+        [activeChar.slotId]: {
+          slots: {
+            ring: { itemId: 'prismatic_ring', tier: 0, imbuements: [] },
+          },
+          baseline: {
+            extraArmor: 0,
+            extraPhysicalPct: 0,
+            extraElementalPct: {},
+            extraDefenseMitigationPct: 0,
+            extraWeightOz: 0,
+          },
+          updatedAtMs: 1700000000000,
+        },
+      }),
+    );
+
+    renderWithI18n(
+      <HuntEvaluator
+        potions={DEFAULT_POTIONS}
+        combatStats={DEFAULT_COMBAT_STATS}
+        onChangeCombatStats={vi.fn()}
+        onOpenCombat={vi.fn()}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        characters={[activeChar]}
+        activeCharacterSlot={activeChar.slotId}
+        currentCharacterPreview={activeChar}
+        onSelectCharacter={vi.fn()}
+        onRequestNewCharacter={vi.fn()}
+        onRequestEditCharacter={vi.fn()}
+        onRequestDeleteCharacter={vi.fn()}
+        onOpenPlans={vi.fn()}
+        simulations={[]}
+        onSaveSimulation={vi.fn().mockResolvedValue(undefined)}
+        onDeleteSimulation={vi.fn().mockResolvedValue(undefined)}
+        onRequireAuth={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Acessórios do set \(Prismatic Ring\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Usar custo/h do set' }));
+
+    const extraInput = screen.getByLabelText('Imbuements & Extras / h (gp)') as HTMLInputElement;
+    expect(extraInput.value).toBe('45000');
+  });
 });

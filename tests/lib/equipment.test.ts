@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AMMO_CATALOG,
+  AMULET_CATALOG,
+  ARMOR_CATALOG,
+  BACKPACK_CATALOG,
+  BOOTS_CATALOG,
+  EQUIPMENT_SLOT_DEFINITIONS,
   HELMET_CATALOG,
+  LEGS_CATALOG,
+  RING_CATALOG,
+  SHIELD_CATALOG,
+  WEAPON_CATALOG,
+  canEquipShieldWithWeapon,
   combineMultiplicativeProtection,
   computeCharacterBaseCapOz,
   computeCharacterMaxHp,
   computeEquipmentAggregateStats,
   createEmptyEquipmentLoadout,
+  equipItemOnLoadout,
   estimateCreatureIncomingDamage,
+  getAmmoCompatibilityStatus,
   getEquipmentItem,
   getEquipmentLoadoutForSlot,
+  getShieldSlotCompatibility,
+  isEquipmentSpritePending,
   parseEquipmentLoadoutsMap,
   parseObjectInfoboxWikitext,
   reconcileEquipmentBonusesOnCombatStats,
+  resolveEquipmentSpriteSrc,
   sanitizeEquipmentLoadout,
   type CharacterEquipmentLoadout,
 } from '@/lib/equipment';
@@ -43,6 +59,69 @@ describe('lib/equipment catalog & parser', () => {
     expect(gnomeHelmet).not.toBeNull();
     expect(gnomeHelmet?.resist.Ice).toBe(-2);
     expect(gnomeHelmet?.resist.Energy).toBe(8);
+  });
+
+  it('loads all 165 armors with accurate TibiaWiki attributes', () => {
+    expect(ARMOR_CATALOG).toHaveLength(165);
+
+    const falconPlate = getEquipmentItem('armor', 'falcon_plate');
+    expect(falconPlate).not.toBeNull();
+    expect(falconPlate?.armor).toBe(18);
+    expect(falconPlate?.vocations).toEqual(['ek']);
+    expect(falconPlate?.bonuses.shielding).toBe(4);
+    expect(falconPlate?.resist.Physical).toBe(12);
+    expect(falconPlate?.imbueSlots).toBe(2);
+    expect(falconPlate?.upgradeClass).toBe(4);
+
+    const spiritthorn = getEquipmentItem('armor', 'spiritthorn_armor');
+    expect(spiritthorn).not.toBeNull();
+    expect(spiritthorn?.armor).toBe(20);
+    expect(spiritthorn?.bonuses.swordSkill).toBe(4);
+    expect(spiritthorn?.bonuses.damageReflection).toBe(19);
+
+    const soulgarb = getEquipmentItem('armor', 'soulgarb');
+    expect(soulgarb).not.toBeNull();
+    expect(soulgarb?.vocations).toEqual(['em']);
+    expect(soulgarb?.bonuses.fistSkill).toBe(4);
+    expect(soulgarb?.bonuses.magicLevel).toBe(2);
+  });
+
+  it('loads curated catalogs for all 8 remaining slots and resolves pending sprites safely', () => {
+    expect(EQUIPMENT_SLOT_DEFINITIONS.every((d) => d.hasCatalog)).toBe(true);
+    expect(AMULET_CATALOG.length).toBeGreaterThan(20);
+    expect(BACKPACK_CATALOG.length).toBeGreaterThan(20);
+    expect(WEAPON_CATALOG.length).toBeGreaterThan(200);
+    expect(SHIELD_CATALOG.length).toBeGreaterThan(50);
+    expect(RING_CATALOG.length).toBeGreaterThan(15);
+    expect(LEGS_CATALOG.length).toBeGreaterThan(40);
+    expect(AMMO_CATALOG.length).toBeGreaterThan(15);
+    expect(BOOTS_CATALOG.length).toBeGreaterThan(30);
+
+    const soulcutter = getEquipmentItem('weapon', 'soulcutter');
+    expect(soulcutter).not.toBeNull();
+    expect(soulcutter?.hands).toBe(1);
+    expect(soulcutter?.attackPhysical).toBe(7);
+    expect(soulcutter?.attackElement).toBe(45);
+    expect(soulcutter?.attackElementType).toBe('Death');
+    expect(isEquipmentSpritePending(soulcutter)).toBe(true);
+    expect(soulcutter?.originalSpriteUrl).toMatch(
+      /^https:\/\/static\.wikia\.nocookie\.net\/tibia\/images\//,
+    );
+    expect(resolveEquipmentSpriteSrc(soulcutter, 'weapon')).toBe(
+      soulcutter?.originalSpriteUrl,
+    );
+    expect(
+      resolveEquipmentSpriteSrc(
+        soulcutter ? { ...soulcutter, originalSpriteUrl: undefined } : null,
+        'weapon',
+      ),
+    ).toBe('/equipment/slots/weapon.png');
+
+    const falconCirclet = getEquipmentItem('helmet', 'falcon_circlet');
+    expect(isEquipmentSpritePending(falconCirclet)).toBe(false);
+    expect(resolveEquipmentSpriteSrc(falconCirclet, 'helmet')).toBe(
+      '/equipment/helmets/falcon_circlet.png',
+    );
   });
 
   it('parses Infobox Object wikitext cleanly', () => {
@@ -125,6 +204,32 @@ describe('lib/equipment aggregation & incoming damage', () => {
     expect(agg.resistPct.Physical).toBe(12);
     // Fire: 1 - (1 - 0.10)*(1 - 0.09) = 18.1%
     expect(agg.resistPct.Fire).toBe(18.1);
+  });
+
+  it('aggregates armor Forge Ruse%, Vampirism life leech, and Monk fist bonuses', () => {
+    const loadout: CharacterEquipmentLoadout = {
+      slots: {
+        armor: {
+          itemId: 'falcon_plate',
+          tier: 2,
+          imbuements: [
+            { id: 'vampirism', tier: 3 },
+            { id: 'dragon_hide', tier: 3 },
+          ],
+        },
+      },
+      baseline: createEmptyEquipmentLoadout().baseline,
+      updatedAtMs: 1000,
+    };
+
+    const agg = computeEquipmentAggregateStats(loadout);
+    expect(agg.equippedCount).toBe(1);
+    expect(agg.totalArmor).toBe(18);
+    expect(agg.shieldingBonus).toBe(4);
+    expect(agg.lifeLeechPct).toBe(25);
+    expect(agg.ruseChancePct).toBe(4.05);
+    expect(agg.resistPct.Physical).toBe(12);
+    expect(agg.resistPct.Fire).toBe(15);
   });
 
   it('estimates creature incoming damage and classifies lethal vs safe survivability', () => {
@@ -220,6 +325,118 @@ describe('lib/equipment aggregation & incoming damage', () => {
       second.appliedBonuses,
     );
     expect(removed.nextCombatStats.magicLevel).toBe(95);
+  });
+
+  it('enforces 2H weapon shield blocking, quiver rules, and bow/ammo compatibility', () => {
+    const falconShield = getEquipmentItem('shield', 'falcon_shield')!;
+    const soulcutter = getEquipmentItem('weapon', 'soulcutter')!;
+    const soulshredder = getEquipmentItem('weapon', 'soulshredder')!;
+    const sanguineBow = getEquipmentItem('weapon', 'sanguine_bow')!;
+    const eldritchQuiver = getEquipmentItem('shield', 'eldritch_quiver')!;
+    const diamondArrow = getEquipmentItem('ammo', 'diamond_arrow')!;
+    const spectralBolt = getEquipmentItem('ammo', 'spectral_bolt')!;
+
+    expect(canEquipShieldWithWeapon(soulcutter, falconShield)).toBe(true);
+    expect(canEquipShieldWithWeapon(soulshredder, falconShield)).toBe(false);
+    expect(canEquipShieldWithWeapon(sanguineBow, falconShield)).toBe(false);
+    expect(canEquipShieldWithWeapon(sanguineBow, eldritchQuiver)).toBe(true);
+
+    let loadout = createEmptyEquipmentLoadout();
+    loadout = equipItemOnLoadout(loadout, 'weapon', soulcutter);
+    loadout = equipItemOnLoadout(loadout, 'shield', falconShield);
+    expect(loadout.slots.shield?.itemId).toBe('falcon_shield');
+
+    // Equipping 2H Soulshredder clears incompatible Falcon Shield and locks shield slot
+    loadout = equipItemOnLoadout(loadout, 'weapon', soulshredder);
+    expect(loadout.slots.shield).toBeUndefined();
+    expect(getShieldSlotCompatibility(loadout)).toMatchObject({
+      blocked: true,
+      quiverOnly: false,
+      blockingWeaponName: 'Soulshredder',
+    });
+
+    // Attempting to equip a shield while 2H Soulshredder is equipped is rejected
+    const afterRejectedShield = equipItemOnLoadout(loadout, 'shield', falconShield);
+    expect(afterRejectedShield.slots.shield).toBeUndefined();
+
+    // Equipping Sanguine Bow unlocks shield slot for Quivers only and tracks ammo status
+    loadout = equipItemOnLoadout(loadout, 'weapon', sanguineBow);
+    expect(getShieldSlotCompatibility(loadout)).toMatchObject({
+      blocked: false,
+      quiverOnly: true,
+    });
+    expect(getAmmoCompatibilityStatus(loadout).status).toBe('missing-ammo');
+
+    loadout = equipItemOnLoadout(loadout, 'ammo', spectralBolt);
+    expect(getAmmoCompatibilityStatus(loadout).status).toBe('mismatch-bow-bolt');
+
+    loadout = equipItemOnLoadout(loadout, 'ammo', diamondArrow);
+    loadout = equipItemOnLoadout(loadout, 'shield', eldritchQuiver);
+    expect(getAmmoCompatibilityStatus(loadout).status).toBe('ok');
+
+    const bowAgg = computeEquipmentAggregateStats(loadout);
+    // Diamond Arrow (37) + Sanguine Bow atkMod (+9) = 46
+    expect(bowAgg.weaponAttackTotal).toBe(46);
+    expect(bowAgg.backpackVolume).toBe(8);
+  });
+
+  it('syncs weapon attack & element to Dano & Rotação cleanly and computes consumable GP/h', () => {
+    const soulcutter = getEquipmentItem('weapon', 'soulcutter')!;
+    const prismaticRing = getEquipmentItem('ring', 'prismatic_ring')!;
+    const turtleAmulet = getEquipmentItem('amulet', 'enchanted_turtle_amulet')!;
+    const chessBox = getEquipmentItem('backpack', 'zaoan_chess_box')!;
+    const falconGreaves = getEquipmentItem('legs', 'falcon_greaves')!;
+
+    let loadout = createEmptyEquipmentLoadout();
+    loadout = equipItemOnLoadout(loadout, 'weapon', soulcutter);
+    loadout = equipItemOnLoadout(loadout, 'ring', prismaticRing);
+    loadout = equipItemOnLoadout(loadout, 'amulet', turtleAmulet);
+    loadout = equipItemOnLoadout(loadout, 'backpack', chessBox);
+    loadout = {
+      ...loadout,
+      slots: {
+        ...loadout.slots,
+        legs: { itemId: falconGreaves.id, tier: 2, imbuements: [] },
+      },
+      slotCustomCostGp: { ring: 50000 },
+    };
+
+    const agg = computeEquipmentAggregateStats(loadout);
+    expect(agg.weaponAttackTotal).toBe(52);
+    expect(agg.weaponElement).toBe('Death');
+    expect(agg.weaponMode).toBe('elemental-100');
+    expect(agg.backpackVolume).toBe(32);
+    expect(agg.transcendenceChancePct).toBe(4.05);
+    // Ring: 50,000 gp for 1h = 50,000/h; Turtle Amulet: 100,000 gp for 2h = 50,000/h -> 100,000 gp/h
+    expect(agg.consumableHourlyCostGp).toBe(100000);
+
+    const ekBase = {
+      ...DEFAULT_COMBAT_STATS,
+      vocation: 'ek' as const,
+      meleeSkill: 110,
+      weaponAttack: 45,
+      knightWeaponMode: 'physical' as const,
+      knightWeaponElement: 'Fire' as const,
+    };
+
+    const applied = reconcileEquipmentBonusesOnCombatStats(ekBase, agg);
+    // Soulcutter (+4 sword) + Falcon Greaves (+3 sword) + Enchanted Turtle Amulet (+3 sword) = +10 -> 120
+    expect(applied.nextCombatStats.meleeSkill).toBe(120);
+    expect(applied.nextCombatStats.weaponAttack).toBe(52);
+    expect(applied.nextCombatStats.knightWeaponMode).toBe('elemental-100');
+    expect(applied.nextCombatStats.knightWeaponElement).toBe('Death');
+
+    // Removing equipment restores previous weapon stats cleanly
+    const emptyAgg = computeEquipmentAggregateStats(createEmptyEquipmentLoadout());
+    const reverted = reconcileEquipmentBonusesOnCombatStats(
+      applied.nextCombatStats,
+      emptyAgg,
+      applied.appliedBonuses,
+    );
+    expect(reverted.nextCombatStats.meleeSkill).toBe(110);
+    expect(reverted.nextCombatStats.weaponAttack).toBe(45);
+    expect(reverted.nextCombatStats.knightWeaponMode).toBe('physical');
+    expect(reverted.nextCombatStats.knightWeaponElement).toBe('Fire');
   });
 });
 

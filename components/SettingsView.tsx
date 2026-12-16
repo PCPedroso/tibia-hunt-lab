@@ -1,0 +1,831 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  Check,
+  Cloud,
+  Database,
+  Palette,
+  RotateCcw,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
+import { PotionVialThumb } from '@/components/PotionVialThumb';
+import { useUserSettings } from '@/hooks/useUserSettings';
+import { getEquipmentItem } from '@/lib/equipment';
+import type {
+  KnightMeleeClass,
+  PaladinWeaponClass,
+  PlaystyleMode,
+  UpgradeFocus,
+} from '@/lib/equipment-recommender';
+import { useI18n } from '@/lib/i18n/context';
+import { LOCALE_OPTIONS, type LocaleId } from '@/lib/i18n/types';
+import type { SubscriptionPlan } from '@/lib/plans';
+import { SERVER_PRESETS, type ServerPresetId, THEME_OPTIONS, type ThemeId } from '@/lib/theme';
+import {
+  type LocalCacheTarget,
+  canSyncUserSettingsToCloud,
+  clearSelectiveLocalCache,
+  formatGoldByPreference,
+  getLocalCacheDiagnostics,
+} from '@/lib/userSettings';
+import type { WorkspaceSection } from '@/components/DecisionHub';
+
+export interface SettingsUiPrefs {
+  theme: ThemeId;
+  serverPreset: ServerPresetId;
+  animatedCover: boolean;
+  sidebarCollapsed: boolean;
+}
+
+interface SettingsViewProps {
+  uiPrefs: SettingsUiPrefs;
+  onUpdateUiPrefs: (patch: Partial<SettingsUiPrefs>) => void;
+  onSelectServer: (serverPreset: ServerPresetId) => void;
+  onChangeLocale: (locale: LocaleId) => void;
+  plan: SubscriptionPlan;
+  isSignedIn: boolean;
+  onOpenPlans: () => void;
+  onNavigate?: (section: WorkspaceSection) => void;
+}
+
+export function SettingsView({
+  uiPrefs,
+  onUpdateUiPrefs,
+  onSelectServer,
+  onChangeLocale,
+  plan,
+  isSignedIn,
+  onOpenPlans,
+  onNavigate,
+}: SettingsViewProps) {
+  const { locale, dict } = useI18n();
+  const s = dict.settings;
+  const { settings, updateSettings, resetSettings } = useUserSettings();
+  const [cacheRevision, setCacheRevision] = useState(0);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  const previewHelmet = useMemo(
+    () => getEquipmentItem('helmet', 'falcon_coif') ?? null,
+    [],
+  );
+
+  const diagnostics = useMemo(() => {
+    void cacheRevision;
+    return getLocalCacheDiagnostics();
+  }, [cacheRevision]);
+
+  const isProEligible = canSyncUserSettingsToCloud(plan.tier);
+
+  const currentPlanLabel =
+    !isSignedIn || plan.tier === 'visitor'
+      ? dict.plans.badgeVisitor
+      : plan.tier === 'pro'
+        ? dict.plans.badgePro
+        : plan.tier === 'elite'
+          ? dict.plans.badgeElite
+          : dict.plans.badgeFree;
+
+  const showToast = (msg: string) => {
+    setFeedbackMessage(msg);
+  };
+
+  const handleClearCacheTarget = (target: LocalCacheTarget) => {
+    clearSelectiveLocalCache(target);
+    setCacheRevision((v) => v + 1);
+    showToast(s.cacheClearedNote);
+  };
+
+  const handleResetSettings = () => {
+    resetSettings();
+    showToast(s.resetDefaultsDone);
+  };
+
+  const getServerLabel = (id: ServerPresetId) => {
+    if (id === 'global') return dict.shell.serverGlobal;
+    if (id === 'rubinot') return dict.shell.serverRubinot;
+    return dict.shell.serverCustom;
+  };
+
+  return (
+    <div className="flex flex-col gap-6 pb-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--thl-border)] pb-5">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--thl-text)]">
+            {s.title}
+          </h1>
+          <p className="text-sm text-[var(--thl-text-muted)] mt-1 max-w-2xl">
+            {s.subtitle}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 text-xs font-mono text-[var(--thl-text-muted)]">
+          <Database className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+          <span>{s.savedLocalBadge}</span>
+          <span aria-hidden="true">·</span>
+          <span className="text-[var(--thl-accent)] font-semibold">{currentPlanLabel}</span>
+        </div>
+      </div>
+
+      {/* Pro+ Cloud Persistence Notice */}
+      <section
+        aria-label={s.cloudNoticeTitle}
+        className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/30 text-[var(--thl-accent)] flex items-center justify-center shrink-0 mt-0.5">
+            <Cloud className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-[var(--thl-text)]">
+                {s.cloudNoticeTitle}
+              </h2>
+              <span className="text-[11px] font-mono font-semibold text-[var(--thl-accent)]">
+                {s.cloudBadgeProRequired}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed max-w-3xl">
+              {isProEligible ? s.cloudNoticeProActive : s.cloudNoticeBody}
+            </p>
+            <p className="text-[11px] text-[var(--thl-text-muted)]/90">
+              {s.cloudNoticeFreeKeepNote}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenPlans}
+          className="min-h-[40px] px-4 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-center"
+        >
+          {s.managePlansBtn}
+        </button>
+      </section>
+
+      {feedbackMessage && (
+        <div
+          role="status"
+          className="rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/40 px-4 py-2.5 text-xs font-medium text-[var(--thl-accent)] flex items-center justify-between gap-3"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{feedbackMessage}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedbackMessage(null)}
+            className="text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer text-xs"
+          >
+            {dict.common.close}
+          </button>
+        </div>
+      )}
+
+      {/* Section 1: Items, Sprites & Appearance */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-5">
+        <div className="flex items-start gap-3 border-b border-[var(--thl-border)] pb-4">
+          <Palette className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+              {s.sectionAppearanceTitle}
+            </h2>
+            <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+              {s.sectionAppearanceSub}
+            </p>
+          </div>
+        </div>
+
+        {/* Item Sprite Style Selector with Side-by-Side Live Preview */}
+        <div className="flex flex-col gap-3">
+          <div>
+            <span className="text-sm font-medium text-[var(--thl-text)] block">
+              {s.spriteStyleLabel}
+            </span>
+            <span className="text-xs text-[var(--thl-text-muted)] block mt-0.5">
+              {s.spriteStyleHint}
+            </span>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label={s.spriteStyleLabel}
+            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          >
+            {/* Option A: App Custom Artwork */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={settings.itemSpriteStyle === 'custom'}
+              onClick={() => updateSettings({ itemSpriteStyle: 'custom' })}
+              className={`rounded-xl border p-4 text-left transition-colors cursor-pointer flex flex-col gap-3 ${
+                settings.itemSpriteStyle === 'custom'
+                  ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]'
+                  : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[var(--thl-text)] inline-flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
+                  <span>{s.spriteCustomLabel}</span>
+                </span>
+                {settings.itemSpriteStyle === 'custom' && (
+                  <Check className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="relative w-12 h-12 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] overflow-hidden shrink-0">
+                  <EquipmentSpriteImage
+                    item={previewHelmet}
+                    slot="helmet"
+                    sizes="48px"
+                    spriteStyleOverride="custom"
+                  />
+                </div>
+                <PotionVialThumb
+                  potionId="ultimate-mana-potion"
+                  category="mana"
+                  name="Ultimate Mana Potion"
+                  size="lg"
+                  spriteStyleOverride="custom"
+                />
+                <span className="text-xs text-[var(--thl-text-muted)] leading-snug">
+                  {s.spriteCustomDesc}
+                </span>
+              </div>
+            </button>
+
+            {/* Option B: Standard TibiaWiki Sprites */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={settings.itemSpriteStyle === 'tibia'}
+              onClick={() => updateSettings({ itemSpriteStyle: 'tibia' })}
+              className={`rounded-xl border p-4 text-left transition-colors cursor-pointer flex flex-col gap-3 ${
+                settings.itemSpriteStyle === 'tibia'
+                  ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]'
+                  : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[var(--thl-text)] inline-flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
+                  <span>{s.spriteTibiaLabel}</span>
+                </span>
+                {settings.itemSpriteStyle === 'tibia' && (
+                  <Check className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="relative w-12 h-12 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] overflow-hidden shrink-0">
+                  <EquipmentSpriteImage
+                    item={previewHelmet}
+                    slot="helmet"
+                    sizes="48px"
+                    spriteStyleOverride="tibia"
+                  />
+                </div>
+                <PotionVialThumb
+                  potionId="ultimate-mana-potion"
+                  category="mana"
+                  name="Ultimate Mana Potion"
+                  size="lg"
+                  spriteStyleOverride="tibia"
+                />
+                <span className="text-xs text-[var(--thl-text-muted)] leading-snug">
+                  {s.spriteTibiaDesc}
+                </span>
+              </div>
+            </button>
+          </div>
+
+          <p className="text-xs text-[var(--thl-text-muted)]">
+            {s.spritePaperdollNote}
+          </p>
+        </div>
+
+        {/* Gold Display Format + Theme + Language + UI Toggles */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[var(--thl-border)]">
+          {/* Gold Format */}
+          <div className="flex flex-col gap-2">
+            <div>
+              <span className="text-sm font-medium text-[var(--thl-text)] block">
+                {s.goldFormatLabel}
+              </span>
+              <span className="text-xs text-[var(--thl-text-muted)] block">
+                {s.goldFormatHint}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={settings.goldFormat === 'compact'}
+                onClick={() => updateSettings({ goldFormat: 'compact' })}
+                className={`min-h-[42px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  settings.goldFormat === 'compact'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                }`}
+              >
+                {s.goldCompactLabel}
+              </button>
+              <button
+                type="button"
+                aria-pressed={settings.goldFormat === 'exact'}
+                onClick={() => updateSettings({ goldFormat: 'exact' })}
+                className={`min-h-[42px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  settings.goldFormat === 'exact'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                }`}
+              >
+                {s.goldExactLabel}
+              </button>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)]">
+              Preview: {formatGoldByPreference(125400, settings.goldFormat, locale)}
+            </span>
+          </div>
+
+          {/* Appearance Theme */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-theme-select" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.themeLabel}
+            </label>
+            <select
+              id="settings-theme-select"
+              value={uiPrefs.theme}
+              onChange={(e) => onUpdateUiPrefs({ theme: e.target.value as ThemeId })}
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              {THEME_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.themeHint}</span>
+          </div>
+
+          {/* Language */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-locale-select" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.languageLabel}
+            </label>
+            <select
+              id="settings-locale-select"
+              value={locale}
+              onChange={(e) => onChangeLocale(e.target.value as LocaleId)}
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              {LOCALE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.languageHint}</span>
+          </div>
+
+          {/* Hub Animated Cover & Sidebar Toggles */}
+          <div className="flex flex-col gap-2.5 justify-center">
+            <label className="flex items-center justify-between gap-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-2.5 cursor-pointer">
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--thl-text)] block">
+                  {s.animatedCoverLabel}
+                </span>
+                <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                  {s.animatedCoverHint}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={uiPrefs.animatedCover}
+                onChange={(e) => onUpdateUiPrefs({ animatedCover: e.target.checked })}
+                className="w-4 h-4 accent-[var(--thl-accent)] cursor-pointer shrink-0"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-2.5 cursor-pointer">
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--thl-text)] block">
+                  {s.sidebarCollapsedLabel}
+                </span>
+                <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                  {s.sidebarCollapsedHint}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={uiPrefs.sidebarCollapsed}
+                onChange={(e) => onUpdateUiPrefs({ sidebarCollapsed: e.target.checked })}
+                className="w-4 h-4 accent-[var(--thl-accent)] cursor-pointer shrink-0"
+              />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: Server & Calculator Defaults */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-5">
+        <div className="flex items-start gap-3 border-b border-[var(--thl-border)] pb-4">
+          <SlidersHorizontal className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+              {s.sectionCalculatorsTitle}
+            </h2>
+            <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+              {s.sectionCalculatorsSub}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Active Server */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-[var(--thl-text)]">
+              {s.serverPresetLabel}
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {SERVER_PRESETS.map((srv) => {
+                const active = uiPrefs.serverPreset === srv.id;
+                return (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectServer(srv.id)}
+                    className={`min-h-[40px] px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap truncate ${
+                      active
+                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                        : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                    }`}
+                  >
+                    {getServerLabel(srv.id)}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.serverPresetHint}</span>
+          </div>
+
+          {/* Supply Price Source */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-[var(--thl-text)]">
+              {s.supplyPriceSourceLabel}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={settings.defaultSupplyPriceSource === 'npc'}
+                onClick={() => updateSettings({ defaultSupplyPriceSource: 'npc' })}
+                className={`min-h-[40px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  settings.defaultSupplyPriceSource === 'npc'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                }`}
+              >
+                {s.supplySourceNpc}
+              </button>
+              <button
+                type="button"
+                aria-pressed={settings.defaultSupplyPriceSource === 'market'}
+                onClick={() => updateSettings({ defaultSupplyPriceSource: 'market' })}
+                className={`min-h-[40px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  settings.defaultSupplyPriceSource === 'market'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                }`}
+              >
+                {s.supplySourceMarket}
+              </button>
+            </div>
+            <span className="text-xs text-[var(--thl-text-muted)]">
+              {s.supplyPriceSourceHint}
+            </span>
+          </div>
+
+          {/* Default RTC Human Delay */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="settings-rtc-delay" className="text-sm font-medium text-[var(--thl-text)]">
+                {s.rtcDelayLabel}
+              </label>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-accent)]">
+                {settings.defaultRtcHumanDelaySec.toFixed(1)}s
+              </span>
+            </div>
+            <input
+              id="settings-rtc-delay"
+              type="range"
+              min={0}
+              max={2}
+              step={0.1}
+              value={settings.defaultRtcHumanDelaySec}
+              onChange={(e) =>
+                updateSettings({ defaultRtcHumanDelaySec: Number(e.target.value) })
+              }
+              className="w-full accent-[var(--thl-accent)] cursor-pointer"
+            />
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.rtcDelayHint}</span>
+          </div>
+
+          {/* Default Hunt Duration */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="settings-hunt-minutes" className="text-sm font-medium text-[var(--thl-text)]">
+                {s.huntDurationLabel}
+              </label>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-accent)]">
+                {settings.defaultHuntMinutes} {s.huntMinutesUnit}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="settings-hunt-minutes"
+                type="number"
+                min={15}
+                max={480}
+                step={5}
+                value={settings.defaultHuntMinutes}
+                onChange={(e) =>
+                  updateSettings({ defaultHuntMinutes: Number(e.target.value) })
+                }
+                className="w-28 min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-sm tabular-nums text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
+              />
+              {[30, 60, 120].map((presetMin) => (
+                <button
+                  key={presetMin}
+                  type="button"
+                  onClick={() => updateSettings({ defaultHuntMinutes: presetMin })}
+                  className={`min-h-[40px] px-3 rounded-lg border font-mono text-xs tabular-nums cursor-pointer transition-colors ${
+                    settings.defaultHuntMinutes === presetMin
+                      ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                      : 'bg-[var(--thl-bg)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                  }`}
+                >
+                  {presetMin}m
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.huntDurationHint}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Equipment & Upgrade Advisor */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--thl-border)] pb-4">
+          <div className="flex items-start gap-3">
+            <Shield className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+                {s.sectionEquipmentTitle}
+              </h2>
+              <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                {s.sectionEquipmentSub}
+              </p>
+            </div>
+          </div>
+
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('equipment')}
+              className="min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {s.openEquipmentBtn}
+            </button>
+          )}
+        </div>
+
+        {/* Auto-sync Equipment Bonuses (OFF by default) */}
+        <label className="flex items-start justify-between gap-4 rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-4 cursor-pointer">
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-[var(--thl-text)]">
+                {s.autoSyncGearLabel}
+              </span>
+              <span
+                className={`text-[11px] font-mono font-semibold ${
+                  settings.autoSyncEquipmentBonuses
+                    ? 'text-[var(--thl-accent)]'
+                    : 'text-[var(--thl-text-muted)]'
+                }`}
+              >
+                {settings.autoSyncEquipmentBonuses ? s.statusOn : s.statusOff}
+              </span>
+            </div>
+            <span className="text-xs text-[var(--thl-text-muted)]">{s.autoSyncGearHint}</span>
+            <span className="text-[11px] text-[var(--thl-text-muted)]/85">
+              {s.autoSyncDefaultOffNote}
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.autoSyncEquipmentBonuses}
+            onChange={(e) =>
+              updateSettings({ autoSyncEquipmentBonuses: e.target.checked })
+            }
+            className="w-5 h-5 mt-0.5 accent-[var(--thl-accent)] cursor-pointer shrink-0"
+          />
+        </label>
+
+        {/* Recommender Defaults */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Default Focus */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-rec-focus" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.recommenderFocusLabel}
+            </label>
+            <select
+              id="settings-rec-focus"
+              value={settings.defaultRecommenderFocus}
+              onChange={(e) =>
+                updateSettings({
+                  defaultRecommenderFocus: e.target.value as UpgradeFocus,
+                })
+              }
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              <option value="defense">{dict.equipment.focusDefense}</option>
+              <option value="attack">{dict.equipment.focusAttack}</option>
+              <option value="healing">{dict.equipment.focusHealing}</option>
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">
+              {s.recommenderFocusHint}
+            </span>
+          </div>
+
+          {/* Default Playstyle */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-rec-playstyle" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.recommenderPlaystyleLabel}
+            </label>
+            <select
+              id="settings-rec-playstyle"
+              value={settings.defaultRecommenderPlaystyle}
+              onChange={(e) =>
+                updateSettings({
+                  defaultRecommenderPlaystyle: e.target.value as PlaystyleMode,
+                })
+              }
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              <option value="solo">{dict.equipment.playstyleSolo}</option>
+              <option value="party">{dict.equipment.playstyleParty}</option>
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">
+              {s.recommenderPlaystyleHint}
+            </span>
+          </div>
+
+          {/* Knight Preferred Weapon Class */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-ek-weapon" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.knightWeaponClassLabel}
+            </label>
+            <select
+              id="settings-ek-weapon"
+              value={settings.defaultKnightWeaponClass}
+              onChange={(e) =>
+                updateSettings({
+                  defaultKnightWeaponClass: e.target.value as KnightMeleeClass,
+                })
+              }
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              <option value="axe">Axe</option>
+              <option value="sword">Sword</option>
+              <option value="club">Mace (Club)</option>
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">
+              {s.knightWeaponClassHint}
+            </span>
+          </div>
+
+          {/* Paladin Preferred Weapon Class */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="settings-rp-weapon" className="text-sm font-medium text-[var(--thl-text)]">
+              {s.paladinWeaponClassLabel}
+            </label>
+            <select
+              id="settings-rp-weapon"
+              value={settings.defaultPaladinWeaponClass}
+              onChange={(e) =>
+                updateSettings({
+                  defaultPaladinWeaponClass: e.target.value as PaladinWeaponClass,
+                })
+              }
+              className="min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+            >
+              <option value="bow">Bow</option>
+              <option value="crossbow">Crossbow</option>
+            </select>
+            <span className="text-xs text-[var(--thl-text-muted)]">
+              {s.paladinWeaponClassHint}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: Local Cache Diagnostics & Reset */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--thl-border)] pb-4">
+          <div className="flex items-start gap-3">
+            <Database className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+                {s.sectionCacheTitle}
+              </h2>
+              <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                {s.sectionCacheSub}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetSettings}
+            className="min-h-[40px] px-3.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-text)] inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap self-start sm:self-center"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+            <span>{s.resetDefaultsBtn}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* Cached Loadouts */}
+          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="text-xs text-[var(--thl-text-muted)] block truncate">
+                {s.cacheLoadoutsLabel}
+              </span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-[var(--thl-text)]">
+                {diagnostics.equippedLoadoutProfiles} {s.profilesUnit}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={diagnostics.equippedLoadoutProfiles === 0}
+              onClick={() => handleClearCacheTarget('loadouts')}
+              className="min-h-[34px] px-2.5 rounded-lg border border-[var(--thl-border)] hover:border-[var(--thl-accent)] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{s.cacheClearBtn}</span>
+            </button>
+          </div>
+
+          {/* Cached Recommender Prefs */}
+          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="text-xs text-[var(--thl-text-muted)] block truncate">
+                {s.cacheRecommenderLabel}
+              </span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-[var(--thl-text)]">
+                {diagnostics.skippedRecommenderItems} {s.itemsUnit} · {diagnostics.recommenderProfiles}{' '}
+                {s.profilesUnit}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={diagnostics.recommenderProfiles === 0}
+              onClick={() => handleClearCacheTarget('recommender')}
+              className="min-h-[34px] px-2.5 rounded-lg border border-[var(--thl-border)] hover:border-[var(--thl-accent)] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{s.cacheClearBtn}</span>
+            </button>
+          </div>
+
+          {/* Cached Creatures */}
+          <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="text-xs text-[var(--thl-text-muted)] block truncate">
+                {s.cacheCreaturesLabel}
+              </span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-[var(--thl-text)]">
+                {diagnostics.cachedCreaturesCount} {s.creaturesUnit}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={diagnostics.cachedCreaturesCount === 0}
+              onClick={() => handleClearCacheTarget('creatures')}
+              className="min-h-[34px] px-2.5 rounded-lg border border-[var(--thl-border)] hover:border-[var(--thl-accent)] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{s.cacheClearBtn}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

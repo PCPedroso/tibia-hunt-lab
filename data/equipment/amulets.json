@@ -1,0 +1,1533 @@
+[
+  {
+    "id": "enchanted_flamingo_amulet_of_destruction",
+    "slug": "enchanted_flamingo_amulet_of_destruction",
+    "name": "Enchanted Flamingo Amulet of Destruction",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_flamingo_amulet_of_destruction.png",
+    "hasSprite": false,
+    "itemId": 53201,
+    "armor": 3,
+    "levelRequired": 270,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.7,
+    "resist": {
+      "Physical": 3,
+      "Fire": 11
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 150000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1a/Enchanted_Flamingo_Amulet_of_Destruction.gif/revision/latest?cb=20260623152514&path-prefix=en"
+  },
+  {
+    "id": "enchanted_flamingo_amulet_of_nature",
+    "slug": "enchanted_flamingo_amulet_of_nature",
+    "name": "Enchanted Flamingo Amulet of Nature",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_flamingo_amulet_of_nature.png",
+    "hasSprite": false,
+    "itemId": 53203,
+    "armor": 3,
+    "levelRequired": 270,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.3,
+    "resist": {
+      "Physical": 3,
+      "Fire": 11
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 150000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e8/Enchanted_Flamingo_Amulet_of_Nature.gif/revision/latest?cb=20260623152518&path-prefix=en"
+  },
+  {
+    "id": "enchanted_flamingo_amulet_of_precision",
+    "slug": "enchanted_flamingo_amulet_of_precision",
+    "name": "Enchanted Flamingo Amulet of Precision",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_flamingo_amulet_of_precision.png",
+    "hasSprite": false,
+    "itemId": 53199,
+    "armor": 4,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.6,
+    "resist": {
+      "Physical": 5,
+      "Fire": 14
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 150000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/71/Enchanted_Flamingo_Amulet_of_Precision.gif/revision/latest?cb=20260623152510&path-prefix=en"
+  },
+  {
+    "id": "enchanted_flamingo_amulet_of_valor",
+    "slug": "enchanted_flamingo_amulet_of_valor",
+    "name": "Enchanted Flamingo Amulet of Valor",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_flamingo_amulet_of_valor.png",
+    "hasSprite": false,
+    "itemId": 53197,
+    "armor": 4,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.1,
+    "resist": {
+      "Physical": 7,
+      "Fire": 12
+    },
+    "bonuses": {
+      "swordSkill": 4,
+      "axeSkill": 4,
+      "clubSkill": 4,
+      "shielding": 1
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 150000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4c/Enchanted_Flamingo_Amulet_of_Valor.gif/revision/latest?cb=20260623152450&path-prefix=en"
+  },
+  {
+    "id": "enchanted_swan_amulet_of_balance",
+    "slug": "enchanted_swan_amulet_of_balance",
+    "name": "Enchanted Swan Amulet of Balance",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_swan_amulet_of_balance.png",
+    "hasSprite": false,
+    "itemId": 53205,
+    "armor": 0,
+    "levelRequired": 270,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.3,
+    "resist": {
+      "Physical": 4,
+      "Ice": 12
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 2
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 150000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5d/Enchanted_Swan_Amulet_of_Balance.gif/revision/latest?cb=20260623152521&path-prefix=en"
+  },
+  {
+    "id": "the_cobra_amulet",
+    "slug": "the_cobra_amulet",
+    "name": "The Cobra Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/the_cobra_amulet.png",
+    "hasSprite": false,
+    "itemId": 31631,
+    "armor": 4,
+    "levelRequired": 250,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.3,
+    "resist": {
+      "Death": 9
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/57/The_Cobra_Amulet.gif/revision/latest?cb=20190701193850&path-prefix=en"
+  },
+  {
+    "id": "lion_amulet",
+    "slug": "lion_amulet",
+    "name": "Lion Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/lion_amulet.png",
+    "hasSprite": false,
+    "itemId": 34158,
+    "armor": 3,
+    "levelRequired": 230,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.2,
+    "resist": {
+      "Physical": 3,
+      "Ice": 7
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/21/Lion_Amulet.gif/revision/latest?cb=20200611034741&path-prefix=en"
+  },
+  {
+    "id": "candy_necklace",
+    "slug": "candy_necklace",
+    "name": "Candy Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/candy_necklace.png",
+    "hasSprite": false,
+    "itemId": 45641,
+    "armor": 2,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.1,
+    "resist": {
+      "Physical": 3,
+      "Energy": 6,
+      "Earth": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Candy_Necklace.gif/revision/latest?cb=20240604133109&path-prefix=en"
+  },
+  {
+    "id": "enchanted_merudri_brooch",
+    "slug": "enchanted_merudri_brooch",
+    "name": "Enchanted Merudri Brooch",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_merudri_brooch.png",
+    "hasSprite": false,
+    "itemId": 50154,
+    "armor": 0,
+    "levelRequired": 220,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.5,
+    "resist": {
+      "Physical": 4,
+      "Fire": 15
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 1
+    },
+    "durationSeconds": 7200,
+    "defaultCostGp": 100000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Enchanted_Merudri_Brooch.gif/revision/latest?cb=20250225123155&path-prefix=en"
+  },
+  {
+    "id": "enchanted_theurgic_amulet",
+    "slug": "enchanted_theurgic_amulet",
+    "name": "Enchanted Theurgic Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_theurgic_amulet.png",
+    "hasSprite": false,
+    "itemId": 30402,
+    "armor": 2,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Physical": 3,
+      "Earth": 14
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "durationSeconds": 7200,
+    "defaultCostGp": 100000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8d/Enchanted_Theurgic_Amulet.gif/revision/latest?cb=20190701193449&path-prefix=en"
+  },
+  {
+    "id": "rainbow_amulet",
+    "slug": "rainbow_amulet",
+    "name": "Rainbow Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/rainbow_amulet.png",
+    "hasSprite": false,
+    "itemId": 31556,
+    "armor": 3,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.7,
+    "resist": {
+      "Physical": 5,
+      "Fire": 6,
+      "Ice": -10
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0a/Rainbow_Amulet.gif/revision/latest?cb=20190701193641&path-prefix=en"
+  },
+  {
+    "id": "rainbow_necklace",
+    "slug": "rainbow_necklace",
+    "name": "Rainbow Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/rainbow_necklace.png",
+    "hasSprite": false,
+    "itemId": 30323,
+    "armor": 2,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.9,
+    "resist": {
+      "Physical": 3,
+      "Fire": 6,
+      "Ice": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d8/Rainbow_Necklace.gif/revision/latest?cb=20181212132918&path-prefix=en"
+  },
+  {
+    "id": "enchanted_turtle_amulet",
+    "slug": "enchanted_turtle_amulet",
+    "name": "Enchanted Turtle Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_turtle_amulet.png",
+    "hasSprite": false,
+    "itemId": 39233,
+    "armor": 3,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.8,
+    "resist": {
+      "Physical": 7,
+      "Ice": 15
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "durationSeconds": 7200,
+    "defaultCostGp": 100000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ef/Enchanted_Turtle_Amulet.gif/revision/latest?cb=20220623100709&path-prefix=en"
+  },
+  {
+    "id": "enchanted_pendulet",
+    "slug": "enchanted_pendulet",
+    "name": "Enchanted Pendulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_pendulet.png",
+    "hasSprite": false,
+    "itemId": 30344,
+    "armor": 2,
+    "levelRequired": 180,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 6.5,
+    "resist": {
+      "Physical": 5,
+      "Energy": 18
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "durationSeconds": 7200,
+    "defaultCostGp": 100000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Enchanted_Pendulet.gif/revision/latest?cb=20181119224317&path-prefix=en"
+  },
+  {
+    "id": "enchanted_sleep_shawl",
+    "slug": "enchanted_sleep_shawl",
+    "name": "Enchanted Sleep Shawl",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_sleep_shawl.png",
+    "hasSprite": false,
+    "itemId": 30342,
+    "armor": 3,
+    "levelRequired": 180,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.3,
+    "resist": {
+      "Physical": 7,
+      "Earth": 24
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "durationSeconds": 3600,
+    "defaultCostGp": 100000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/66/Enchanted_Sleep_Shawl.gif/revision/latest?cb=20181119224345&path-prefix=en"
+  },
+  {
+    "id": "exotic_amulet",
+    "slug": "exotic_amulet",
+    "name": "Exotic Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/exotic_amulet.png",
+    "hasSprite": false,
+    "itemId": 35523,
+    "armor": 0,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7.3,
+    "resist": {
+      "Physical": 4,
+      "Earth": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ef/Exotic_Amulet.gif/revision/latest?cb=20201106173113&path-prefix=en"
+  },
+  {
+    "id": "collar_of_blue_plasma",
+    "slug": "collar_of_blue_plasma",
+    "name": "Collar of Blue Plasma",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/collar_of_blue_plasma.png",
+    "hasSprite": false,
+    "itemId": 23526,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 4,
+      "magicLevel": 2
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b0/Collar_of_Blue_Plasma.gif/revision/latest?cb=20160423124928&path-prefix=en"
+  },
+  {
+    "id": "collar_of_green_plasma",
+    "slug": "collar_of_green_plasma",
+    "name": "Collar of Green Plasma",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/collar_of_green_plasma.png",
+    "hasSprite": false,
+    "itemId": 23543,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e5/Collar_of_Green_Plasma.gif/revision/latest?cb=20160423124830&path-prefix=en"
+  },
+  {
+    "id": "collar_of_orange_plasma",
+    "slug": "collar_of_orange_plasma",
+    "name": "Collar of Orange Plasma",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/collar_of_orange_plasma.png",
+    "hasSprite": false,
+    "itemId": 50152,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 2
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e7/Collar_of_Orange_Plasma.gif/revision/latest?cb=20250225123153&path-prefix=en"
+  },
+  {
+    "id": "collar_of_red_plasma",
+    "slug": "collar_of_red_plasma",
+    "name": "Collar of Red Plasma",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/collar_of_red_plasma.png",
+    "hasSprite": false,
+    "itemId": 23544,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "swordSkill": 4,
+      "clubSkill": 4,
+      "axeSkill": 4
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ae/Collar_of_Red_Plasma.gif/revision/latest?cb=20160423124730&path-prefix=en"
+  },
+  {
+    "id": "gill_necklace",
+    "slug": "gill_necklace",
+    "name": "Gill Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/gill_necklace.png",
+    "hasSprite": false,
+    "itemId": 16108,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.1,
+    "resist": {
+      "Physical": 15,
+      "Earth": 10
+    },
+    "bonuses": {},
+    "charges": 750,
+    "defaultCostGp": 25000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/18/Gill_Necklace.gif/revision/latest?cb=20120622164101&path-prefix=en"
+  },
+  {
+    "id": "prismatic_necklace",
+    "slug": "prismatic_necklace",
+    "name": "Prismatic Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/prismatic_necklace.png",
+    "hasSprite": false,
+    "itemId": 16113,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 6.5,
+    "resist": {
+      "Physical": 10,
+      "Energy": 15
+    },
+    "bonuses": {},
+    "charges": 750,
+    "defaultCostGp": 30000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b4/Prismatic_Necklace.gif/revision/latest?cb=20120622164103&path-prefix=en"
+  },
+  {
+    "id": "shrunken_head_necklace",
+    "slug": "shrunken_head_necklace",
+    "name": "Shrunken Head Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/shrunken_head_necklace.png",
+    "hasSprite": false,
+    "itemId": 19357,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.5,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/50/Shrunken_Head_Necklace.gif/revision/latest?cb=20130903162130&path-prefix=en"
+  },
+  {
+    "id": "necklace_of_the_deep",
+    "slug": "necklace_of_the_deep",
+    "name": "Necklace of the Deep",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/necklace_of_the_deep.png",
+    "hasSprite": false,
+    "itemId": 13990,
+    "armor": 0,
+    "levelRequired": 120,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "LifeDrain": 50
+    },
+    "bonuses": {},
+    "charges": 50,
+    "defaultCostGp": 15000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/06/Necklace_of_the_Deep.gif/revision/latest?cb=20111129193638&path-prefix=en"
+  },
+  {
+    "id": "ferumbras_amulet",
+    "slug": "ferumbras_amulet",
+    "name": "Ferumbras' Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/ferumbras_amulet.png",
+    "hasSprite": false,
+    "itemId": 22767,
+    "armor": 3,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2f/Ferumbras%27_Amulet.gif/revision/latest?cb=20151112195348&path-prefix=en"
+  },
+  {
+    "id": "foxtail_amulet",
+    "slug": "foxtail_amulet",
+    "name": "Foxtail Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/foxtail_amulet.png",
+    "hasSprite": false,
+    "itemId": 27565,
+    "armor": 2,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a9/Foxtail_Amulet.gif/revision/latest?cb=20171108141316&path-prefix=en"
+  },
+  {
+    "id": "bonfire_amulet",
+    "slug": "bonfire_amulet",
+    "name": "Bonfire Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/bonfire_amulet.png",
+    "hasSprite": false,
+    "itemId": 9301,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7,
+    "resist": {
+      "Physical": 60,
+      "Fire": 40
+    },
+    "bonuses": {},
+    "charges": 5,
+    "defaultCostGp": 3000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3f/Bonfire_Amulet.gif/revision/latest?cb=20111204172739&path-prefix=en"
+  },
+  {
+    "id": "leviathans_amulet",
+    "slug": "leviathans_amulet",
+    "name": "Leviathan's Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/leviathans_amulet.png",
+    "hasSprite": false,
+    "itemId": 9303,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7,
+    "resist": {
+      "Physical": 60,
+      "Ice": 40
+    },
+    "bonuses": {},
+    "charges": 5,
+    "defaultCostGp": 3000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d3/Leviathan%27s_Amulet.gif/revision/latest?cb=20170906143215&path-prefix=en"
+  },
+  {
+    "id": "sacred_tree_amulet",
+    "slug": "sacred_tree_amulet",
+    "name": "Sacred Tree Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/sacred_tree_amulet.png",
+    "hasSprite": false,
+    "itemId": 9302,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7,
+    "resist": {
+      "Physical": 60,
+      "Earth": 40
+    },
+    "bonuses": {},
+    "charges": 5,
+    "defaultCostGp": 3000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/16/Sacred_Tree_Amulet.gif/revision/latest?cb=20170906143340&path-prefix=en"
+  },
+  {
+    "id": "shockwave_amulet",
+    "slug": "shockwave_amulet",
+    "name": "Shockwave Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/shockwave_amulet.png",
+    "hasSprite": false,
+    "itemId": 9304,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7,
+    "resist": {
+      "Physical": 60,
+      "Energy": 40
+    },
+    "bonuses": {},
+    "charges": 5,
+    "defaultCostGp": 3000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/41/Shockwave_Amulet.gif/revision/latest?cb=20090619202015&path-prefix=en"
+  },
+  {
+    "id": "gearwheel_chain",
+    "slug": "gearwheel_chain",
+    "name": "Gearwheel Chain",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/gearwheel_chain.png",
+    "hasSprite": false,
+    "itemId": 21170,
+    "armor": 3,
+    "levelRequired": 75,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/74/Gearwheel_Chain.gif/revision/latest?cb=20140615115451&path-prefix=en"
+  },
+  {
+    "id": "glooth_amulet",
+    "slug": "glooth_amulet",
+    "name": "Glooth Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/glooth_amulet.png",
+    "hasSprite": false,
+    "itemId": 21183,
+    "armor": 0,
+    "levelRequired": 75,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.2,
+    "resist": {
+      "Physical": 10,
+      "Fire": 10,
+      "Earth": 10,
+      "Energy": 10,
+      "Ice": 10,
+      "Holy": 10,
+      "Death": 10
+    },
+    "bonuses": {},
+    "charges": 20,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/78/Glooth_Amulet.gif/revision/latest?cb=20140613221927&path-prefix=en"
+  },
+  {
+    "id": "glacier_amulet",
+    "slug": "glacier_amulet",
+    "name": "Glacier Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/glacier_amulet.png",
+    "hasSprite": false,
+    "itemId": 815,
+    "armor": 0,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Ice": 20,
+      "Energy": -10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 1500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d6/Glacier_Amulet.gif/revision/latest?cb=20080620144036&path-prefix=en"
+  },
+  {
+    "id": "lightning_pendant",
+    "slug": "lightning_pendant",
+    "name": "Lightning Pendant",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/lightning_pendant.png",
+    "hasSprite": false,
+    "itemId": 816,
+    "armor": 0,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Energy": 20,
+      "Earth": -10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 1500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/35/Lightning_Pendant.gif/revision/latest?cb=20081203150155&path-prefix=en"
+  },
+  {
+    "id": "magma_amulet",
+    "slug": "magma_amulet",
+    "name": "Magma Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/magma_amulet.png",
+    "hasSprite": false,
+    "itemId": 817,
+    "armor": 0,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Fire": 20,
+      "Ice": -10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 1500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/31/Magma_Amulet.gif/revision/latest?cb=20081203150013&path-prefix=en"
+  },
+  {
+    "id": "onyx_pendant",
+    "slug": "onyx_pendant",
+    "name": "Onyx Pendant",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/onyx_pendant.png",
+    "hasSprite": false,
+    "itemId": 22195,
+    "armor": 2,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 8.5,
+    "resist": {
+      "Death": 2
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/27/Onyx_Pendant.gif/revision/latest?cb=20151112195349&path-prefix=en"
+  },
+  {
+    "id": "terra_amulet",
+    "slug": "terra_amulet",
+    "name": "Terra Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/terra_amulet.png",
+    "hasSprite": false,
+    "itemId": 814,
+    "armor": 0,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Earth": 20,
+      "Fire": -10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 1500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ed/Terra_Amulet.gif/revision/latest?cb=20071215050422&path-prefix=en"
+  },
+  {
+    "id": "amulet_of_loss",
+    "slug": "amulet_of_loss",
+    "name": "Amulet of Loss",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/amulet_of_loss.png",
+    "hasSprite": false,
+    "itemId": 3057,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4.2,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/13/Amulet_of_Loss.gif/revision/latest?cb=20050614175324&path-prefix=en"
+  },
+  {
+    "id": "beetle_necklace",
+    "slug": "beetle_necklace",
+    "name": "Beetle Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/beetle_necklace.png",
+    "hasSprite": false,
+    "itemId": 10457,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 8.2,
+    "resist": {},
+    "bonuses": {
+      "speed": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d2/Beetle_Necklace.gif/revision/latest?cb=20091130013002&path-prefix=en"
+  },
+  {
+    "id": "bronze_amulet",
+    "slug": "bronze_amulet",
+    "name": "Bronze Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/bronze_amulet.png",
+    "hasSprite": false,
+    "itemId": 3056,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "ManaDrain": 20
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 100,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ee/Bronze_Amulet.gif/revision/latest?cb=20050614175419&path-prefix=en"
+  },
+  {
+    "id": "dragon_necklace",
+    "slug": "dragon_necklace",
+    "name": "Dragon Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/dragon_necklace.png",
+    "hasSprite": false,
+    "itemId": 3085,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 6.3,
+    "resist": {
+      "Fire": 8
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 1000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b0/Dragon_Necklace.gif/revision/latest?cb=20120424123714&path-prefix=en"
+  },
+  {
+    "id": "elven_amulet",
+    "slug": "elven_amulet",
+    "name": "Elven Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/elven_amulet.png",
+    "hasSprite": false,
+    "itemId": 3082,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.7,
+    "resist": {
+      "Physical": 5,
+      "Fire": 5,
+      "Earth": 5,
+      "Energy": 5,
+      "Ice": 5,
+      "Holy": 5,
+      "Death": 5
+    },
+    "bonuses": {},
+    "charges": 50,
+    "defaultCostGp": 500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f1/Elven_Amulet.gif/revision/latest?cb=20050614180126&path-prefix=en"
+  },
+  {
+    "id": "enchanted_werewolf_amulet",
+    "slug": "enchanted_werewolf_amulet",
+    "name": "Enchanted Werewolf Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/enchanted_werewolf_amulet.png",
+    "hasSprite": false,
+    "itemId": 22061,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.5,
+    "resist": {
+      "Physical": 6
+    },
+    "bonuses": {},
+    "durationSeconds": 3600,
+    "defaultCostGp": 20000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7e/Enchanted_Werewolf_Amulet.gif/revision/latest?cb=20150703182442&path-prefix=en"
+  },
+  {
+    "id": "garlic_necklace",
+    "slug": "garlic_necklace",
+    "name": "Garlic Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/garlic_necklace.png",
+    "hasSprite": false,
+    "itemId": 3083,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 3.8,
+    "resist": {
+      "LifeDrain": 20
+    },
+    "bonuses": {},
+    "charges": 150,
+    "defaultCostGp": 100,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/16/Garlic_Necklace.gif/revision/latest?cb=20050614184042&path-prefix=en"
+  },
+  {
+    "id": "greater_garlic_necklace",
+    "slug": "greater_garlic_necklace",
+    "name": "Greater Garlic Necklace",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/greater_garlic_necklace.png",
+    "hasSprite": false,
+    "itemId": 51275,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 6.3,
+    "resist": {
+      "LifeDrain": 50
+    },
+    "bonuses": {},
+    "charges": 500,
+    "defaultCostGp": 20000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/68/Greater_Garlic_Necklace.gif/revision/latest?cb=20250624145910&path-prefix=en"
+  },
+  {
+    "id": "harmony_amulet",
+    "slug": "harmony_amulet",
+    "name": "Harmony Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/harmony_amulet.png",
+    "hasSprite": false,
+    "itemId": 50195,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.1,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Harmony_Amulet.gif/revision/latest?cb=20250225123235&path-prefix=en"
+  },
+  {
+    "id": "kosheis_ancient_amulet",
+    "slug": "kosheis_ancient_amulet",
+    "name": "Koshei's Ancient Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/kosheis_ancient_amulet.png",
+    "hasSprite": false,
+    "itemId": 7532,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.5,
+    "resist": {
+      "Death": 8,
+      "Holy": -50
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5a/Koshei%27s_Ancient_Amulet.gif/revision/latest?cb=20170623064819&path-prefix=en"
+  },
+  {
+    "id": "ornamented_brooch",
+    "slug": "ornamented_brooch",
+    "name": "Ornamented Brooch",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/ornamented_brooch.png",
+    "hasSprite": false,
+    "itemId": 11468,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 8.4,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f2/Ornamented_Brooch.gif/revision/latest?cb=20110923000029&path-prefix=en"
+  },
+  {
+    "id": "platinum_amulet",
+    "slug": "platinum_amulet",
+    "name": "Platinum Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/platinum_amulet.png",
+    "hasSprite": false,
+    "itemId": 3055,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 6,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Platinum_Amulet.gif/revision/latest?cb=20050531085148&path-prefix=en"
+  },
+  {
+    "id": "protection_amulet",
+    "slug": "protection_amulet",
+    "name": "Protection Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/protection_amulet.png",
+    "hasSprite": false,
+    "itemId": 3084,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5.5,
+    "resist": {
+      "Physical": 6
+    },
+    "bonuses": {},
+    "charges": 250,
+    "defaultCostGp": 700,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Protection_Amulet.gif/revision/latest?cb=20050614184446&path-prefix=en"
+  },
+  {
+    "id": "scarf",
+    "slug": "scarf",
+    "name": "Scarf",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/scarf.png",
+    "hasSprite": false,
+    "itemId": 3572,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Scarf.gif/revision/latest?cb=20070205185214&path-prefix=en"
+  },
+  {
+    "id": "silver_amulet",
+    "slug": "silver_amulet",
+    "name": "Silver Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/silver_amulet.png",
+    "hasSprite": false,
+    "itemId": 3054,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Earth": 10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 100,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/18/Silver_Amulet.gif/revision/latest?cb=20050602205437&path-prefix=en"
+  },
+  {
+    "id": "stone_skin_amulet",
+    "slug": "stone_skin_amulet",
+    "name": "Stone Skin Amulet",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/stone_skin_amulet.png",
+    "hasSprite": false,
+    "itemId": 3081,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 7,
+    "resist": {
+      "Physical": 80,
+      "Death": 80
+    },
+    "bonuses": {},
+    "charges": 5,
+    "defaultCostGp": 12000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Stone_Skin_Amulet.gif/revision/latest?cb=20120411043545&path-prefix=en"
+  },
+  {
+    "id": "strange_talisman",
+    "slug": "strange_talisman",
+    "name": "Strange Talisman",
+    "slot": "amulet",
+    "spritePath": "/equipment/amulets/strange_talisman.png",
+    "hasSprite": false,
+    "itemId": 3045,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.9,
+    "resist": {
+      "Energy": 10
+    },
+    "bonuses": {},
+    "charges": 200,
+    "defaultCostGp": 100,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/66/Strange_Talisman.gif/revision/latest?cb=20210713185445&path-prefix=en"
+  }
+]

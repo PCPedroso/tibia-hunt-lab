@@ -1,0 +1,2963 @@
+[
+  {
+    "id": "soulbastion",
+    "slug": "soulbastion",
+    "name": "Soulbastion",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/soulbastion.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 34099,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 58,
+    "resist": {
+      "Physical": 10,
+      "Death": 10
+    },
+    "bonuses": {},
+    "defense": 55,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bd/Soulbastion.gif/revision/latest?cb=20200611023456&path-prefix=en"
+  },
+  {
+    "id": "refined_stag_shield",
+    "slug": "refined_stag_shield",
+    "name": "Refined Stag Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/refined_stag_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 52649,
+    "armor": 0,
+    "levelRequired": 350,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {
+      "Physical": 5,
+      "Ice": 12
+    },
+    "bonuses": {
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "augments": "Berserk -> +1% critical hit chance",
+    "defense": 54,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d8/Refined_Stag_Shield.gif/revision/latest?cb=20251104203742&path-prefix=en"
+  },
+  {
+    "id": "blessed_shield",
+    "slug": "blessed_shield",
+    "name": "Blessed Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/blessed_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3423,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 68,
+    "resist": {},
+    "bonuses": {},
+    "defense": 52,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1f/Blessed_Shield.gif/revision/latest?cb=20050530010936&path-prefix=en"
+  },
+  {
+    "id": "falcon_escutcheon",
+    "slug": "falcon_escutcheon",
+    "name": "Falcon Escutcheon",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/falcon_escutcheon.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 28722,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 60,
+    "resist": {
+      "Physical": 7,
+      "Fire": 15
+    },
+    "bonuses": {},
+    "defense": 52,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ef/Falcon_Escutcheon.gif/revision/latest?cb=20180605182036&path-prefix=en"
+  },
+  {
+    "id": "stag_shield",
+    "slug": "stag_shield",
+    "name": "Stag Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/stag_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 52357,
+    "armor": 0,
+    "levelRequired": 350,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 0,
+    "resist": {
+      "Physical": 5,
+      "Ice": 10
+    },
+    "bonuses": {},
+    "augments": "Berserk -> +1% critical hit chance",
+    "defense": 52,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/87/Stag_Shield.gif/revision/latest?cb=20251104203712&path-prefix=en"
+  },
+  {
+    "id": "eldritch_shield",
+    "slug": "eldritch_shield",
+    "name": "Eldritch Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/eldritch_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 36656,
+    "armor": 0,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 66,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {
+      "damageReflection": 42
+    },
+    "defense": 51,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5b/Eldritch_Shield.gif/revision/latest?cb=20210526222901&path-prefix=en"
+  },
+  {
+    "id": "falcon_shield",
+    "slug": "falcon_shield",
+    "name": "Falcon Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/falcon_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 28721,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 57,
+    "resist": {
+      "Physical": 6,
+      "Fire": 10
+    },
+    "bonuses": {},
+    "defense": 51,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Falcon_Shield.gif/revision/latest?cb=20180605200503&path-prefix=en"
+  },
+  {
+    "id": "icy_rainbow_shield",
+    "slug": "icy_rainbow_shield",
+    "name": "Icy Rainbow Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/icy_rainbow_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 8079,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {},
+    "defense": 51,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5f/Icy_Rainbow_Shield.gif/revision/latest?cb=20171107215408&path-prefix=en"
+  },
+  {
+    "id": "lion_shield",
+    "slug": "lion_shield",
+    "name": "Lion Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/lion_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 34154,
+    "armor": 0,
+    "levelRequired": 250,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 65,
+    "resist": {
+      "Physical": 7,
+      "Earth": 10
+    },
+    "bonuses": {},
+    "defense": 51,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Lion_Shield.gif/revision/latest?cb=20200611033836&path-prefix=en"
+  },
+  {
+    "id": "death_gaze",
+    "slug": "death_gaze",
+    "name": "Death Gaze",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/death_gaze.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 22758,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 79,
+    "resist": {},
+    "bonuses": {},
+    "defense": 50,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Death_Gaze.gif/revision/latest?cb=20151112183813&path-prefix=en"
+  },
+  {
+    "id": "gnome_shield",
+    "slug": "gnome_shield",
+    "name": "Gnome Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/gnome_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 27650,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 60,
+    "resist": {
+      "Energy": 8,
+      "Physical": 6,
+      "Ice": -2
+    },
+    "bonuses": {
+      "shielding": 2
+    },
+    "defense": 50,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Gnome_Shield.gif/revision/latest?cb=20171108141114&path-prefix=en"
+  },
+  {
+    "id": "great_shield",
+    "slug": "great_shield",
+    "name": "Great Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/great_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3422,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 84,
+    "resist": {},
+    "bonuses": {},
+    "defense": 50,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/43/Great_Shield.gif/revision/latest?cb=20050617205415&path-prefix=en"
+  },
+  {
+    "id": "ratguard",
+    "slug": "ratguard",
+    "name": "Ratguard",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/ratguard.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 55504,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {
+      "Physical": 3,
+      "Death": 3
+    },
+    "bonuses": {},
+    "augments": "Shield Bash -> +10% critical hit chance, Shield Bash -> +20% critical extra damage",
+    "defense": 50,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/85/Ratguard.gif/revision/latest?cb=20261110190358&path-prefix=en"
+  },
+  {
+    "id": "ectoplasmic_shield",
+    "slug": "ectoplasmic_shield",
+    "name": "Ectoplasmic Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/ectoplasmic_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 29430,
+    "armor": 0,
+    "levelRequired": 180,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 58,
+    "resist": {
+      "Ice": 7,
+      "Fire": -3
+    },
+    "bonuses": {
+      "axeSkill": 3,
+      "clubSkill": 3
+    },
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/78/Ectoplasmic_Shield.gif/revision/latest?cb=20181107123138&path-prefix=en"
+  },
+  {
+    "id": "mastermind_shield",
+    "slug": "mastermind_shield",
+    "name": "Mastermind Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/mastermind_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3414,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 57,
+    "resist": {},
+    "bonuses": {},
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/10/Mastermind_Shield.gif/revision/latest?cb=20050601213950&path-prefix=en"
+  },
+  {
+    "id": "necromancer_shield",
+    "slug": "necromancer_shield",
+    "name": "Necromancer Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/necromancer_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 6432,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/33/Necromancer_Shield.gif/revision/latest?cb=20070414170605&path-prefix=en"
+  },
+  {
+    "id": "nightmare_shield",
+    "slug": "nightmare_shield",
+    "name": "Nightmare Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/nightmare_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 6390,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Nightmare_Shield.gif/revision/latest?cb=20070413124237&path-prefix=en"
+  },
+  {
+    "id": "prismatic_shield",
+    "slug": "prismatic_shield",
+    "name": "Prismatic Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/prismatic_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 16116,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 72,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {
+      "shielding": 2
+    },
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b7/Prismatic_Shield.gif/revision/latest?cb=20120622164104&path-prefix=en"
+  },
+  {
+    "id": "rift_shield",
+    "slug": "rift_shield",
+    "name": "Rift Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/rift_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 22726,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 65,
+    "resist": {},
+    "bonuses": {},
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/12/Rift_Shield.gif/revision/latest?cb=20151112195349&path-prefix=en"
+  },
+  {
+    "id": "sparking_rainbow_shield",
+    "slug": "sparking_rainbow_shield",
+    "name": "Sparking Rainbow Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/sparking_rainbow_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 8080,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/73/Sparking_Rainbow_Shield.gif/revision/latest?cb=20171107215409&path-prefix=en"
+  },
+  {
+    "id": "terran_rainbow_shield",
+    "slug": "terran_rainbow_shield",
+    "name": "Terran Rainbow Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/terran_rainbow_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 8081,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {},
+    "defense": 49,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/45/Terran_Rainbow_Shield.gif/revision/latest?cb=20171107215411&path-prefix=en"
+  },
+  {
+    "id": "biscuit_barrier",
+    "slug": "biscuit_barrier",
+    "name": "Biscuit Barrier",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/biscuit_barrier.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 45643,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 52,
+    "resist": {
+      "Physical": 3,
+      "Fire": 5
+    },
+    "bonuses": {
+      "shielding": 2,
+      "lifeLeechPct": 2
+    },
+    "augments": "Wound Cleansing -> +16.5% base healing",
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/12/Biscuit_Barrier.gif/revision/latest?cb=20240604133113&path-prefix=en"
+  },
+  {
+    "id": "carapace_shield",
+    "slug": "carapace_shield",
+    "name": "Carapace Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/carapace_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 14088,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 55,
+    "resist": {},
+    "bonuses": {},
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/54/Carapace_Shield.gif/revision/latest?cb=20111117183144&path-prefix=en"
+  },
+  {
+    "id": "fiery_rainbow_shield",
+    "slug": "fiery_rainbow_shield",
+    "name": "Fiery Rainbow Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/fiery_rainbow_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 8078,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {
+      "shielding": 3
+    },
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/da/Fiery_Rainbow_Shield.gif/revision/latest?cb=20171107215407&path-prefix=en"
+  },
+  {
+    "id": "ornate_shield",
+    "slug": "ornate_shield",
+    "name": "Ornate Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/ornate_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 14000,
+    "armor": 0,
+    "levelRequired": 130,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 71,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {},
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/41/Ornate_Shield.gif/revision/latest?cb=20111124194543&path-prefix=en"
+  },
+  {
+    "id": "shield_of_corruption",
+    "slug": "shield_of_corruption",
+    "name": "Shield of Corruption",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/shield_of_corruption.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 11688,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 49,
+    "resist": {},
+    "bonuses": {
+      "swordSkill": 3
+    },
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2b/Shield_of_Corruption.gif/revision/latest?cb=20100628145715&path-prefix=en"
+  },
+  {
+    "id": "tempest_shield",
+    "slug": "tempest_shield",
+    "name": "Tempest Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/tempest_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3442,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 51,
+    "resist": {},
+    "bonuses": {},
+    "defense": 47,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/00/Tempest_Shield.gif/revision/latest?cb=20070112134452&path-prefix=en"
+  },
+  {
+    "id": "demon_shield",
+    "slug": "demon_shield",
+    "name": "Demon Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/demon_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3420,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 26,
+    "resist": {},
+    "bonuses": {},
+    "defense": 46,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4f/Demon_Shield.gif/revision/latest?cb=20050601214120&path-prefix=en"
+  },
+  {
+    "id": "haunted_mirror_piece",
+    "slug": "haunted_mirror_piece",
+    "name": "Haunted Mirror Piece",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/haunted_mirror_piece.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 19373,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 28,
+    "resist": {},
+    "bonuses": {},
+    "defense": 45,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6e/Haunted_Mirror_Piece.gif/revision/latest?cb=20130903162133&path-prefix=en"
+  },
+  {
+    "id": "phoenix_shield",
+    "slug": "phoenix_shield",
+    "name": "Phoenix Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/phoenix_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3439,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "defense": 45,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ef/Phoenix_Shield.gif/revision/latest?cb=20050617190000&path-prefix=en"
+  },
+  {
+    "id": "vampire_shield",
+    "slug": "vampire_shield",
+    "name": "Vampire Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/vampire_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3434,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 38,
+    "resist": {},
+    "bonuses": {},
+    "defense": 45,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/59/Vampire_Shield.gif/revision/latest?cb=20090319190758&path-prefix=en"
+  },
+  {
+    "id": "medusa_shield",
+    "slug": "medusa_shield",
+    "name": "Medusa Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/medusa_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3436,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 58,
+    "resist": {},
+    "bonuses": {},
+    "defense": 43,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fe/Medusa_Shield.gif/revision/latest?cb=20050617185458&path-prefix=en"
+  },
+  {
+    "id": "shield_of_honour",
+    "slug": "shield_of_honour",
+    "name": "Shield of Honour",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/shield_of_honour.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3417,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 54,
+    "resist": {},
+    "bonuses": {},
+    "defense": 43,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/be/Shield_of_Honour.gif/revision/latest?cb=20070302092158&path-prefix=en"
+  },
+  {
+    "id": "warriors_shield",
+    "slug": "warriors_shield",
+    "name": "Warrior's Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/warriors_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 14042,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 75,
+    "resist": {},
+    "bonuses": {},
+    "defense": 43,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/51/Warrior%27s_Shield.gif/revision/latest?cb=20111201014114&path-prefix=en"
+  },
+  {
+    "id": "amazon_shield",
+    "slug": "amazon_shield",
+    "name": "Amazon Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/amazon_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3437,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {},
+    "bonuses": {},
+    "defense": 42,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/ff/Amazon_Shield.gif/revision/latest?cb=20050617185050&path-prefix=en"
+  },
+  {
+    "id": "crown_shield",
+    "slug": "crown_shield",
+    "name": "Crown Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/crown_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3419,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {},
+    "bonuses": {},
+    "defense": 42,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/41/Crown_Shield.gif/revision/latest?cb=20050531092930&path-prefix=en"
+  },
+  {
+    "id": "eagle_shield",
+    "slug": "eagle_shield",
+    "name": "Eagle Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/eagle_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3438,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {},
+    "bonuses": {},
+    "defense": 42,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/21/Eagle_Shield.gif/revision/latest?cb=20070115005629&path-prefix=en"
+  },
+  {
+    "id": "tower_shield",
+    "slug": "tower_shield",
+    "name": "Tower Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/tower_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3428,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 82,
+    "resist": {},
+    "bonuses": {},
+    "defense": 42,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4b/Tower_Shield.gif/revision/latest?cb=20050617184510&path-prefix=en"
+  },
+  {
+    "id": "dragon_shield",
+    "slug": "dragon_shield",
+    "name": "Dragon Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/dragon_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3416,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 60,
+    "resist": {},
+    "bonuses": {},
+    "defense": 41,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/13/Dragon_Shield.gif/revision/latest?cb=20180203191252&path-prefix=en"
+  },
+  {
+    "id": "mino_shield",
+    "slug": "mino_shield",
+    "name": "Mino Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/mino_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 21175,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 65,
+    "resist": {},
+    "bonuses": {},
+    "defense": 41,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Mino_Shield.gif/revision/latest?cb=20140615122139&path-prefix=en"
+  },
+  {
+    "id": "runic_ice_shield",
+    "slug": "runic_ice_shield",
+    "name": "Runic Ice Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/runic_ice_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 19363,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 49,
+    "resist": {},
+    "bonuses": {},
+    "defense": 41,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/72/Runic_Ice_Shield.gif/revision/latest?cb=20130903162131&path-prefix=en"
+  },
+  {
+    "id": "guardian_shield",
+    "slug": "guardian_shield",
+    "name": "Guardian Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/guardian_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3415,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 55,
+    "resist": {},
+    "bonuses": {},
+    "defense": 39,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4e/Guardian_Shield.gif/revision/latest?cb=20051030000400&path-prefix=en"
+  },
+  {
+    "id": "rainbow_shield",
+    "slug": "rainbow_shield",
+    "name": "Rainbow Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/rainbow_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 8077,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {},
+    "defense": 39,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Rainbow_Shield.gif/revision/latest?cb=20150604111914&path-prefix=en"
+  },
+  {
+    "id": "griffin_shield",
+    "slug": "griffin_shield",
+    "name": "Griffin Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/griffin_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3433,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 50,
+    "resist": {},
+    "bonuses": {},
+    "defense": 38,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fc/Griffin_Shield.gif/revision/latest?cb=20170904194248&path-prefix=en"
+  },
+  {
+    "id": "bonelord_shield",
+    "slug": "bonelord_shield",
+    "name": "Bonelord Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/bonelord_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3418,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 47,
+    "resist": {},
+    "bonuses": {},
+    "defense": 37,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Bonelord_Shield.gif/revision/latest?cb=20150125152647&path-prefix=en"
+  },
+  {
+    "id": "castle_shield",
+    "slug": "castle_shield",
+    "name": "Castle Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/castle_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3435,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 49,
+    "resist": {},
+    "bonuses": {},
+    "defense": 37,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/87/Castle_Shield.gif/revision/latest?cb=20120403183411&path-prefix=en"
+  },
+  {
+    "id": "norse_shield",
+    "slug": "norse_shield",
+    "name": "Norse Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/norse_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 7460,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 41,
+    "resist": {},
+    "bonuses": {},
+    "defense": 37,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f0/Norse_Shield.gif/revision/latest?cb=20071216084128&path-prefix=en"
+  },
+  {
+    "id": "spike_shield",
+    "slug": "spike_shield",
+    "name": "Spike Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spike_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 17810,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 59,
+    "resist": {},
+    "bonuses": {},
+    "defense": 37,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6b/Spike_Shield.gif/revision/latest?cb=20121129185330&path-prefix=en"
+  },
+  {
+    "id": "ancient_shield",
+    "slug": "ancient_shield",
+    "name": "Ancient Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/ancient_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3432,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 61,
+    "resist": {},
+    "bonuses": {},
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ab/Ancient_Shield.gif/revision/latest?cb=20061111113108&path-prefix=en"
+  },
+  {
+    "id": "arboreal_tome",
+    "slug": "arboreal_tome",
+    "name": "Arboreal Tome",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/arboreal_tome.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 39154,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 23,
+    "resist": {
+      "Physical": 4,
+      "Energy": 6
+    },
+    "bonuses": {
+      "magicLevel": 5
+    },
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cc/Arboreal_Tome.gif/revision/latest?cb=20220630021508&path-prefix=en"
+  },
+  {
+    "id": "arcanomancer_folio",
+    "slug": "arcanomancer_folio",
+    "name": "Arcanomancer Folio",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/arcanomancer_folio.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 39152,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 26,
+    "resist": {
+      "Physical": 3,
+      "Fire": 8
+    },
+    "bonuses": {
+      "magicLevel": 5
+    },
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5b/Arcanomancer_Folio.gif/revision/latest?cb=20220630021449&path-prefix=en"
+  },
+  {
+    "id": "rose_shield",
+    "slug": "rose_shield",
+    "name": "Rose Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/rose_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3427,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 52,
+    "resist": {},
+    "bonuses": {},
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e3/Rose_Shield.gif/revision/latest?cb=20081212174921&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_warding",
+    "slug": "spellbook_of_warding",
+    "name": "Spellbook of Warding",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_warding.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8073,
+    "armor": 0,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 21,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/df/Spellbook_of_Warding.gif/revision/latest?cb=20171107215410&path-prefix=en"
+  },
+  {
+    "id": "tusk_shield",
+    "slug": "tusk_shield",
+    "name": "Tusk Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/tusk_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3443,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {},
+    "defense": 36,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e0/Tusk_Shield.gif/revision/latest?cb=20051201153333&path-prefix=en"
+  },
+  {
+    "id": "dwarven_shield",
+    "slug": "dwarven_shield",
+    "name": "Dwarven Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/dwarven_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3425,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 55,
+    "resist": {},
+    "bonuses": {},
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/58/Dwarven_Shield.gif/revision/latest?cb=20050531074911&path-prefix=en"
+  },
+  {
+    "id": "eldritch_folio",
+    "slug": "eldritch_folio",
+    "name": "Eldritch Folio",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/eldritch_folio.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 36672,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 28,
+    "resist": {
+      "Earth": 6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Eldritch_Folio.gif/revision/latest?cb=20210526222856&path-prefix=en"
+  },
+  {
+    "id": "eldritch_tome",
+    "slug": "eldritch_tome",
+    "name": "Eldritch Tome",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/eldritch_tome.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 36673,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 26,
+    "resist": {
+      "Fire": 6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f8/Eldritch_Tome.gif/revision/latest?cb=20210526222901&path-prefix=en"
+  },
+  {
+    "id": "salamander_shield",
+    "slug": "salamander_shield",
+    "name": "Salamander Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/salamander_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3445,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 59,
+    "resist": {},
+    "bonuses": {},
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/47/Salamander_Shield.gif/revision/latest?cb=20051201152712&path-prefix=en"
+  },
+  {
+    "id": "shoulder_plate",
+    "slug": "shoulder_plate",
+    "name": "Shoulder Plate",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/shoulder_plate.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 29420,
+    "armor": 0,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 35,
+    "resist": {
+      "Physical": 2,
+      "Earth": 6
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/32/Shoulder_Plate.gif/revision/latest?cb=20181107122359&path-prefix=en"
+  },
+  {
+    "id": "stag_scrolls",
+    "slug": "stag_scrolls",
+    "name": "Stag Scrolls",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/stag_scrolls.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 52356,
+    "armor": 0,
+    "levelRequired": 350,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 20,
+    "resist": {
+      "Physical": 2,
+      "Death": 5
+    },
+    "bonuses": {
+      "magicLevel": 5
+    },
+    "augments": "Terra Wave -> +1% critical hit chance",
+    "hands": 1,
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/06/Stag_Scrolls.gif/revision/latest?cb=20251104203710&path-prefix=en"
+  },
+  {
+    "id": "stag_spellbook",
+    "slug": "stag_spellbook",
+    "name": "Stag Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/stag_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 52355,
+    "armor": 0,
+    "levelRequired": 350,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 20,
+    "resist": {
+      "Physical": 2,
+      "Energy": 6
+    },
+    "bonuses": {
+      "magicLevel": 5
+    },
+    "augments": "Great Fire Wave -> +1% critical hit chance",
+    "hands": 1,
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/52/Stag_Spellbook.gif/revision/latest?cb=20251104203707&path-prefix=en"
+  },
+  {
+    "id": "tortoise_shield",
+    "slug": "tortoise_shield",
+    "name": "Tortoise Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/tortoise_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 6131,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 52,
+    "resist": {},
+    "bonuses": {},
+    "defense": 34,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Tortoise_Shield.gif/revision/latest?cb=20150803213527&path-prefix=en"
+  },
+  {
+    "id": "dark_shield",
+    "slug": "dark_shield",
+    "name": "Dark Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/dark_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3421,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 52,
+    "resist": {},
+    "bonuses": {},
+    "defense": 33,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/64/Dark_Shield.gif/revision/latest?cb=20170922215622&path-prefix=en"
+  },
+  {
+    "id": "depth_scutum",
+    "slug": "depth_scutum",
+    "name": "Depth Scutum",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/depth_scutum.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 13998,
+    "armor": 0,
+    "levelRequired": 120,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 30,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 33,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f4/Depth_Scutum.gif/revision/latest?cb=20111117182917&path-prefix=en"
+  },
+  {
+    "id": "scarab_shield",
+    "slug": "scarab_shield",
+    "name": "Scarab Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/scarab_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3440,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 47,
+    "resist": {},
+    "bonuses": {},
+    "defense": 33,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d1/Scarab_Shield.gif/revision/latest?cb=20050617000429&path-prefix=en"
+  },
+  {
+    "id": "the_shield_nevermourn",
+    "slug": "the_shield_nevermourn",
+    "name": "The Shield Nevermourn",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/the_shield_nevermourn.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 9401,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 52,
+    "resist": {},
+    "bonuses": {},
+    "defense": 33,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/76/The_Shield_Nevermourn.gif/revision/latest?cb=20170922215626&path-prefix=en"
+  },
+  {
+    "id": "alchemists_notepad",
+    "slug": "alchemists_notepad",
+    "name": "Alchemist's Notepad",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/alchemists_notepad.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 40594,
+    "armor": 0,
+    "levelRequired": 250,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 13,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 32,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2d/Alchemist%27s_Notepad.gif/revision/latest?cb=20221108174935&path-prefix=en"
+  },
+  {
+    "id": "lion_spellbook",
+    "slug": "lion_spellbook",
+    "name": "Lion Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/lion_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 34153,
+    "armor": 0,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 25,
+    "resist": {
+      "Physical": 3,
+      "Ice": 7
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 32,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/eb/Lion_Spellbook.gif/revision/latest?cb=20200611033716&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_lost_souls",
+    "slug": "spellbook_of_lost_souls",
+    "name": "Spellbook of Lost Souls",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_lost_souls.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8075,
+    "armor": 0,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 25.6,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 32,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/17/Spellbook_of_Lost_Souls.gif/revision/latest?cb=20080621154738&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_vigilance",
+    "slug": "spellbook_of_vigilance",
+    "name": "Spellbook of Vigilance",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_vigilance.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 16107,
+    "armor": 0,
+    "levelRequired": 130,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 27,
+    "resist": {
+      "Earth": 3,
+      "Fire": -3
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 32,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Spellbook_of_Vigilance.gif/revision/latest?cb=20120622174235&path-prefix=en"
+  },
+  {
+    "id": "umbral_master_spellbook",
+    "slug": "umbral_master_spellbook",
+    "name": "Umbral Master Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/umbral_master_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 20090,
+    "armor": 0,
+    "levelRequired": 250,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 30,
+    "resist": {
+      "Earth": 5,
+      "Fire": 5,
+      "Ice": 5,
+      "Energy": 5
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 32,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9c/Umbral_Master_Spellbook.gif/revision/latest?cb=20210102190537&path-prefix=en"
+  },
+  {
+    "id": "brain_in_a_jar",
+    "slug": "brain_in_a_jar",
+    "name": "Brain in a Jar",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/brain_in_a_jar.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 29426,
+    "armor": 0,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 27,
+    "resist": {
+      "Earth": 7
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 31,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a9/Brain_in_a_Jar.gif/revision/latest?cb=20181107123138&path-prefix=en"
+  },
+  {
+    "id": "cocoa_grimoire",
+    "slug": "cocoa_grimoire",
+    "name": "Cocoa Grimoire",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/cocoa_grimoire.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 45639,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 15,
+    "resist": {
+      "Physical": 2,
+      "Energy": 5
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "augments": "Ultimate Flame Strike -> +33% Base Damage",
+    "defense": 31,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/87/Cocoa_Grimoire.gif/revision/latest?cb=20240604133106&path-prefix=en"
+  },
+  {
+    "id": "creamy_grimoire",
+    "slug": "creamy_grimoire",
+    "name": "Creamy Grimoire",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/creamy_grimoire.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 45640,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 17,
+    "resist": {
+      "Physical": 2,
+      "Fire": 5
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "augments": "Ultimate Ice Strike -> +33% Base Damage",
+    "defense": 31,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Creamy_Grimoire.gif/revision/latest?cb=20240604133108&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_ancient_arcana",
+    "slug": "spellbook_of_ancient_arcana",
+    "name": "Spellbook of Ancient Arcana",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_ancient_arcana.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 14769,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 25,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 31,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3c/Spellbook_of_Ancient_Arcana.gif/revision/latest?cb=20150604104448&path-prefix=en"
+  },
+  {
+    "id": "arcane_ratbook",
+    "slug": "arcane_ratbook",
+    "name": "Arcane Ratbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/arcane_ratbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 55506,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "augments": "Death Echo -> +5% critical extra damage",
+    "defense": 30,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Arcane_Ratbook.gif/revision/latest?cb=20261110190404&path-prefix=en"
+  },
+  {
+    "id": "battle_shield",
+    "slug": "battle_shield",
+    "name": "Battle Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/battle_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3413,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 62,
+    "resist": {},
+    "bonuses": {},
+    "defense": 30,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e2/Battle_Shield.gif/revision/latest?cb=20080103152539&path-prefix=en"
+  },
+  {
+    "id": "verdant_ratbook",
+    "slug": "verdant_ratbook",
+    "name": "Verdant Ratbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/verdant_ratbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 55505,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "augments": "Forked Thorns -> +5% critical extra damage",
+    "defense": 30,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d9/Verdant_Ratbook.gif/revision/latest?cb=20261110190401&path-prefix=en"
+  },
+  {
+    "id": "book_of_lies",
+    "slug": "book_of_lies",
+    "name": "Book of Lies",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/book_of_lies.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 22755,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 24,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 29,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/00/Book_of_Lies.gif/revision/latest?cb=20151112183812&path-prefix=en"
+  },
+  {
+    "id": "ornamented_shield",
+    "slug": "ornamented_shield",
+    "name": "Ornamented Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/ornamented_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3424,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 67,
+    "resist": {},
+    "bonuses": {},
+    "defense": 29,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fb/Ornamented_Shield.gif/revision/latest?cb=20050615182518&path-prefix=en"
+  },
+  {
+    "id": "sentinel_shield",
+    "slug": "sentinel_shield",
+    "name": "Sentinel Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/sentinel_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3444,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 49,
+    "resist": {},
+    "bonuses": {},
+    "defense": 29,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/22/Sentinel_Shield.gif/revision/latest?cb=20051201152727&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_enlightenment",
+    "slug": "spellbook_of_enlightenment",
+    "name": "Spellbook of Enlightenment",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_enlightenment.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8072,
+    "armor": 0,
+    "levelRequired": 30,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 19.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "defense": 29,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f3/Spellbook_of_Enlightenment.gif/revision/latest?cb=20171107215409&path-prefix=en"
+  },
+  {
+    "id": "viking_shield",
+    "slug": "viking_shield",
+    "name": "Viking Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/viking_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3431,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 66,
+    "resist": {},
+    "bonuses": {},
+    "defense": 29,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Viking_Shield.gif/revision/latest?cb=20050729014126&path-prefix=en"
+  },
+  {
+    "id": "spirit_guide",
+    "slug": "spirit_guide",
+    "name": "Spirit Guide",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spirit_guide.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 29431,
+    "armor": 0,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {
+      "Energy": 6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "defense": 28,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Spirit_Guide.gif/revision/latest?cb=20181107123137&path-prefix=en"
+  },
+  {
+    "id": "steel_shield",
+    "slug": "steel_shield",
+    "name": "Steel Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/steel_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 3409,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {},
+    "defense": 28,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/17/Steel_Shield.gif/revision/latest?cb=20050614194907&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_dark_mysteries",
+    "slug": "spellbook_of_dark_mysteries",
+    "name": "Spellbook of Dark Mysteries",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_dark_mysteries.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8090,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 28.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 26,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/96/Spellbook_of_Dark_Mysteries.gif/revision/latest?cb=20080620235058&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_mind_control",
+    "slug": "spellbook_of_mind_control",
+    "name": "Spellbook of Mind Control",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_mind_control.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8074,
+    "armor": 0,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 24.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 26,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/78/Spellbook_of_Mind_Control.gif/revision/latest?cb=20171107215410&path-prefix=en"
+  },
+  {
+    "id": "umbral_spellbook",
+    "slug": "umbral_spellbook",
+    "name": "Umbral Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/umbral_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 20089,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 35,
+    "resist": {
+      "Earth": 3,
+      "Energy": 3,
+      "Fire": 3,
+      "Ice": 3
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 26,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e3/Umbral_Spellbook.gif/revision/latest?cb=20131126180118&path-prefix=en"
+  },
+  {
+    "id": "wooden_spellbook",
+    "slug": "wooden_spellbook",
+    "name": "Wooden Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/wooden_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 25699,
+    "armor": 0,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 12,
+    "resist": {
+      "Earth": 5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "defense": 26,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/07/Wooden_Spellbook.gif/revision/latest?cb=20170709101309&path-prefix=en"
+  },
+  {
+    "id": "crude_umbral_spellbook",
+    "slug": "crude_umbral_spellbook",
+    "name": "Crude Umbral Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/crude_umbral_spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 20088,
+    "armor": 0,
+    "levelRequired": 75,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 40,
+    "resist": {
+      "Fire": 2,
+      "Earth": 2,
+      "Energy": 2,
+      "Ice": 2
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "defense": 23,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/50/Crude_Umbral_Spellbook.gif/revision/latest?cb=20131126180038&path-prefix=en"
+  },
+  {
+    "id": "snake_gods_wristguard",
+    "slug": "snake_gods_wristguard",
+    "name": "Snake God's Wristguard",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/snake_gods_wristguard.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 11691,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 28,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 23,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Snake_God%27s_Wristguard.gif/revision/latest?cb=20100703022101&path-prefix=en"
+  },
+  {
+    "id": "spellbook",
+    "slug": "spellbook",
+    "name": "Spellbook",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 3059,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "defense": 23,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7e/Spellbook.gif/revision/latest?cb=20041125162005&path-prefix=en"
+  },
+  {
+    "id": "spellscroll_of_prophecies",
+    "slug": "spellscroll_of_prophecies",
+    "name": "Spellscroll of Prophecies",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellscroll_of_prophecies.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 8076,
+    "armor": 0,
+    "levelRequired": 70,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 26.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "defense": 20,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/61/Spellscroll_of_Prophecies.gif/revision/latest?cb=20171107215411&path-prefix=en"
+  },
+  {
+    "id": "meat_shield",
+    "slug": "meat_shield",
+    "name": "Meat Shield",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/meat_shield.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 9372,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "defense": 13,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5c/Meat_Shield.gif/revision/latest?cb=20090702085255&path-prefix=en"
+  },
+  {
+    "id": "spellbook_of_the_novice",
+    "slug": "spellbook_of_the_novice",
+    "name": "Spellbook of the Novice",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/spellbook_of_the_novice.png",
+    "hasSprite": false,
+    "category": "spellbook",
+    "itemId": 21400,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 14,
+    "resist": {},
+    "bonuses": {},
+    "defense": 13,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Spellbook_of_the_Novice.gif/revision/latest?cb=20140920142719&path-prefix=en"
+  },
+  {
+    "id": "shield_of_care",
+    "slug": "shield_of_care",
+    "name": "Shield of Care",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/shield_of_care.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 9380,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 17,
+    "resist": {},
+    "bonuses": {},
+    "defense": 11,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4a/Shield_of_Care.gif/revision/latest?cb=20170904194430&path-prefix=en"
+  },
+  {
+    "id": "shield_of_the_white_knight",
+    "slug": "shield_of_the_white_knight",
+    "name": "Shield of the White Knight",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/shield_of_the_white_knight.png",
+    "hasSprite": false,
+    "category": "shield",
+    "itemId": 9377,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {},
+    "defense": 11,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a5/Shield_of_the_White_Knight.gif/revision/latest?cb=20090711022300&path-prefix=en"
+  },
+  {
+    "id": "alicorn_quiver",
+    "slug": "alicorn_quiver",
+    "name": "Alicorn Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/alicorn_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 39150,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 20,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1,
+      "perfectShot": 20
+    },
+    "volume": 12,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/71/Alicorn_Quiver.gif/revision/latest?cb=20220630021527&path-prefix=en"
+  },
+  {
+    "id": "black_rat_quiver",
+    "slug": "black_rat_quiver",
+    "name": "Black Rat Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/black_rat_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55494,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d4/Black_Rat_Quiver.gif/revision/latest?cb=20261110190343&path-prefix=en"
+  },
+  {
+    "id": "blue_quiver",
+    "slug": "blue_quiver",
+    "name": "Blue Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/blue_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 35848,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17,
+    "resist": {},
+    "bonuses": {},
+    "volume": 6,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/63/Blue_Quiver.gif/revision/latest?cb=20201021022516&path-prefix=en"
+  },
+  {
+    "id": "candy_coated_quiver",
+    "slug": "candy_coated_quiver",
+    "name": "Candy-Coated Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/candy_coated_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 45644,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {
+      "Fire": 2
+    },
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/92/Candy-Coated_Quiver.gif/revision/latest?cb=20240604133115&path-prefix=en"
+  },
+  {
+    "id": "dusk_rat_quiver",
+    "slug": "dusk_rat_quiver",
+    "name": "Dusk Rat Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/dusk_rat_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55497,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b6/Dusk_Rat_Quiver.gif/revision/latest?cb=20261110190352&path-prefix=en"
+  },
+  {
+    "id": "eldritch_quiver",
+    "slug": "eldritch_quiver",
+    "name": "Eldritch Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/eldritch_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 36666,
+    "armor": 0,
+    "levelRequired": 250,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 22,
+    "resist": {},
+    "bonuses": {
+      "perfectShot": 20
+    },
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/94/Eldritch_Quiver.gif/revision/latest?cb=20210526222859&path-prefix=en"
+  },
+  {
+    "id": "jungle_quiver",
+    "slug": "jungle_quiver",
+    "name": "Jungle Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/jungle_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 35524,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c9/Jungle_Quiver.gif/revision/latest?cb=20201106172459&path-prefix=en"
+  },
+  {
+    "id": "naga_quiver",
+    "slug": "naga_quiver",
+    "name": "Naga Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/naga_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 39160,
+    "armor": 0,
+    "levelRequired": 250,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {
+      "Ice": 2
+    },
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/78/Naga_Quiver.gif/revision/latest?cb=20220621153126&path-prefix=en"
+  },
+  {
+    "id": "pearl_rat_quiver",
+    "slug": "pearl_rat_quiver",
+    "name": "Pearl Rat Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/pearl_rat_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55498,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b0/Pearl_Rat_Quiver.gif/revision/latest?cb=20261110190355&path-prefix=en"
+  },
+  {
+    "id": "quiver",
+    "slug": "quiver",
+    "name": "Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 35562,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17,
+    "resist": {},
+    "bonuses": {},
+    "volume": 6,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Quiver.gif/revision/latest?cb=20201013043620&path-prefix=en"
+  },
+  {
+    "id": "red_quiver",
+    "slug": "red_quiver",
+    "name": "Red Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/red_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 35849,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17,
+    "resist": {},
+    "bonuses": {},
+    "volume": 6,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f8/Red_Quiver.gif/revision/latest?cb=20201021022528&path-prefix=en"
+  },
+  {
+    "id": "rodent_quiver",
+    "slug": "rodent_quiver",
+    "name": "Rodent Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/rodent_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55750,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 18.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 6,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e9/Rodent_Quiver.gif/revision/latest?cb=20261110190511&path-prefix=en"
+  },
+  {
+    "id": "soil_rat_quiver",
+    "slug": "soil_rat_quiver",
+    "name": "Soil Rat Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/soil_rat_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55495,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Soil_Rat_Quiver.gif/revision/latest?cb=20261110190346&path-prefix=en"
+  },
+  {
+    "id": "verdant_rat_quiver",
+    "slug": "verdant_rat_quiver",
+    "name": "Verdant Rat Quiver",
+    "slot": "shield",
+    "spritePath": "/equipment/shields/verdant_rat_quiver.png",
+    "hasSprite": false,
+    "category": "quiver",
+    "itemId": 55496,
+    "armor": 0,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 17.5,
+    "resist": {},
+    "bonuses": {},
+    "volume": 8,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cf/Verdant_Rat_Quiver.gif/revision/latest?cb=20261110190349&path-prefix=en"
+  }
+]

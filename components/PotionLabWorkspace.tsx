@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   Palette,
   PanelLeft,
+  Settings as SettingsIcon,
   Shield,
   ShieldCheck,
   Swords,
@@ -71,6 +72,7 @@ import { EquipmentBuilder } from '@/components/EquipmentBuilder';
 import { HuntEvaluator } from '@/components/HuntEvaluator';
 import { RealReportsHub } from '@/components/RealReportsHub';
 import { CalculationSources } from '@/components/CalculationSources';
+import { SettingsView } from '@/components/SettingsView';
 import { AdminPanel } from '@/components/AdminPanel';
 import {
   COMBAT_ROTATION_DRAFT_EVENT,
@@ -211,7 +213,8 @@ const NAV_CONFIG: Array<{
     | 'navEquipment'
     | 'navHunt'
     | 'navReports'
-    | 'navSources';
+    | 'navSources'
+    | 'navSettings';
   mobileLabelKey:
     | 'navHome'
     | 'navSupplies'
@@ -219,7 +222,8 @@ const NAV_CONFIG: Array<{
     | 'navEquipmentMobile'
     | 'navHuntMobile'
     | 'navReportsMobile'
-    | 'navSources';
+    | 'navSources'
+    | 'navSettings';
   topTitleKey:
     | 'topHub'
     | 'topSupplies'
@@ -227,7 +231,8 @@ const NAV_CONFIG: Array<{
     | 'topEquipment'
     | 'topHunt'
     | 'topReports'
-    | 'topSources';
+    | 'topSources'
+    | 'topSettings';
   Icon: typeof Home;
 }> = [
   {
@@ -278,6 +283,13 @@ const NAV_CONFIG: Array<{
     mobileLabelKey: 'navSources',
     topTitleKey: 'topSources',
     Icon: BookOpen,
+  },
+  {
+    id: 'settings',
+    labelKey: 'navSettings',
+    mobileLabelKey: 'navSettings',
+    topTitleKey: 'topSettings',
+    Icon: SettingsIcon,
   },
 ];
 
@@ -1582,7 +1594,10 @@ export function PotionLabWorkspace() {
   const mobileNavItems = useMemo(
     () =>
       navItems.filter(
-        (item) => item.id !== 'sources' && item.id !== 'admin',
+        (item) =>
+          item.id !== 'sources' &&
+          item.id !== 'settings' &&
+          item.id !== 'admin',
       ),
     [navItems],
   );
@@ -2079,6 +2094,26 @@ export function PotionLabWorkspace() {
                 )}
               </div>
 
+              {/* Mobile Settings Button */}
+              <button
+                type="button"
+                aria-label={dict.shell.navSettings}
+                aria-current={safeActiveSection === 'settings' ? 'page' : undefined}
+                onClick={() => {
+                  setIsMobileLangOpen(false);
+                  setIsMobileThemeOpen(false);
+                  setIsMobileAccountOpen(false);
+                  handleNavigate('settings');
+                }}
+                className={`inline-flex items-center justify-center w-[44px] h-[44px] rounded-lg border cursor-pointer transition-colors ${
+                  safeActiveSection === 'settings'
+                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)]'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] text-[var(--thl-text)]'
+                }`}
+              >
+                <SettingsIcon className="w-5 h-5" aria-hidden="true" />
+              </button>
+
               {/* Mobile Active Profile & Account Menu */}
               <div className="relative" ref={mobileAccountRef}>
                 <button
@@ -2568,6 +2603,17 @@ export function PotionLabWorkspace() {
                   onDeleteReport={handleDeleteRealReport}
                   onApplyToHunt={handleApplyReportToHunt}
                   onApplyCombatSuggestion={handleApplyCombatSuggestion}
+                />
+              ) : safeActiveSection === 'settings' ? (
+                <SettingsView
+                  uiPrefs={uiPrefs}
+                  onUpdateUiPrefs={updateUiPrefs}
+                  onSelectServer={handleSelectServer}
+                  onChangeLocale={handleChangeLocale}
+                  plan={plan}
+                  isSignedIn={Boolean(user)}
+                  onOpenPlans={() => setIsPlansModalOpen(true)}
+                  onNavigate={handleNavigate}
                 />
               ) : safeActiveSection === 'admin' && isAdmin && user ? (
                 <AdminPanel

@@ -20,6 +20,12 @@ export default function createNextConfig(phase: string): NextConfig {
           port: '',
           pathname: '/**', // This allows any path under the hostname
         },
+        {
+          protocol: 'https',
+          hostname: 'static.wikia.nocookie.net',
+          port: '',
+          pathname: '/**',
+        },
       ],
     },
     output: 'standalone',

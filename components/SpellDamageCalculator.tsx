@@ -69,6 +69,7 @@ import {
   type CombatRotationDraft,
 } from '@/lib/realReports';
 import { formatGpCompact } from '@/lib/potions';
+import { useUserSettings } from '@/hooks/useUserSettings';
 
 interface SpellDamageCalculatorProps {
   potions: PotionItem[];
@@ -205,6 +206,7 @@ export function SpellDamageCalculator({
   onRequireAuth,
 }: SpellDamageCalculatorProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const { settings: userSettings } = useUserSettings();
   const isRubinOt = serverPreset === 'rubinot';
   const [sortBy, setSortBy] = useState<SpellSortKey>('dps-desc');
   const [mobileTab, setMobileTab] = useState<MobileSimTab>('attributes');
@@ -228,7 +230,7 @@ export function SpellDamageCalculator({
           typeof parsed.humanDelaySec === 'number' &&
           Number.isFinite(parsed.humanDelaySec)
             ? Math.max(0, Math.min(5, parsed.humanDelaySec))
-            : 0,
+            : userSettings.defaultRtcHumanDelaySec,
         creaturePresetId:
           typeof parsed.creaturePresetId === 'string'
             ? parsed.creaturePresetId.slice(0, 60)
@@ -244,10 +246,11 @@ export function SpellDamageCalculator({
     } catch {
       return null;
     }
-  }, [rawDraftJson, stats.vocation]);
+  }, [rawDraftJson, stats.vocation, userSettings.defaultRtcHumanDelaySec]);
 
   const rotationMode: RotationMode = activeDraft?.rotationMode ?? 'rtc';
-  const humanDelaySec = activeDraft?.humanDelaySec ?? 0;
+  const humanDelaySec =
+    activeDraft?.humanDelaySec ?? userSettings.defaultRtcHumanDelaySec;
   const selectedPresetId = activeDraft?.creaturePresetId ?? '';
   const manualRtcState = activeDraft?.manualRtcState ?? null;
 

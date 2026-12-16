@@ -10,8 +10,64 @@ interface State {
   hasError: boolean;
 }
 
+function isExternalExtensionDisconnectError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const candidate = err as {
+    code?: unknown;
+    message?: unknown;
+    name?: unknown;
+    stack?: unknown;
+  };
+  const stack = typeof candidate.stack === 'string' ? candidate.stack : '';
+  const message =
+    typeof candidate.message === 'string' ? candidate.message : '';
+  if (stack.includes('chrome-extension://')) {
+    return true;
+  }
+  if (
+    candidate.code === 4900 &&
+    message === 'Message channel disconnected'
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export class AppErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false };
+
+  private handleWindowError = (event: ErrorEvent) => {
+    if (
+      event.filename?.startsWith('chrome-extension://') ||
+      isExternalExtensionDisconnectError(event.error)
+    ) {
+      event.preventDefault();
+    }
+  };
+
+  private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+    if (isExternalExtensionDisconnectError(event.reason)) {
+      event.preventDefault();
+    }
+  };
+
+  componentDidMount() {
+    window.addEventListener('error', this.handleWindowError, true);
+    window.addEventListener(
+      'unhandledrejection',
+      this.handleUnhandledRejection,
+      true,
+    );
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('error', this.handleWindowError, true);
+    window.removeEventListener(
+      'unhandledrejection',
+      this.handleUnhandledRejection,
+      true,
+    );
+  }
 
   static getDerivedStateFromError(): State {
     return { hasError: true };

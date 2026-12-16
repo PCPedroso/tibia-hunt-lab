@@ -1,5 +1,20 @@
+import amuletsCatalogRaw from '@/data/equipment/amulets.json';
+import ammoCatalogRaw from '@/data/equipment/ammo.json';
+import armorsCatalogRaw from '@/data/equipment/armors.json';
+import backpacksCatalogRaw from '@/data/equipment/backpacks.json';
+import bootsCatalogRaw from '@/data/equipment/boots.json';
 import helmetsCatalogRaw from '@/data/equipment/helmets.json';
-import type { CharacterCombatStats, SpellElement, VocationId } from '@/lib/spells';
+import legsCatalogRaw from '@/data/equipment/legs.json';
+import ringsCatalogRaw from '@/data/equipment/rings.json';
+import shieldsCatalogRaw from '@/data/equipment/shields.json';
+import weaponsCatalogRaw from '@/data/equipment/weapons.json';
+import type {
+  CharacterCombatStats,
+  ElementalWeaponType,
+  KnightWeaponMode,
+  SpellElement,
+  VocationId,
+} from '@/lib/spells';
 
 export type EquipmentSlotId =
   | 'amulet'
@@ -24,6 +39,21 @@ export type EquipmentElement =
   | 'LifeDrain'
   | 'ManaDrain';
 
+export type WeaponCategory =
+  | 'sword'
+  | 'axe'
+  | 'club'
+  | 'fist'
+  | 'bow'
+  | 'crossbow'
+  | 'throwing'
+  | 'rod'
+  | 'wand';
+
+export type ShieldCategory = 'shield' | 'spellbook' | 'quiver';
+
+export type EquipmentItemCategory = WeaponCategory | ShieldCategory | 'ammo' | 'trinket';
+
 export interface EquipmentStatBonuses {
   magicLevel?: number;
   meleeSkill?: number;
@@ -39,6 +69,7 @@ export interface EquipmentStatBonuses {
   lifeLeechPct?: number;
   speed?: number;
   damageReflection?: number;
+  perfectShot?: number;
 }
 
 export interface EquipmentItem {
@@ -47,6 +78,9 @@ export interface EquipmentItem {
   name: string;
   slot: EquipmentSlotId;
   spritePath: string;
+  hasSprite?: boolean;
+  originalSpriteUrl?: string;
+  category?: EquipmentItemCategory;
   itemId?: number;
   armor: number;
   levelRequired: number;
@@ -57,6 +91,21 @@ export interface EquipmentItem {
   resist: Partial<Record<EquipmentElement, number>>;
   bonuses: EquipmentStatBonuses;
   augments?: string;
+  hands?: 1 | 2;
+  attackPhysical?: number;
+  attackElement?: number;
+  attackElementType?: Exclude<SpellElement, 'Physical'>;
+  atkMod?: number;
+  hitMod?: number;
+  damageRange?: string;
+  damageElement?: Exclude<SpellElement, 'Physical'>;
+  defense?: number;
+  defenseMod?: number;
+  range?: number;
+  volume?: number;
+  durationSeconds?: number;
+  charges?: number;
+  defaultCostGp?: number;
   wikiMatched?: boolean;
 }
 
@@ -69,6 +118,7 @@ export type ImbuementTypeId =
   | 'epiphany'
   | 'chop'
   | 'slash'
+  | 'bash'
   | 'precision'
   | 'blockade'
   | 'dragon_hide'
@@ -98,6 +148,7 @@ export interface ImbuementOption {
     | 'magicLevel'
     | 'axeSkill'
     | 'swordSkill'
+    | 'clubSkill'
     | 'distanceSkill'
     | 'shielding'
     | 'resist_Fire'
@@ -135,19 +186,34 @@ export interface AppliedEquipmentBonuses {
   distanceBonus: number;
   critChanceBonusPct: number;
   critExtraDmgBonusPct: number;
+  weaponAttackApplied?: number;
+  previousWeaponAttack?: number;
+  previousKnightWeaponMode?: KnightWeaponMode;
+  previousKnightWeaponElement?: ElementalWeaponType;
 }
 
 export interface CharacterEquipmentLoadout {
   slots: Partial<Record<EquipmentSlotId, EquippedSlotState>>;
   baseline: SupplementalGearBaseline;
+  slotCustomCostGp?: Partial<Record<'ring' | 'amulet', number>>;
   appliedBonuses?: AppliedEquipmentBonuses;
   updatedAtMs: number;
+}
+
+export interface ConsumableSlotCostItem {
+  slot: 'ring' | 'amulet';
+  itemName: string;
+  unitKind: 'duration' | 'charges';
+  costGpPerUnit: number;
+  unitsPerHour: number;
+  costPerHourGp: number;
 }
 
 export interface EquipmentAggregateStats {
   equippedCount: number;
   totalArmor: number;
   totalWeightOz: number;
+  backpackVolume: number;
   magicLevelBonus: number;
   swordBonus: number;
   axeBonus: number;
@@ -165,6 +231,14 @@ export interface EquipmentAggregateStats {
   momentumChancePct: number;
   ruseChancePct: number;
   onslaughtChancePct: number;
+  transcendenceChancePct: number;
+  weaponAttackTotal: number;
+  weaponElement: ElementalWeaponType | null;
+  weaponMode: KnightWeaponMode;
+  weaponCategory?: WeaponCategory;
+  weaponHands?: 1 | 2;
+  consumableHourlyCostGp: number;
+  consumableBreakdown: ConsumableSlotCostItem[];
   resistPct: Record<EquipmentElement, number>;
 }
 
@@ -208,16 +282,16 @@ export interface EquipmentSlotDefinition {
 }
 
 export const EQUIPMENT_SLOT_DEFINITIONS: EquipmentSlotDefinition[] = [
-  { id: 'amulet', iconSrc: '/equipment/slots/amulet.png', paperdollCol: 1, paperdollRow: 1, hasCatalog: false },
+  { id: 'amulet', iconSrc: '/equipment/slots/amulet.png', paperdollCol: 1, paperdollRow: 1, hasCatalog: true },
   { id: 'helmet', iconSrc: '/equipment/slots/helmet.png', paperdollCol: 2, paperdollRow: 1, hasCatalog: true },
-  { id: 'backpack', iconSrc: '/equipment/slots/backpack.png', paperdollCol: 3, paperdollRow: 1, hasCatalog: false },
-  { id: 'weapon', iconSrc: '/equipment/slots/weapon.png', paperdollCol: 1, paperdollRow: 2, hasCatalog: false },
-  { id: 'armor', iconSrc: '/equipment/slots/armor.png', paperdollCol: 2, paperdollRow: 2, hasCatalog: false },
-  { id: 'shield', iconSrc: '/equipment/slots/shield.png', paperdollCol: 3, paperdollRow: 2, hasCatalog: false },
-  { id: 'ring', iconSrc: '/equipment/slots/ring.png', paperdollCol: 1, paperdollRow: 3, hasCatalog: false },
-  { id: 'legs', iconSrc: '/equipment/slots/legs.png', paperdollCol: 2, paperdollRow: 3, hasCatalog: false },
-  { id: 'ammo', iconSrc: '/equipment/slots/ammo.png', paperdollCol: 3, paperdollRow: 3, hasCatalog: false },
-  { id: 'boots', iconSrc: '/equipment/slots/boots.png', paperdollCol: 2, paperdollRow: 4, hasCatalog: false },
+  { id: 'backpack', iconSrc: '/equipment/slots/backpack.png', paperdollCol: 3, paperdollRow: 1, hasCatalog: true },
+  { id: 'weapon', iconSrc: '/equipment/slots/weapon.png', paperdollCol: 1, paperdollRow: 2, hasCatalog: true },
+  { id: 'armor', iconSrc: '/equipment/slots/armor.png', paperdollCol: 2, paperdollRow: 2, hasCatalog: true },
+  { id: 'shield', iconSrc: '/equipment/slots/shield.png', paperdollCol: 3, paperdollRow: 2, hasCatalog: true },
+  { id: 'ring', iconSrc: '/equipment/slots/ring.png', paperdollCol: 1, paperdollRow: 3, hasCatalog: true },
+  { id: 'legs', iconSrc: '/equipment/slots/legs.png', paperdollCol: 2, paperdollRow: 3, hasCatalog: true },
+  { id: 'ammo', iconSrc: '/equipment/slots/ammo.png', paperdollCol: 3, paperdollRow: 3, hasCatalog: true },
+  { id: 'boots', iconSrc: '/equipment/slots/boots.png', paperdollCol: 2, paperdollRow: 4, hasCatalog: true },
 ];
 
 export const DEFAULT_SUPPLEMENTAL_BASELINE: SupplementalGearBaseline = {
@@ -290,6 +364,15 @@ export const IMBUEMENT_CATALOG: ImbuementOption[] = [
     valuesByTier: { 1: 1, 2: 2, 3: 4 },
     unit: 'Skill',
     statKey: 'swordSkill',
+  },
+  {
+    id: 'bash',
+    name: 'Bash (Club Fighting)',
+    category: 'skill',
+    slots: ['helmet', 'weapon'],
+    valuesByTier: { 1: 1, 2: 2, 3: 4 },
+    unit: 'Skill',
+    statKey: 'clubSkill',
   },
   {
     id: 'precision',
@@ -401,39 +484,191 @@ export const IMBUEMENT_CATALOG: ImbuementOption[] = [
   },
 ];
 
+export const AMULET_CATALOG: EquipmentItem[] = amuletsCatalogRaw as EquipmentItem[];
 export const HELMET_CATALOG: EquipmentItem[] = helmetsCatalogRaw as EquipmentItem[];
+export const BACKPACK_CATALOG: EquipmentItem[] = backpacksCatalogRaw as EquipmentItem[];
+export const WEAPON_CATALOG: EquipmentItem[] = weaponsCatalogRaw as EquipmentItem[];
+export const ARMOR_CATALOG: EquipmentItem[] = armorsCatalogRaw as EquipmentItem[];
+export const SHIELD_CATALOG: EquipmentItem[] = shieldsCatalogRaw as EquipmentItem[];
+export const RING_CATALOG: EquipmentItem[] = ringsCatalogRaw as EquipmentItem[];
+export const LEGS_CATALOG: EquipmentItem[] = legsCatalogRaw as EquipmentItem[];
+export const AMMO_CATALOG: EquipmentItem[] = ammoCatalogRaw as EquipmentItem[];
+export const BOOTS_CATALOG: EquipmentItem[] = bootsCatalogRaw as EquipmentItem[];
 
 export const EQUIPMENT_CATALOG_BY_SLOT: Record<EquipmentSlotId, EquipmentItem[]> = {
-  amulet: [],
+  amulet: AMULET_CATALOG,
   helmet: HELMET_CATALOG,
-  backpack: [],
-  weapon: [],
-  armor: [],
-  shield: [],
-  ring: [],
-  legs: [],
-  ammo: [],
-  boots: [],
+  backpack: BACKPACK_CATALOG,
+  weapon: WEAPON_CATALOG,
+  armor: ARMOR_CATALOG,
+  shield: SHIELD_CATALOG,
+  ring: RING_CATALOG,
+  legs: LEGS_CATALOG,
+  ammo: AMMO_CATALOG,
+  boots: BOOTS_CATALOG,
 };
 
 const EQUIPMENT_BY_SLOT_AND_ID: Record<EquipmentSlotId, Map<string, EquipmentItem>> = {
-  amulet: new Map(),
+  amulet: new Map(AMULET_CATALOG.map((item) => [item.id, item])),
   helmet: new Map(HELMET_CATALOG.map((item) => [item.id, item])),
-  backpack: new Map(),
-  weapon: new Map(),
-  armor: new Map(),
-  shield: new Map(),
-  ring: new Map(),
-  legs: new Map(),
-  ammo: new Map(),
-  boots: new Map(),
+  backpack: new Map(BACKPACK_CATALOG.map((item) => [item.id, item])),
+  weapon: new Map(WEAPON_CATALOG.map((item) => [item.id, item])),
+  armor: new Map(ARMOR_CATALOG.map((item) => [item.id, item])),
+  shield: new Map(SHIELD_CATALOG.map((item) => [item.id, item])),
+  ring: new Map(RING_CATALOG.map((item) => [item.id, item])),
+  legs: new Map(LEGS_CATALOG.map((item) => [item.id, item])),
+  ammo: new Map(AMMO_CATALOG.map((item) => [item.id, item])),
+  boots: new Map(BOOTS_CATALOG.map((item) => [item.id, item])),
 };
+
+const SLOT_ICON_BY_ID: Record<EquipmentSlotId, string> = Object.fromEntries(
+  EQUIPMENT_SLOT_DEFINITIONS.map((d) => [d.id, d.iconSrc]),
+) as Record<EquipmentSlotId, string>;
 
 export function getEquipmentItem(
   slot: EquipmentSlotId,
   itemId: string,
 ): EquipmentItem | null {
   return EQUIPMENT_BY_SLOT_AND_ID[slot].get(itemId) ?? null;
+}
+
+export function isEquipmentSpritePending(
+  item: EquipmentItem | null | undefined,
+): boolean {
+  return Boolean(item && item.hasSprite === false);
+}
+
+export function shouldShowSpritePendingBadge(
+  item: EquipmentItem | null | undefined,
+  spriteStyle: 'custom' | 'tibia' = 'custom',
+): boolean {
+  if (!item) return false;
+  if (spriteStyle === 'tibia' && item.originalSpriteUrl) {
+    return false;
+  }
+  return item.hasSprite === false;
+}
+
+export function resolveEquipmentSpriteSrc(
+  item: EquipmentItem | null | undefined,
+  slot: EquipmentSlotId,
+  spriteStyle: 'custom' | 'tibia' = 'custom',
+): string {
+  if (!item) {
+    return SLOT_ICON_BY_ID[slot];
+  }
+  if (spriteStyle === 'tibia') {
+    if (item.originalSpriteUrl) {
+      return item.originalSpriteUrl;
+    }
+    if (item.hasSprite !== false) {
+      return item.spritePath;
+    }
+    return SLOT_ICON_BY_ID[slot];
+  }
+  if (item.hasSprite !== false) {
+    return item.spritePath;
+  }
+  if (item.originalSpriteUrl) {
+    return item.originalSpriteUrl;
+  }
+  return SLOT_ICON_BY_ID[slot];
+}
+
+export function getSlotFallbackIconSrc(slot: EquipmentSlotId): string {
+  return SLOT_ICON_BY_ID[slot];
+}
+
+export function canEquipShieldWithWeapon(
+  weaponItem: EquipmentItem | null,
+  shieldItem: EquipmentItem | null,
+): boolean {
+  if (!weaponItem || weaponItem.hands !== 2) return true;
+  if (weaponItem.category === 'bow' || weaponItem.category === 'crossbow') {
+    return !shieldItem || shieldItem.category === 'quiver';
+  }
+  return false;
+}
+
+export function getShieldSlotCompatibility(loadout: CharacterEquipmentLoadout): {
+  blocked: boolean;
+  quiverOnly: boolean;
+  blockingWeaponName?: string;
+} {
+  const weaponId = loadout.slots.weapon?.itemId;
+  const weapon = weaponId ? getEquipmentItem('weapon', weaponId) : null;
+  if (!weapon || weapon.hands !== 2) {
+    return { blocked: false, quiverOnly: false };
+  }
+  if (weapon.category === 'bow' || weapon.category === 'crossbow') {
+    return { blocked: false, quiverOnly: true, blockingWeaponName: weapon.name };
+  }
+  return { blocked: true, quiverOnly: false, blockingWeaponName: weapon.name };
+}
+
+export function getAmmoCompatibilityStatus(loadout: CharacterEquipmentLoadout): {
+  status: 'ok' | 'missing-ammo' | 'mismatch-bow-bolt' | 'mismatch-crossbow-arrow';
+  weaponName?: string;
+} {
+  const weaponId = loadout.slots.weapon?.itemId;
+  const weapon = weaponId ? getEquipmentItem('weapon', weaponId) : null;
+  if (!weapon || (weapon.category !== 'bow' && weapon.category !== 'crossbow')) {
+    return { status: 'ok' };
+  }
+  const ammoId = loadout.slots.ammo?.itemId;
+  const ammo = ammoId ? getEquipmentItem('ammo', ammoId) : null;
+  if (!ammo || ammo.category !== 'ammo') {
+    return { status: 'missing-ammo', weaponName: weapon.name };
+  }
+  const lower = ammo.name.toLowerCase();
+  if (weapon.category === 'bow' && lower.includes('bolt')) {
+    return { status: 'mismatch-bow-bolt', weaponName: weapon.name };
+  }
+  if (weapon.category === 'crossbow' && lower.includes('arrow')) {
+    return { status: 'mismatch-crossbow-arrow', weaponName: weapon.name };
+  }
+  return { status: 'ok', weaponName: weapon.name };
+}
+
+export function equipItemOnLoadout(
+  prev: CharacterEquipmentLoadout,
+  slotId: EquipmentSlotId,
+  item: EquipmentItem,
+): CharacterEquipmentLoadout {
+  const currentWeapon = prev.slots.weapon?.itemId
+    ? getEquipmentItem('weapon', prev.slots.weapon.itemId)
+    : null;
+  if (slotId === 'shield' && !canEquipShieldWithWeapon(currentWeapon, item)) {
+    return prev;
+  }
+
+  const existing = prev.slots[slotId];
+  const maxTier = getMaxForgeTierForClass(item.upgradeClass);
+  const keptTier = existing ? Math.min(maxTier, existing.tier) : 0;
+  const keptImbs = existing ? existing.imbuements.slice(0, item.imbueSlots) : [];
+
+  const nextSlots: Partial<Record<EquipmentSlotId, EquippedSlotState>> = {
+    ...prev.slots,
+    [slotId]: {
+      itemId: item.id,
+      tier: keptTier,
+      imbuements: keptImbs,
+    },
+  };
+
+  if (slotId === 'weapon') {
+    const equippedShield = nextSlots.shield?.itemId
+      ? getEquipmentItem('shield', nextSlots.shield.itemId)
+      : null;
+    if (equippedShield && !canEquipShieldWithWeapon(item, equippedShield)) {
+      delete nextSlots.shield;
+    }
+  }
+
+  return {
+    ...prev,
+    slots: nextSlots,
+  };
 }
 
 export function getMaxForgeTierForClass(upgradeClass: number): number {
@@ -498,6 +733,63 @@ export function combineMultiplicativeProtection(valuesPct: number[]): number {
   return Number(combined.toFixed(2));
 }
 
+const ELEMENTAL_WEAPON_TYPES: ReadonlySet<string> = new Set([
+  'Fire',
+  'Ice',
+  'Energy',
+  'Earth',
+  'Death',
+]);
+
+function toElementalWeaponType(
+  raw: string | undefined,
+): ElementalWeaponType | null {
+  if (!raw || !ELEMENTAL_WEAPON_TYPES.has(raw)) return null;
+  return raw as ElementalWeaponType;
+}
+
+export function computeConsumableSlotHourlyCost(
+  slot: 'ring' | 'amulet',
+  item: EquipmentItem | null,
+  customCostGp?: number,
+): ConsumableSlotCostItem | null {
+  if (!item) return null;
+  const costGpPerUnit = Math.max(
+    0,
+    Math.round(
+      typeof customCostGp === 'number' && Number.isFinite(customCostGp)
+        ? customCostGp
+        : item.defaultCostGp ?? 0,
+    ),
+  );
+  if (item.durationSeconds && item.durationSeconds > 0) {
+    const unitsPerHour = Number((3600 / item.durationSeconds).toFixed(2));
+    return {
+      slot,
+      itemName: item.name,
+      unitKind: 'duration',
+      costGpPerUnit,
+      unitsPerHour,
+      costPerHourGp: Math.round(unitsPerHour * costGpPerUnit),
+    };
+  }
+  if (item.charges && item.charges > 0) {
+    // High-charge hunt necklaces (250-750 charges) typically last ~1.5-2h (~360 hits/h);
+    // short emergency items (5-50 charges) estimate ~30 procs/h when tracked actively.
+    const estimatedProcsPerHour = item.charges >= 200 ? 360 : 30;
+    const unitsPerHour = Number((estimatedProcsPerHour / item.charges).toFixed(2));
+    return {
+      slot,
+      itemName: item.name,
+      unitKind: 'charges',
+      costGpPerUnit,
+      unitsPerHour,
+      costPerHourGp: Math.round(unitsPerHour * costGpPerUnit),
+    };
+  }
+  return null;
+}
+
 export function computeEquipmentAggregateStats(
   loadout: CharacterEquipmentLoadout,
 ): EquipmentAggregateStats {
@@ -516,6 +808,7 @@ export function computeEquipmentAggregateStats(
   let equippedCount = 0;
   let totalArmor = Math.max(0, loadout.baseline.extraArmor || 0);
   let totalWeightOz = Math.max(0, loadout.baseline.extraWeightOz || 0);
+  let backpackVolume = 0;
   let magicLevelBonus = 0;
   let swordBonus = 0;
   let axeBonus = 0;
@@ -532,6 +825,7 @@ export function computeEquipmentAggregateStats(
   let momentumChancePct = 0;
   let ruseChancePct = 0;
   let onslaughtChancePct = 0;
+  let transcendenceChancePct = 0;
 
   if (loadout.baseline.extraPhysicalPct) {
     resistSources.Physical.push(loadout.baseline.extraPhysicalPct);
@@ -544,12 +838,34 @@ export function computeEquipmentAggregateStats(
   }
 
   const imbMap = new Map(IMBUEMENT_CATALOG.map((i) => [i.id, i]));
+  let equippedWeapon: EquipmentItem | null = null;
+  let equippedAmmo: EquipmentItem | null = null;
+  const consumableBreakdown: ConsumableSlotCostItem[] = [];
 
   for (const def of EQUIPMENT_SLOT_DEFINITIONS) {
     const equipped = loadout.slots[def.id];
     if (!equipped?.itemId) continue;
     const item = getEquipmentItem(def.id, equipped.itemId);
     if (!item) continue;
+
+    if (def.id === 'weapon') equippedWeapon = item;
+    if (def.id === 'ammo') equippedAmmo = item;
+    if (def.id === 'backpack') {
+      backpackVolume += item.volume ?? 0;
+    }
+    if (def.id === 'shield' && item.category === 'quiver') {
+      backpackVolume += item.volume ?? 0;
+    }
+    if (def.id === 'ring' || def.id === 'amulet') {
+      const consumable = computeConsumableSlotHourlyCost(
+        def.id,
+        item,
+        loadout.slotCustomCostGp?.[def.id],
+      );
+      if (consumable) {
+        consumableBreakdown.push(consumable);
+      }
+    }
 
     equippedCount += 1;
     totalArmor += item.armor || 0;
@@ -582,6 +898,7 @@ export function computeEquipmentAggregateStats(
       if (def.id === 'helmet') momentumChancePct += forgeChance;
       if (def.id === 'armor') ruseChancePct += forgeChance;
       if (def.id === 'weapon') onslaughtChancePct += forgeChance;
+      if (def.id === 'legs') transcendenceChancePct += forgeChance;
     }
 
     const activeImbs = (equipped.imbuements ?? []).slice(0, item.imbueSlots);
@@ -592,6 +909,7 @@ export function computeEquipmentAggregateStats(
       if (opt.statKey === 'magicLevel') magicLevelBonus += val;
       else if (opt.statKey === 'axeSkill') axeBonus += val;
       else if (opt.statKey === 'swordSkill') swordBonus += val;
+      else if (opt.statKey === 'clubSkill') clubBonus += val;
       else if (opt.statKey === 'distanceSkill') distanceBonus += val;
       else if (opt.statKey === 'shielding') shieldingBonus += val;
       else if (opt.statKey === 'manaLeechPct') manaLeechPct += val;
@@ -613,12 +931,67 @@ export function computeEquipmentAggregateStats(
     resistPct[el] = combineMultiplicativeProtection(resistSources[el]);
   }
 
-  const effectiveMeleeBonusForKnight = Math.max(swordBonus, axeBonus, clubBonus);
+  const effectiveMeleeBonusForKnight =
+    equippedWeapon?.category === 'sword'
+      ? swordBonus
+      : equippedWeapon?.category === 'axe'
+        ? axeBonus
+        : equippedWeapon?.category === 'club'
+          ? clubBonus
+          : Math.max(swordBonus, axeBonus, clubBonus);
+
+  let weaponAttackTotal = 0;
+  let weaponElement: ElementalWeaponType | null = null;
+  let weaponMode: KnightWeaponMode = 'physical';
+  let weaponCategory: WeaponCategory | undefined;
+  let weaponHands: 1 | 2 | undefined;
+
+  if (equippedWeapon) {
+    const cat = equippedWeapon.category;
+    if (
+      cat === 'sword' ||
+      cat === 'axe' ||
+      cat === 'club' ||
+      cat === 'fist' ||
+      cat === 'bow' ||
+      cat === 'crossbow' ||
+      cat === 'throwing' ||
+      cat === 'rod' ||
+      cat === 'wand'
+    ) {
+      weaponCategory = cat;
+    }
+    weaponHands = equippedWeapon.hands;
+
+    if (cat === 'bow' || cat === 'crossbow') {
+      const ammoAtk =
+        equippedAmmo && equippedAmmo.category === 'ammo'
+          ? (equippedAmmo.attackPhysical ?? 0) + (equippedAmmo.attackElement ?? 0)
+          : 0;
+      if (ammoAtk > 0) {
+        weaponAttackTotal = ammoAtk + (equippedWeapon.atkMod ?? 0);
+      }
+    } else if (cat !== 'rod' && cat !== 'wand') {
+      weaponAttackTotal =
+        (equippedWeapon.attackPhysical ?? 0) + (equippedWeapon.attackElement ?? 0);
+      const elem = toElementalWeaponType(equippedWeapon.attackElementType);
+      if (elem && (equippedWeapon.attackElement ?? 0) > 0) {
+        weaponElement = elem;
+        weaponMode = 'elemental-100';
+      }
+    }
+  }
+
+  const consumableHourlyCostGp = consumableBreakdown.reduce(
+    (sum, item) => sum + item.costPerHourGp,
+    0,
+  );
 
   return {
     equippedCount,
     totalArmor,
     totalWeightOz: Number(totalWeightOz.toFixed(2)),
+    backpackVolume,
     magicLevelBonus,
     swordBonus,
     axeBonus,
@@ -636,6 +1009,14 @@ export function computeEquipmentAggregateStats(
     momentumChancePct: Number(momentumChancePct.toFixed(2)),
     ruseChancePct: Number(ruseChancePct.toFixed(2)),
     onslaughtChancePct: Number(onslaughtChancePct.toFixed(2)),
+    transcendenceChancePct: Number(transcendenceChancePct.toFixed(2)),
+    weaponAttackTotal,
+    weaponElement,
+    weaponMode,
+    ...(weaponCategory ? { weaponCategory } : {}),
+    ...(weaponHands ? { weaponHands } : {}),
+    consumableHourlyCostGp,
+    consumableBreakdown,
     resistPct,
   };
 }
@@ -778,6 +1159,15 @@ export function applyEquipmentBonusesToCombatStats(
       Number((baseCombatStats.critExtraDmgPct + aggregate.critExtraDmgBonusPct).toFixed(1)),
     );
   }
+  if (aggregate.weaponAttackTotal > 0) {
+    next.weaponAttack = aggregate.weaponAttackTotal;
+    if (baseCombatStats.vocation === 'ek' || baseCombatStats.vocation === 'em') {
+      next.knightWeaponMode = aggregate.weaponMode;
+      if (aggregate.weaponElement) {
+        next.knightWeaponElement = aggregate.weaponElement;
+      }
+    }
+  }
 
   return next;
 }
@@ -785,6 +1175,10 @@ export function applyEquipmentBonusesToCombatStats(
 export function buildAppliedEquipmentBonuses(
   vocation: VocationId,
   aggregate: EquipmentAggregateStats,
+  previousStatsSnapshot?: Pick<
+    CharacterCombatStats,
+    'weaponAttack' | 'knightWeaponMode' | 'knightWeaponElement'
+  >,
 ): AppliedEquipmentBonuses {
   return {
     magicLevelBonus: aggregate.magicLevelBonus,
@@ -797,6 +1191,18 @@ export function buildAppliedEquipmentBonuses(
     distanceBonus: vocation === 'rp' ? aggregate.distanceBonus : 0,
     critChanceBonusPct: aggregate.critChanceBonusPct,
     critExtraDmgBonusPct: aggregate.critExtraDmgBonusPct,
+    ...(aggregate.weaponAttackTotal > 0
+      ? {
+          weaponAttackApplied: aggregate.weaponAttackTotal,
+          ...(previousStatsSnapshot
+            ? {
+                previousWeaponAttack: previousStatsSnapshot.weaponAttack,
+                previousKnightWeaponMode: previousStatsSnapshot.knightWeaponMode,
+                previousKnightWeaponElement: previousStatsSnapshot.knightWeaponElement,
+              }
+            : {}),
+        }
+      : {}),
   };
 }
 
@@ -816,6 +1222,21 @@ export function reconcileEquipmentBonusesOnCombatStats(
     critExtraDmgBonusPct: 0,
   };
 
+  const baselineWeaponSnap = {
+    weaponAttack:
+      prev.weaponAttackApplied && prev.previousWeaponAttack !== undefined
+        ? prev.previousWeaponAttack
+        : currentCombatStats.weaponAttack,
+    knightWeaponMode:
+      prev.weaponAttackApplied && prev.previousKnightWeaponMode !== undefined
+        ? prev.previousKnightWeaponMode
+        : currentCombatStats.knightWeaponMode,
+    knightWeaponElement:
+      prev.weaponAttackApplied && prev.previousKnightWeaponElement !== undefined
+        ? prev.previousKnightWeaponElement
+        : currentCombatStats.knightWeaponElement,
+  };
+
   const strippedBase: CharacterCombatStats = {
     ...currentCombatStats,
     magicLevel: Math.max(0, Math.round(currentCombatStats.magicLevel - prev.magicLevelBonus)),
@@ -829,12 +1250,16 @@ export function reconcileEquipmentBonusesOnCombatStats(
       0,
       Number((currentCombatStats.critExtraDmgPct - prev.critExtraDmgBonusPct).toFixed(1)),
     ),
+    weaponAttack: baselineWeaponSnap.weaponAttack,
+    knightWeaponMode: baselineWeaponSnap.knightWeaponMode,
+    knightWeaponElement: baselineWeaponSnap.knightWeaponElement,
   };
 
   const nextCombatStats = applyEquipmentBonusesToCombatStats(strippedBase, aggregate);
   const appliedBonuses = buildAppliedEquipmentBonuses(
     currentCombatStats.vocation,
     aggregate,
+    baselineWeaponSnap,
   );
   return { nextCombatStats, appliedBonuses };
 }
@@ -952,7 +1377,7 @@ export function parseObjectInfoboxWikitext(
   if (attribRaw) {
     for (const seg of attribRaw.split(',').map((s) => s.trim())) {
       let m: RegExpMatchArray | null = null;
-      if ((m = seg.match(/magic level\s*([+-]\d+)/i))) {
+      if ((m = seg.match(/^magic level\s*([+-]\d+)/i))) {
         bonuses.magicLevel = (bonuses.magicLevel ?? 0) + Number.parseInt(m[1], 10);
       } else if ((m = seg.match(/distance fighting\s*([+-]\d+)/i))) {
         bonuses.distanceSkill = (bonuses.distanceSkill ?? 0) + Number.parseInt(m[1], 10);
@@ -968,11 +1393,28 @@ export function parseObjectInfoboxWikitext(
         bonuses.shielding = (bonuses.shielding ?? 0) + Number.parseInt(m[1], 10);
       } else if ((m = seg.match(/(\d+)\s*damage reflection/i))) {
         bonuses.damageReflection = Number.parseInt(m[1], 10);
-      } else if ((m = seg.match(/speed\s*([+-]\d+)/i))) {
+      } else if ((m = seg.match(/^speed\s*([+-]\d+)/i))) {
         bonuses.speed = Number.parseInt(m[1], 10);
+      } else if ((m = seg.match(/mana leech(?:\s+amount)?\s*([+-]\d+(?:\.\d+)?)%/i))) {
+        bonuses.manaLeechPct = (bonuses.manaLeechPct ?? 0) + Number.parseFloat(m[1]);
+      } else if ((m = seg.match(/life leech(?:\s+amount)?\s*([+-]\d+(?:\.\d+)?)%/i))) {
+        bonuses.lifeLeechPct = (bonuses.lifeLeechPct ?? 0) + Number.parseFloat(m[1]);
+      } else if ((m = seg.match(/critical hit chance\s*([+-]\d+(?:\.\d+)?)%/i))) {
+        bonuses.critChancePct = (bonuses.critChancePct ?? 0) + Number.parseFloat(m[1]);
+      } else if ((m = seg.match(/critical extra damage\s*([+-]\d+(?:\.\d+)?)%/i))) {
+        bonuses.critExtraDmgPct = (bonuses.critExtraDmgPct ?? 0) + Number.parseFloat(m[1]);
       }
     }
   }
+
+  const critCh = num(extract('crithit_ch'), 0);
+  const critDmg = num(extract('critextra_dmg'), 0);
+  const manaLeech = num(extract('manaleech_am'), 0);
+  const hpLeech = num(extract('hpleech_am'), 0);
+  if (critCh > 0 && !bonuses.critChancePct) bonuses.critChancePct = critCh;
+  if (critDmg > 0 && !bonuses.critExtraDmgPct) bonuses.critExtraDmgPct = critDmg;
+  if (manaLeech > 0 && !bonuses.manaLeechPct) bonuses.manaLeechPct = manaLeech;
+  if (hpLeech > 0 && !bonuses.lifeLeechPct) bonuses.lifeLeechPct = hpLeech;
 
   const vocRaw = extract('vocrequired').toLowerCase();
   const vocs: VocationId[] = [];
@@ -984,6 +1426,10 @@ export function parseObjectInfoboxWikitext(
 
   const itemId = Math.round(num(extract('itemid'), 0));
   const augmentsRaw = extract('augments');
+  const attackPhysical = Math.max(0, Math.round(num(extract('attack'), 0)));
+  const defense = Math.max(0, Math.round(num(extract('defense'), 0)));
+  const volume = Math.max(0, Math.round(num(extract('volume'), 0)));
+  const charges = Math.max(0, Math.round(num(extract('charges'), 0)));
 
   return {
     id: slug,
@@ -1000,6 +1446,10 @@ export function parseObjectInfoboxWikitext(
     weightOz: Math.max(0, Number(num(extract('weight'), 0).toFixed(2))),
     resist,
     bonuses,
+    ...(attackPhysical > 0 ? { attackPhysical } : {}),
+    ...(defense > 0 ? { defense } : {}),
+    ...(volume > 0 ? { volume } : {}),
+    ...(charges > 0 ? { charges } : {}),
     ...(augmentsRaw ? { augments: augmentsRaw } : {}),
     wikiMatched: Boolean(wikitext && /Infobox[_ ]Object/i.test(wikitext)),
   };
@@ -1048,6 +1498,14 @@ export function sanitizeEquipmentLoadout(
     }
   }
 
+  if (cleanSlots.weapon && cleanSlots.shield) {
+    const w = getEquipmentItem('weapon', cleanSlots.weapon.itemId);
+    const s = getEquipmentItem('shield', cleanSlots.shield.itemId);
+    if (!canEquipShieldWithWeapon(w, s)) {
+      delete cleanSlots.shield;
+    }
+  }
+
   const baseRaw = (obj.baseline ?? {}) as Partial<SupplementalGearBaseline>;
   const cleanElemental: Partial<Record<EquipmentElement, number>> = {};
   if (baseRaw.extraElementalPct && typeof baseRaw.extraElementalPct === 'object') {
@@ -1055,6 +1513,17 @@ export function sanitizeEquipmentLoadout(
       const v = baseRaw.extraElementalPct[el];
       if (typeof v === 'number' && Number.isFinite(v)) {
         cleanElemental[el] = Math.max(-50, Math.min(95, v));
+      }
+    }
+  }
+
+  const rawCustomCosts = obj.slotCustomCostGp as Partial<Record<'ring' | 'amulet', unknown>> | undefined;
+  const cleanCustomCosts: Partial<Record<'ring' | 'amulet', number>> = {};
+  if (rawCustomCosts && typeof rawCustomCosts === 'object') {
+    for (const slotKey of ['ring', 'amulet'] as const) {
+      const val = rawCustomCosts[slotKey];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        cleanCustomCosts[slotKey] = Math.max(0, Math.min(50_000_000, Math.round(val)));
       }
     }
   }
@@ -1068,6 +1537,21 @@ export function sanitizeEquipmentLoadout(
           distanceBonus: Math.round(Number(rawApplied.distanceBonus) || 0),
           critChanceBonusPct: Number((Number(rawApplied.critChanceBonusPct) || 0).toFixed(1)),
           critExtraDmgBonusPct: Number((Number(rawApplied.critExtraDmgBonusPct) || 0).toFixed(1)),
+          ...(typeof rawApplied.weaponAttackApplied === 'number'
+            ? { weaponAttackApplied: Math.max(0, Math.round(rawApplied.weaponAttackApplied)) }
+            : {}),
+          ...(typeof rawApplied.previousWeaponAttack === 'number'
+            ? { previousWeaponAttack: Math.max(0, Math.round(rawApplied.previousWeaponAttack)) }
+            : {}),
+          ...(rawApplied.previousKnightWeaponMode === 'physical' ||
+          rawApplied.previousKnightWeaponMode === 'elemental-100' ||
+          rawApplied.previousKnightWeaponMode === 'imbuement-50'
+            ? { previousKnightWeaponMode: rawApplied.previousKnightWeaponMode }
+            : {}),
+          ...(typeof rawApplied.previousKnightWeaponElement === 'string' &&
+          ELEMENTAL_WEAPON_TYPES.has(rawApplied.previousKnightWeaponElement)
+            ? { previousKnightWeaponElement: rawApplied.previousKnightWeaponElement }
+            : {}),
         }
       : undefined;
 
@@ -1083,6 +1567,7 @@ export function sanitizeEquipmentLoadout(
       ),
       extraWeightOz: Math.max(0, Math.min(500, Number(baseRaw.extraWeightOz) || 0)),
     },
+    ...(Object.keys(cleanCustomCosts).length > 0 ? { slotCustomCostGp: cleanCustomCosts } : {}),
     ...(cleanApplied ? { appliedBonuses: cleanApplied } : {}),
     updatedAtMs: typeof obj.updatedAtMs === 'number' ? obj.updatedAtMs : Date.now(),
   };

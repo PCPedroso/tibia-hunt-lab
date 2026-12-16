@@ -1,0 +1,4010 @@
+[
+  {
+    "id": "albino_plate",
+    "slug": "albino_plate",
+    "name": "Albino Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/albino_plate.png",
+    "itemId": 19358,
+    "armor": 11,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 84,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/98/Albino_Plate.gif/revision/latest?cb=20130903162130&path-prefix=en"
+  },
+  {
+    "id": "amazon_armor",
+    "slug": "amazon_armor",
+    "name": "Amazon Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/amazon_armor.png",
+    "itemId": 3394,
+    "armor": 13,
+    "levelRequired": 60,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 45,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8c/Amazon_Armor.gif/revision/latest?cb=20150803212141&path-prefix=en"
+  },
+  {
+    "id": "arcane_dragon_robe",
+    "slug": "arcane_dragon_robe",
+    "name": "Arcane Dragon Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/arcane_dragon_robe.png",
+    "itemId": 44623,
+    "armor": 15,
+    "levelRequired": 300,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 43,
+    "resist": {
+      "Ice": 12,
+      "Fire": -6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Energy Wave -> +5% life leech",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Arcane_Dragon_Robe.gif/revision/latest?cb=20231128103922&path-prefix=en"
+  },
+  {
+    "id": "ball_gown",
+    "slug": "ball_gown",
+    "name": "Ball Gown",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ball_gown.png",
+    "itemId": 3570,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7e/Ball_Gown.gif/revision/latest?cb=20060319182019&path-prefix=en"
+  },
+  {
+    "id": "bear_skin",
+    "slug": "bear_skin",
+    "name": "Bear Skin",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/bear_skin.png",
+    "itemId": 31578,
+    "armor": 16,
+    "levelRequired": 230,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 44,
+    "resist": {
+      "Earth": 11,
+      "Fire": -2
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fc/Bear_Skin.gif/revision/latest?cb=20190701193323&path-prefix=en"
+  },
+  {
+    "id": "belted_cape",
+    "slug": "belted_cape",
+    "name": "Belted Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/belted_cape.png",
+    "itemId": 8044,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e1/Belted_Cape.gif/revision/latest?cb=20080727132942&path-prefix=en"
+  },
+  {
+    "id": "blue_robe",
+    "slug": "blue_robe",
+    "name": "Blue Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/blue_robe.png",
+    "itemId": 3567,
+    "armor": 11,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 22,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8f/Blue_Robe.gif/revision/latest?cb=20070311041849&path-prefix=en"
+  },
+  {
+    "id": "brass_armor",
+    "slug": "brass_armor",
+    "name": "Brass Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/brass_armor.png",
+    "itemId": 3359,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 80,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5f/Brass_Armor.gif/revision/latest?cb=20050613013254&path-prefix=en"
+  },
+  {
+    "id": "broken_iks_cuirass",
+    "slug": "broken_iks_cuirass",
+    "name": "Broken Iks Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/broken_iks_cuirass.png",
+    "itemId": 40533,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c4/Broken_Iks_Cuirass.gif/revision/latest?cb=20221108174940&path-prefix=en"
+  },
+  {
+    "id": "buckle",
+    "slug": "buckle",
+    "name": "Buckle",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/buckle.png",
+    "itemId": 17829,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8a/Buckle.gif/revision/latest?cb=20121129191749&path-prefix=en"
+  },
+  {
+    "id": "burial_shroud",
+    "slug": "burial_shroud",
+    "name": "Burial Shroud",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/burial_shroud.png",
+    "itemId": 32585,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 5,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/11/Burial_Shroud.gif/revision/latest?cb=20191108194401&path-prefix=en"
+  },
+  {
+    "id": "calopteryx_cape",
+    "slug": "calopteryx_cape",
+    "name": "Calopteryx Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/calopteryx_cape.png",
+    "itemId": 14086,
+    "armor": 12,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 20,
+    "resist": {
+      "Ice": 5
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f2/Calopteryx_Cape.gif/revision/latest?cb=20111130225545&path-prefix=en"
+  },
+  {
+    "id": "cape",
+    "slug": "cape",
+    "name": "Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/cape.png",
+    "itemId": 3565,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/64/Cape.gif/revision/latest?cb=20060124220159&path-prefix=en"
+  },
+  {
+    "id": "chain_armor",
+    "slug": "chain_armor",
+    "name": "Chain Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/chain_armor.png",
+    "itemId": 3358,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 1,
+    "weightOz": 100,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Chain_Armor.gif/revision/latest?cb=20171214210904&path-prefix=en"
+  },
+  {
+    "id": "coat",
+    "slug": "coat",
+    "name": "Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/coat.png",
+    "itemId": 3562,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 27,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c2/Coat.gif/revision/latest?cb=20080103151309&path-prefix=en"
+  },
+  {
+    "id": "crown_armor",
+    "slug": "crown_armor",
+    "name": "Crown Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/crown_armor.png",
+    "itemId": 3381,
+    "armor": 13,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 99,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7c/Crown_Armor.gif/revision/latest?cb=20051004233314&path-prefix=en"
+  },
+  {
+    "id": "crystalline_armor",
+    "slug": "crystalline_armor",
+    "name": "Crystalline Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/crystalline_armor.png",
+    "itemId": 8050,
+    "armor": 13,
+    "levelRequired": 60,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 84.5,
+    "resist": {
+      "Ice": 3,
+      "Energy": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/ff/Crystalline_Armor.gif/revision/latest?cb=20080625235218&path-prefix=en"
+  },
+  {
+    "id": "dark_armor",
+    "slug": "dark_armor",
+    "name": "Dark Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dark_armor.png",
+    "itemId": 3383,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 120,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/85/Dark_Armor.gif/revision/latest?cb=20050504004908&path-prefix=en"
+  },
+  {
+    "id": "dark_lord_s_cape",
+    "slug": "dark_lord_s_cape",
+    "name": "Dark Lord's Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dark_lord_s_cape.png",
+    "itemId": 8037,
+    "armor": 11,
+    "levelRequired": 65,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 29,
+    "resist": {
+      "Death": 8,
+      "Holy": -8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/24/Dark_Lord%27s_Cape.gif/revision/latest?cb=20171107215406&path-prefix=en"
+  },
+  {
+    "id": "dauntless_dragon_scale_armor",
+    "slug": "dauntless_dragon_scale_armor",
+    "name": "Dauntless Dragon Scale Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dauntless_dragon_scale_armor.png",
+    "itemId": 44621,
+    "armor": 18,
+    "levelRequired": 300,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 152,
+    "resist": {
+      "Physical": 8
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "axeSkill": 3,
+      "clubSkill": 3
+    },
+    "augments": "Front Sweep -> +4% life leech",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5e/Dauntless_Dragon_Scale_Armor.gif/revision/latest?cb=20231115110700&path-prefix=en"
+  },
+  {
+    "id": "dawnfire_sherwani",
+    "slug": "dawnfire_sherwani",
+    "name": "Dawnfire Sherwani",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dawnfire_sherwani.png",
+    "itemId": 39164,
+    "armor": 16,
+    "levelRequired": 270,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 28,
+    "resist": {
+      "Fire": 10,
+      "Earth": -2
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5d/Dawnfire_Sherwani.gif/revision/latest?cb=20220621152856&path-prefix=en"
+  },
+  {
+    "id": "death_oyoroi",
+    "slug": "death_oyoroi",
+    "name": "Death Oyoroi",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/death_oyoroi.png",
+    "itemId": 50260,
+    "armor": 9,
+    "levelRequired": 230,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 105,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Death_Oyoroi.gif/revision/latest?cb=20250225123318&path-prefix=en"
+  },
+  {
+    "id": "demon_armor",
+    "slug": "demon_armor",
+    "name": "Demon Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/demon_armor.png",
+    "itemId": 3388,
+    "armor": 16,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 80,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e0/Demon_Armor.gif/revision/latest?cb=20050504004913&path-prefix=en"
+  },
+  {
+    "id": "depth_lorica",
+    "slug": "depth_lorica",
+    "name": "Depth Lorica",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/depth_lorica.png",
+    "itemId": 13994,
+    "armor": 16,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Depth_Lorica.gif/revision/latest?cb=20111130230234&path-prefix=en"
+  },
+  {
+    "id": "divine_plate",
+    "slug": "divine_plate",
+    "name": "Divine Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/divine_plate.png",
+    "itemId": 8057,
+    "armor": 13,
+    "levelRequired": 75,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Death": 10,
+      "Holy": -10
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2b/Divine_Plate.gif/revision/latest?cb=20171030111818&path-prefix=en"
+  },
+  {
+    "id": "doublet",
+    "slug": "doublet",
+    "name": "Doublet",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/doublet.png",
+    "itemId": 3379,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/ff/Doublet.gif/revision/latest?cb=20081212164411&path-prefix=en"
+  },
+  {
+    "id": "dragon_robe",
+    "slug": "dragon_robe",
+    "name": "Dragon Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dragon_robe.png",
+    "itemId": 8039,
+    "armor": 12,
+    "levelRequired": 75,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 28.5,
+    "resist": {
+      "Fire": 12,
+      "Ice": -12
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Dragon_Robe.gif/revision/latest?cb=20171030111818&path-prefix=en"
+  },
+  {
+    "id": "dragon_scale_mail",
+    "slug": "dragon_scale_mail",
+    "name": "Dragon Scale Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dragon_scale_mail.png",
+    "itemId": 3386,
+    "armor": 15,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 114,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/16/Dragon_Scale_Mail.gif/revision/latest?cb=20050613051315&path-prefix=en"
+  },
+  {
+    "id": "dream_shroud",
+    "slug": "dream_shroud",
+    "name": "Dream Shroud",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dream_shroud.png",
+    "itemId": 29423,
+    "armor": 12,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 25,
+    "resist": {
+      "Energy": 10
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ad/Dream_Shroud.gif/revision/latest?cb=20181107114559&path-prefix=en"
+  },
+  {
+    "id": "dwarven_armor",
+    "slug": "dwarven_armor",
+    "name": "Dwarven Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/dwarven_armor.png",
+    "itemId": 3397,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 130,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Dwarven_Armor.gif/revision/latest?cb=20051226044141&path-prefix=en"
+  },
+  {
+    "id": "earthborn_titan_armor",
+    "slug": "earthborn_titan_armor",
+    "name": "Earthborn Titan Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthborn_titan_armor.png",
+    "itemId": 8054,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 120,
+    "resist": {
+      "Earth": 5,
+      "Fire": -5
+    },
+    "bonuses": {
+      "axeSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d2/Earthborn_Titan_Armor.gif/revision/latest?cb=20080727133100&path-prefix=en"
+  },
+  {
+    "id": "earthheart_cuirass",
+    "slug": "earthheart_cuirass",
+    "name": "Earthheart Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthheart_cuirass.png",
+    "itemId": 22521,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "swordSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/aa/Earthheart_Cuirass.gif/revision/latest?cb=20151112192214&path-prefix=en"
+  },
+  {
+    "id": "earthheart_hauberk",
+    "slug": "earthheart_hauberk",
+    "name": "Earthheart Hauberk",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthheart_hauberk.png",
+    "itemId": 22522,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "axeSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Earthheart_Hauberk.gif/revision/latest?cb=20151112192215&path-prefix=en"
+  },
+  {
+    "id": "earthheart_platemail",
+    "slug": "earthheart_platemail",
+    "name": "Earthheart Platemail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthheart_platemail.png",
+    "itemId": 22523,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "clubSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8e/Earthheart_Platemail.gif/revision/latest?cb=20151112192216&path-prefix=en"
+  },
+  {
+    "id": "earthmind_raiment",
+    "slug": "earthmind_raiment",
+    "name": "Earthmind Raiment",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthmind_raiment.png",
+    "itemId": 22535,
+    "armor": 15,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 55,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/aa/Earthmind_Raiment.gif/revision/latest?cb=20151112192216&path-prefix=en"
+  },
+  {
+    "id": "earthsoul_tabard",
+    "slug": "earthsoul_tabard",
+    "name": "Earthsoul Tabard",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/earthsoul_tabard.png",
+    "itemId": 22531,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b1/Earthsoul_Tabard.gif/revision/latest?cb=20151112192217&path-prefix=en"
+  },
+  {
+    "id": "eldritch_cuirass",
+    "slug": "eldritch_cuirass",
+    "name": "Eldritch Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/eldritch_cuirass.png",
+    "itemId": 36663,
+    "armor": 16,
+    "levelRequired": 250,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 110,
+    "resist": {
+      "Physical": 10
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Eldritch_Cuirass.gif/revision/latest?cb=20210526222855&path-prefix=en"
+  },
+  {
+    "id": "elite_draken_mail",
+    "slug": "elite_draken_mail",
+    "name": "Elite Draken Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/elite_draken_mail.png",
+    "itemId": 11651,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 120,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/28/Elite_Draken_Mail.gif/revision/latest?cb=20100619202221&path-prefix=en"
+  },
+  {
+    "id": "elven_mail",
+    "slug": "elven_mail",
+    "name": "Elven Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/elven_mail.png",
+    "itemId": 3399,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 3,
+    "upgradeClass": 3,
+    "weightOz": 90,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/01/Elven_Mail.gif/revision/latest?cb=20091105230512&path-prefix=en"
+  },
+  {
+    "id": "embrace_of_nature",
+    "slug": "embrace_of_nature",
+    "name": "Embrace of Nature",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/embrace_of_nature.png",
+    "itemId": 31579,
+    "armor": 16,
+    "levelRequired": 220,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 24,
+    "resist": {
+      "Ice": 11,
+      "Energy": -3
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d9/Embrace_of_Nature.gif/revision/latest?cb=20190701193800&path-prefix=en"
+  },
+  {
+    "id": "energy_robe",
+    "slug": "energy_robe",
+    "name": "Energy Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/energy_robe.png",
+    "itemId": 50279,
+    "armor": 9,
+    "levelRequired": 200,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5d/Energy_Robe.gif/revision/latest?cb=20250225123449&path-prefix=en"
+  },
+  {
+    "id": "ethno_coat",
+    "slug": "ethno_coat",
+    "name": "Ethno Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ethno_coat.png",
+    "itemId": 8064,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 25.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fa/Ethno_Coat.gif/revision/latest?cb=20080727133006&path-prefix=en"
+  },
+  {
+    "id": "falcon_plate",
+    "slug": "falcon_plate",
+    "name": "Falcon Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/falcon_plate.png",
+    "itemId": 28719,
+    "armor": 18,
+    "levelRequired": 300,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 188,
+    "resist": {
+      "Physical": 12
+    },
+    "bonuses": {
+      "shielding": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/dc/Falcon_Plate.gif/revision/latest?cb=20180605182038&path-prefix=en"
+  },
+  {
+    "id": "fireborn_giant_armor",
+    "slug": "fireborn_giant_armor",
+    "name": "Fireborn Giant Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/fireborn_giant_armor.png",
+    "itemId": 8053,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 120,
+    "resist": {
+      "Fire": 5,
+      "Ice": -5
+    },
+    "bonuses": {
+      "swordSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3e/Fireborn_Giant_Armor.gif/revision/latest?cb=20080727133330&path-prefix=en"
+  },
+  {
+    "id": "fireheart_cuirass",
+    "slug": "fireheart_cuirass",
+    "name": "Fireheart Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/fireheart_cuirass.png",
+    "itemId": 22518,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "swordSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5b/Fireheart_Cuirass.gif/revision/latest?cb=20151112192219&path-prefix=en"
+  },
+  {
+    "id": "fireheart_hauberk",
+    "slug": "fireheart_hauberk",
+    "name": "Fireheart Hauberk",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/fireheart_hauberk.png",
+    "itemId": 22519,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "axeSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Fireheart_Hauberk.gif/revision/latest?cb=20151112192219&path-prefix=en"
+  },
+  {
+    "id": "fireheart_platemail",
+    "slug": "fireheart_platemail",
+    "name": "Fireheart Platemail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/fireheart_platemail.png",
+    "itemId": 22520,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "clubSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/ba/Fireheart_Platemail.gif/revision/latest?cb=20151112192220&path-prefix=en"
+  },
+  {
+    "id": "firemind_raiment",
+    "slug": "firemind_raiment",
+    "name": "Firemind Raiment",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/firemind_raiment.png",
+    "itemId": 22534,
+    "armor": 15,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 55,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2f/Firemind_Raiment.gif/revision/latest?cb=20151112192220&path-prefix=en"
+  },
+  {
+    "id": "firesoul_tabard",
+    "slug": "firesoul_tabard",
+    "name": "Firesoul Tabard",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/firesoul_tabard.png",
+    "itemId": 22530,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ab/Firesoul_Tabard.gif/revision/latest?cb=20151112192221&path-prefix=en"
+  },
+  {
+    "id": "flower_dress",
+    "slug": "flower_dress",
+    "name": "Flower Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/flower_dress.png",
+    "itemId": 9015,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/50/Flower_Dress.gif/revision/latest?cb=20090601123338&path-prefix=en"
+  },
+  {
+    "id": "focus_cape",
+    "slug": "focus_cape",
+    "name": "Focus Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/focus_cape.png",
+    "itemId": 8043,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 21,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8e/Focus_Cape.gif/revision/latest?cb=20080727133027&path-prefix=en"
+  },
+  {
+    "id": "frostheart_cuirass",
+    "slug": "frostheart_cuirass",
+    "name": "Frostheart Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frostheart_cuirass.png",
+    "itemId": 22527,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "swordSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/46/Frostheart_Cuirass.gif/revision/latest?cb=20151112192345&path-prefix=en"
+  },
+  {
+    "id": "frostheart_hauberk",
+    "slug": "frostheart_hauberk",
+    "name": "Frostheart Hauberk",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frostheart_hauberk.png",
+    "itemId": 22528,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "axeSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ec/Frostheart_Hauberk.gif/revision/latest?cb=20151112192345&path-prefix=en"
+  },
+  {
+    "id": "frostheart_platemail",
+    "slug": "frostheart_platemail",
+    "name": "Frostheart Platemail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frostheart_platemail.png",
+    "itemId": 22529,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "clubSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ec/Frostheart_Platemail.gif/revision/latest?cb=20151112192346&path-prefix=en"
+  },
+  {
+    "id": "frostmind_raiment",
+    "slug": "frostmind_raiment",
+    "name": "Frostmind Raiment",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frostmind_raiment.png",
+    "itemId": 22537,
+    "armor": 15,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 55,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/be/Frostmind_Raiment.gif/revision/latest?cb=20151112192346&path-prefix=en"
+  },
+  {
+    "id": "frostsoul_tabard",
+    "slug": "frostsoul_tabard",
+    "name": "Frostsoul Tabard",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frostsoul_tabard.png",
+    "itemId": 22533,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Frostsoul_Tabard.gif/revision/latest?cb=20151112192347&path-prefix=en"
+  },
+  {
+    "id": "frozen_plate",
+    "slug": "frozen_plate",
+    "name": "Frozen Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/frozen_plate.png",
+    "itemId": 8059,
+    "armor": 13,
+    "levelRequired": 75,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Ice": 7,
+      "Energy": -7
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/35/Frozen_Plate.gif/revision/latest?cb=20080727134414&path-prefix=en"
+  },
+  {
+    "id": "fur_armor",
+    "slug": "fur_armor",
+    "name": "Fur Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/fur_armor.png",
+    "itemId": 22085,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 49,
+    "resist": {
+      "Earth": 5,
+      "Ice": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/02/Fur_Armor.gif/revision/latest?cb=20150624115623&path-prefix=en"
+  },
+  {
+    "id": "furious_frock",
+    "slug": "furious_frock",
+    "name": "Furious Frock",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/furious_frock.png",
+    "itemId": 19391,
+    "armor": 12,
+    "levelRequired": 130,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 34,
+    "resist": {
+      "Fire": 5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/15/Furious_Frock.gif/revision/latest?cb=20130903162134&path-prefix=en"
+  },
+  {
+    "id": "ghazbaran_oyoroi",
+    "slug": "ghazbaran_oyoroi",
+    "name": "Ghazbaran Oyoroi",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ghazbaran_oyoroi.png",
+    "itemId": 50275,
+    "armor": 8,
+    "levelRequired": 75,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 135,
+    "resist": {
+      "Ice": 7,
+      "Energy": -7
+    },
+    "bonuses": {
+      "fistSkill": 1,
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/51/Ghazbaran_Oyoroi.gif/revision/latest?cb=20250225123441&path-prefix=en"
+  },
+  {
+    "id": "ghost_chestplate",
+    "slug": "ghost_chestplate",
+    "name": "Ghost Chestplate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ghost_chestplate.png",
+    "itemId": 32628,
+    "armor": 17,
+    "levelRequired": 230,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 123,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/08/Ghost_Chestplate.gif/revision/latest?cb=20191113131526&path-prefix=en"
+  },
+  {
+    "id": "gill_coat",
+    "slug": "gill_coat",
+    "name": "Gill Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/gill_coat.png",
+    "itemId": 16105,
+    "armor": 12,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 19,
+    "resist": {
+      "Earth": 10,
+      "Fire": -10
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f0/Gill_Coat.gif/revision/latest?cb=20120622174234&path-prefix=en"
+  },
+  {
+    "id": "girl_s_dress",
+    "slug": "girl_s_dress",
+    "name": "Girl's Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/girl_s_dress.png",
+    "itemId": 8048,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 13,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/26/Girl%27s_Dress.gif/revision/latest?cb=20170904194759&path-prefix=en"
+  },
+  {
+    "id": "glacier_robe",
+    "slug": "glacier_robe",
+    "name": "Glacier Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/glacier_robe.png",
+    "itemId": 824,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 22.5,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e7/Glacier_Robe.gif/revision/latest?cb=20071220094532&path-prefix=en"
+  },
+  {
+    "id": "glooth_cape",
+    "slug": "glooth_cape",
+    "name": "Glooth Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/glooth_cape.png",
+    "itemId": 21164,
+    "armor": 9,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 29,
+    "resist": {
+      "Earth": 5,
+      "Fire": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/32/Glooth_Cape.gif/revision/latest?cb=20140615102655&path-prefix=en"
+  },
+  {
+    "id": "gnome_armor",
+    "slug": "gnome_armor",
+    "name": "Gnome Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/gnome_armor.png",
+    "itemId": 27648,
+    "armor": 17,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 3,
+    "weightOz": 120,
+    "resist": {
+      "Energy": 8,
+      "Physical": 4,
+      "Ice": -2
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a8/Gnome_Armor.gif/revision/latest?cb=20171108141040&path-prefix=en"
+  },
+  {
+    "id": "gnomish_cuirass",
+    "slug": "gnomish_cuirass",
+    "name": "Gnomish Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/gnomish_cuirass.png",
+    "itemId": 50276,
+    "armor": 8,
+    "levelRequired": 150,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 100,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {
+      "fistSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/05/Gnomish_Cuirass.gif/revision/latest?cb=20250225123443&path-prefix=en"
+  },
+  {
+    "id": "golden_armor",
+    "slug": "golden_armor",
+    "name": "Golden Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/golden_armor.png",
+    "itemId": 3360,
+    "armor": 14,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 80,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Golden_Armor.gif/revision/latest?cb=20050613134413&path-prefix=en"
+  },
+  {
+    "id": "goo_shell",
+    "slug": "goo_shell",
+    "name": "Goo Shell",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/goo_shell.png",
+    "itemId": 19372,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 48,
+    "resist": {
+      "Earth": 2,
+      "Fire": -2
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/20/Goo_Shell.gif/revision/latest?cb=20130903162133&path-prefix=en"
+  },
+  {
+    "id": "green_demon_armor",
+    "slug": "green_demon_armor",
+    "name": "Green Demon Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/green_demon_armor.png",
+    "itemId": 37608,
+    "armor": 16,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 80,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3a/Green_Demon_Armor.gif/revision/latest?cb=20220107160522&path-prefix=en"
+  },
+  {
+    "id": "green_tunic",
+    "slug": "green_tunic",
+    "name": "Green Tunic",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/green_tunic.png",
+    "itemId": 3563,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 9.3,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a0/Green_Tunic.gif/revision/latest?cb=20070628003226&path-prefix=en"
+  },
+  {
+    "id": "greenwood_coat",
+    "slug": "greenwood_coat",
+    "name": "Greenwood Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/greenwood_coat.png",
+    "itemId": 8041,
+    "armor": 12,
+    "levelRequired": 75,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 28.5,
+    "resist": {
+      "Earth": 12,
+      "Fire": -12
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8a/Greenwood_Coat.gif/revision/latest?cb=20171030111819&path-prefix=en"
+  },
+  {
+    "id": "heat_core",
+    "slug": "heat_core",
+    "name": "Heat Core",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/heat_core.png",
+    "itemId": 21167,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 55,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f2/Heat_Core.gif/revision/latest?cb=20140613222030&path-prefix=en"
+  },
+  {
+    "id": "heavy_metal_t_shirt",
+    "slug": "heavy_metal_t_shirt",
+    "name": "Heavy Metal T-Shirt",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/heavy_metal_t_shirt.png",
+    "itemId": 9379,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 8,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b7/Heavy_Metal_T-Shirt.gif/revision/latest?cb=20090711023027&path-prefix=en"
+  },
+  {
+    "id": "hibiscus_dress",
+    "slug": "hibiscus_dress",
+    "name": "Hibiscus Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/hibiscus_dress.png",
+    "itemId": 8045,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 19,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6c/Hibiscus_Dress.gif/revision/latest?cb=20170904194908&path-prefix=en"
+  },
+  {
+    "id": "ice_robe",
+    "slug": "ice_robe",
+    "name": "Ice Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ice_robe.png",
+    "itemId": 50280,
+    "armor": 9,
+    "levelRequired": 200,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Ice": 8,
+      "Energy": -8
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/61/Ice_Robe.gif/revision/latest?cb=20250225123451&path-prefix=en"
+  },
+  {
+    "id": "jacket",
+    "slug": "jacket",
+    "name": "Jacket",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/jacket.png",
+    "itemId": 3561,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 24,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c9/Jacket.gif/revision/latest?cb=20050611173625&path-prefix=en"
+  },
+  {
+    "id": "knight_armor",
+    "slug": "knight_armor",
+    "name": "Knight Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/knight_armor.png",
+    "itemId": 3370,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 120,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8e/Knight_Armor.gif/revision/latest?cb=20090704151418&path-prefix=en"
+  },
+  {
+    "id": "lavos_armor",
+    "slug": "lavos_armor",
+    "name": "Lavos Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/lavos_armor.png",
+    "itemId": 8049,
+    "armor": 13,
+    "levelRequired": 60,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 85,
+    "resist": {
+      "Fire": 3,
+      "Ice": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8d/Lavos_Armor.gif/revision/latest?cb=20080625235218&path-prefix=en"
+  },
+  {
+    "id": "leaf_robe",
+    "slug": "leaf_robe",
+    "name": "Leaf Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/leaf_robe.png",
+    "itemId": 50277,
+    "armor": 9,
+    "levelRequired": 200,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/14/Leaf_Robe.gif/revision/latest?cb=20250225123445&path-prefix=en"
+  },
+  {
+    "id": "leather_armor",
+    "slug": "leather_armor",
+    "name": "Leather Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/leather_armor.png",
+    "itemId": 3361,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 60,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Leather_Armor.gif/revision/latest?cb=20050504004937&path-prefix=en"
+  },
+  {
+    "id": "leather_harness",
+    "slug": "leather_harness",
+    "name": "Leather Harness",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/leather_harness.png",
+    "itemId": 17846,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 29,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/97/Leather_Harness.gif/revision/latest?cb=20121129191749&path-prefix=en"
+  },
+  {
+    "id": "leopard_armor",
+    "slug": "leopard_armor",
+    "name": "Leopard Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/leopard_armor.png",
+    "itemId": 3404,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 95,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/98/Leopard_Armor.gif/revision/latest?cb=20051004200535&path-prefix=en"
+  },
+  {
+    "id": "lightning_robe",
+    "slug": "lightning_robe",
+    "name": "Lightning Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/lightning_robe.png",
+    "itemId": 825,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 22.5,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fa/Lightning_Robe.gif/revision/latest?cb=20071218060606&path-prefix=en"
+  },
+  {
+    "id": "lion_plate",
+    "slug": "lion_plate",
+    "name": "Lion Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/lion_plate.png",
+    "itemId": 34157,
+    "armor": 17,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 150,
+    "resist": {
+      "Physical": 6
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3e/Lion_Plate.gif/revision/latest?cb=20200611034348&path-prefix=en"
+  },
+  {
+    "id": "living_armor",
+    "slug": "living_armor",
+    "name": "Living Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/living_armor.png",
+    "itemId": 29418,
+    "armor": 13,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 48,
+    "resist": {
+      "Earth": 12,
+      "Fire": -5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c4/Living_Armor.gif/revision/latest?cb=20181107122359&path-prefix=en"
+  },
+  {
+    "id": "magic_plate_armor",
+    "slug": "magic_plate_armor",
+    "name": "Magic Plate Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/magic_plate_armor.png",
+    "itemId": 3366,
+    "armor": 17,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 85,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/31/Magic_Plate_Armor.gif/revision/latest?cb=20050601145437&path-prefix=en"
+  },
+  {
+    "id": "magician_s_robe",
+    "slug": "magician_s_robe",
+    "name": "Magician's Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/magician_s_robe.png",
+    "itemId": 7991,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Magician%27s_Robe.gif/revision/latest?cb=20170904200159&path-prefix=en"
+  },
+  {
+    "id": "magma_coat",
+    "slug": "magma_coat",
+    "name": "Magma Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/magma_coat.png",
+    "itemId": 826,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 22.5,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/27/Magma_Coat.gif/revision/latest?cb=20141213112028&path-prefix=en"
+  },
+  {
+    "id": "magma_robe",
+    "slug": "magma_robe",
+    "name": "Magma Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/magma_robe.png",
+    "itemId": 50278,
+    "armor": 9,
+    "levelRequired": 200,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 75,
+    "resist": {
+      "Fire": 8,
+      "Ice": -8
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/44/Magma_Robe.gif/revision/latest?cb=20250225123447&path-prefix=en"
+  },
+  {
+    "id": "mammoth_fur_cape",
+    "slug": "mammoth_fur_cape",
+    "name": "Mammoth Fur Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/mammoth_fur_cape.png",
+    "itemId": 7463,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 20,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4b/Mammoth_Fur_Cape.gif/revision/latest?cb=20070622213343&path-prefix=en"
+  },
+  {
+    "id": "master_archer_s_armor",
+    "slug": "master_archer_s_armor",
+    "name": "Master Archer's Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/master_archer_s_armor.png",
+    "itemId": 8060,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 69,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4e/Master_Archer%27s_Armor.gif/revision/latest?cb=20080620235056&path-prefix=en"
+  },
+  {
+    "id": "merudri_battle_mail",
+    "slug": "merudri_battle_mail",
+    "name": "Merudri Battle Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/merudri_battle_mail.png",
+    "itemId": 50264,
+    "armor": 10,
+    "levelRequired": 300,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 29,
+    "resist": {
+      "Earth": 10,
+      "Energy": -5
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 1
+    },
+    "augments": "Flurry of Blows -> +3% life leech",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/12/Merudri_Battle_Mail.gif/revision/latest?cb=20250220122433&path-prefix=en"
+  },
+  {
+    "id": "merudri_nanbando",
+    "slug": "merudri_nanbando",
+    "name": "Merudri Nanbando",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/merudri_nanbando.png",
+    "itemId": 50261,
+    "armor": 7,
+    "levelRequired": 125,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 106,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 3
+    },
+    "augments": "Greater Flurry of Blows -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e9/Merudri_Nanbando.gif/revision/latest?cb=20250225123320&path-prefix=en"
+  },
+  {
+    "id": "merudri_scale_mail",
+    "slug": "merudri_scale_mail",
+    "name": "Merudri Scale Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/merudri_scale_mail.png",
+    "itemId": 50263,
+    "armor": 7,
+    "levelRequired": 100,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 29,
+    "resist": {
+      "Fire": 4
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Merudri_Scale_Mail.gif/revision/latest?cb=20250225123324&path-prefix=en"
+  },
+  {
+    "id": "midnight_tunic",
+    "slug": "midnight_tunic",
+    "name": "Midnight Tunic",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/midnight_tunic.png",
+    "itemId": 39165,
+    "armor": 16,
+    "levelRequired": 300,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 27,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5d/Midnight_Tunic.gif/revision/latest?cb=20220621152832&path-prefix=en"
+  },
+  {
+    "id": "molten_plate",
+    "slug": "molten_plate",
+    "name": "Molten Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/molten_plate.png",
+    "itemId": 8058,
+    "armor": 13,
+    "levelRequired": 75,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 75,
+    "resist": {
+      "Fire": 7,
+      "Ice": -7
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Molten_Plate.gif/revision/latest?cb=20171107215408&path-prefix=en"
+  },
+  {
+    "id": "monk_robe",
+    "slug": "monk_robe",
+    "name": "Monk Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/monk_robe.png",
+    "itemId": 50258,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 70,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/99/Monk_Robe.gif/revision/latest?cb=20250225123316&path-prefix=en"
+  },
+  {
+    "id": "mooh_tah_plate",
+    "slug": "mooh_tah_plate",
+    "name": "Mooh'tah Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/mooh_tah_plate.png",
+    "itemId": 21166,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 125,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/23/Mooh%27tah_Plate.gif/revision/latest?cb=20140615103151&path-prefix=en"
+  },
+  {
+    "id": "mutated_skin_armor",
+    "slug": "mutated_skin_armor",
+    "name": "Mutated Skin Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/mutated_skin_armor.png",
+    "itemId": 40591,
+    "armor": 17,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 63,
+    "resist": {
+      "Physical": 3,
+      "Earth": 8
+    },
+    "bonuses": {
+      "distanceSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/73/Mutated_Skin_Armor.gif/revision/latest?cb=20221108175004&path-prefix=en"
+  },
+  {
+    "id": "mystical_dragon_robe",
+    "slug": "mystical_dragon_robe",
+    "name": "Mystical Dragon Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/mystical_dragon_robe.png",
+    "itemId": 44624,
+    "armor": 15,
+    "levelRequired": 300,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {
+      "Fire": 12,
+      "Ice": -6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Terra Wave -> +3% life leech",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Mystical_Dragon_Robe.gif/revision/latest?cb=20231128103850&path-prefix=en"
+  },
+  {
+    "id": "naga_tanko",
+    "slug": "naga_tanko",
+    "name": "Naga Tanko",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/naga_tanko.png",
+    "itemId": 50262,
+    "armor": 10,
+    "levelRequired": 270,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 90,
+    "resist": {
+      "Physical": 2,
+      "Fire": 6
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Naga_Tanko.gif/revision/latest?cb=20250225123322&path-prefix=en"
+  },
+  {
+    "id": "native_armor",
+    "slug": "native_armor",
+    "name": "Native Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/native_armor.png",
+    "itemId": 3402,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 80,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5f/Native_Armor.gif/revision/latest?cb=20081207143512&path-prefix=en"
+  },
+  {
+    "id": "noble_armor",
+    "slug": "noble_armor",
+    "name": "Noble Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/noble_armor.png",
+    "itemId": 3380,
+    "armor": 11,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 1,
+    "weightOz": 120,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/12/Noble_Armor.gif/revision/latest?cb=20081212163857&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_bloodhide",
+    "slug": "norcferatu_bloodhide",
+    "name": "Norcferatu Bloodhide",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/norcferatu_bloodhide.png",
+    "itemId": 51263,
+    "armor": 16,
+    "levelRequired": 270,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 39,
+    "resist": {
+      "Earth": 8
+    },
+    "bonuses": {
+      "magicLevel": 9
+    },
+    "augments": "Ultimate Energy Strike -> +14% critical extra damage, Ultimate Energy Strike -> +5% critical hit chance",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Norcferatu_Bloodhide.gif/revision/latest?cb=20250624145839&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_bonecloak",
+    "slug": "norcferatu_bonecloak",
+    "name": "Norcferatu Bonecloak",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/norcferatu_bonecloak.png",
+    "itemId": 51264,
+    "armor": 16,
+    "levelRequired": 270,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 42,
+    "resist": {
+      "Ice": 8
+    },
+    "bonuses": {
+      "magicLevel": 9
+    },
+    "augments": "Ultimate Terra Strike -> +14% critical extra damage, Ultimate Terra Strike -> +5% critical hit chance",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/68/Norcferatu_Bonecloak.gif/revision/latest?cb=20250624145841&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_tuskplate",
+    "slug": "norcferatu_tuskplate",
+    "name": "Norcferatu Tuskplate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/norcferatu_tuskplate.png",
+    "itemId": 51262,
+    "armor": 22,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 148,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "augments": "Brutal Strike -> -2s cooldown, Brutal Strike -> +10% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4f/Norcferatu_Tuskplate.gif/revision/latest?cb=20250624145836&path-prefix=en"
+  },
+  {
+    "id": "oceanborn_leviathan_armor",
+    "slug": "oceanborn_leviathan_armor",
+    "name": "Oceanborn Leviathan Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/oceanborn_leviathan_armor.png",
+    "itemId": 8056,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 100,
+    "resist": {
+      "Ice": 5,
+      "Energy": -5
+    },
+    "bonuses": {
+      "shielding": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/af/Oceanborn_Leviathan_Armor.gif/revision/latest?cb=20081206082627&path-prefix=en"
+  },
+  {
+    "id": "old_cape",
+    "slug": "old_cape",
+    "name": "Old Cape",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/old_cape.png",
+    "itemId": 11701,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/11/Old_Cape.gif/revision/latest?cb=20180127134858&path-prefix=en"
+  },
+  {
+    "id": "ornate_chestplate",
+    "slug": "ornate_chestplate",
+    "name": "Ornate Chestplate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ornate_chestplate.png",
+    "itemId": 13993,
+    "armor": 16,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 2,
+    "weightOz": 156,
+    "resist": {
+      "Physical": 8
+    },
+    "bonuses": {
+      "shielding": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/de/Ornate_Chestplate.gif/revision/latest?cb=20111130230744&path-prefix=en"
+  },
+  {
+    "id": "pair_of_old_bracers",
+    "slug": "pair_of_old_bracers",
+    "name": "Pair of Old Bracers",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/pair_of_old_bracers.png",
+    "itemId": 32705,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5b/Pair_of_Old_Bracers.gif/revision/latest?cb=20191113133225&path-prefix=en"
+  },
+  {
+    "id": "paladin_armor",
+    "slug": "paladin_armor",
+    "name": "Paladin Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/paladin_armor.png",
+    "itemId": 8063,
+    "armor": 12,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 65,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/45/Paladin_Armor.gif/revision/latest?cb=20080727134448&path-prefix=en"
+  },
+  {
+    "id": "pirate_shirt",
+    "slug": "pirate_shirt",
+    "name": "Pirate Shirt",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/pirate_shirt.png",
+    "itemId": 6095,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 20,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ae/Pirate_Shirt.gif/revision/latest?cb=20171030111819&path-prefix=en"
+  },
+  {
+    "id": "plain_monk_robe",
+    "slug": "plain_monk_robe",
+    "name": "Plain Monk Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/plain_monk_robe.png",
+    "itemId": 50257,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 65,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6e/Plain_Monk_Robe.gif/revision/latest?cb=20250225123314&path-prefix=en"
+  },
+  {
+    "id": "plate_armor",
+    "slug": "plate_armor",
+    "name": "Plate Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/plate_armor.png",
+    "itemId": 3357,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 120,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Plate_Armor.gif/revision/latest?cb=20171214210907&path-prefix=en"
+  },
+  {
+    "id": "prismatic_armor",
+    "slug": "prismatic_armor",
+    "name": "Prismatic Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/prismatic_armor.png",
+    "itemId": 16110,
+    "armor": 15,
+    "levelRequired": 120,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 79,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Prismatic_Armor.gif/revision/latest?cb=20120622164102&path-prefix=en"
+  },
+  {
+    "id": "ranger_s_cloak",
+    "slug": "ranger_s_cloak",
+    "name": "Ranger's Cloak",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/ranger_s_cloak.png",
+    "itemId": 3571,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 48,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Ranger%27s_Cloak.gif/revision/latest?cb=20080619211000&path-prefix=en"
+  },
+  {
+    "id": "red_robe",
+    "slug": "red_robe",
+    "name": "Red Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/red_robe.png",
+    "itemId": 3566,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 26,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/88/Red_Robe.gif/revision/latest?cb=20171030111819&path-prefix=en"
+  },
+  {
+    "id": "red_tunic",
+    "slug": "red_tunic",
+    "name": "Red Tunic",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/red_tunic.png",
+    "itemId": 3564,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 14,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f6/Red_Tunic.gif/revision/latest?cb=20140217003813&path-prefix=en"
+  },
+  {
+    "id": "robe_of_enlightenment",
+    "slug": "robe_of_enlightenment",
+    "name": "Robe of Enlightenment",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/robe_of_enlightenment.png",
+    "itemId": 50268,
+    "armor": 8,
+    "levelRequired": 150,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 1,
+    "weightOz": 24,
+    "resist": {
+      "Ice": 4
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 1
+    },
+    "augments": "Forceful Uppercut -> -15s cooldown",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1d/Robe_of_Enlightenment.gif/revision/latest?cb=20250225123330&path-prefix=en"
+  },
+  {
+    "id": "robe_of_the_ice_queen",
+    "slug": "robe_of_the_ice_queen",
+    "name": "Robe of the Ice Queen",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/robe_of_the_ice_queen.png",
+    "itemId": 8038,
+    "armor": 12,
+    "levelRequired": 75,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 29.5,
+    "resist": {
+      "Ice": 12,
+      "Energy": -12
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/51/Robe_of_the_Ice_Queen.gif/revision/latest?cb=20171030111820&path-prefix=en"
+  },
+  {
+    "id": "robe_of_the_underworld",
+    "slug": "robe_of_the_underworld",
+    "name": "Robe of the Underworld",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/robe_of_the_underworld.png",
+    "itemId": 8062,
+    "armor": 12,
+    "levelRequired": 100,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 31,
+    "resist": {
+      "Death": 12,
+      "Holy": -12
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/Robe_of_the_Underworld.gif/revision/latest?cb=20080620235056&path-prefix=en"
+  },
+  {
+    "id": "royal_draken_mail",
+    "slug": "royal_draken_mail",
+    "name": "Royal Draken Mail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/royal_draken_mail.png",
+    "itemId": 11686,
+    "armor": 16,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 130,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "shielding": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/28/Royal_Draken_Mail.gif/revision/latest?cb=20120409074201&path-prefix=en"
+  },
+  {
+    "id": "royal_scale_robe",
+    "slug": "royal_scale_robe",
+    "name": "Royal Scale Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/royal_scale_robe.png",
+    "itemId": 11687,
+    "armor": 12,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 45,
+    "resist": {
+      "Fire": 5
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/79/Royal_Scale_Robe.gif/revision/latest?cb=20170904195931&path-prefix=en"
+  },
+  {
+    "id": "scale_armor",
+    "slug": "scale_armor",
+    "name": "Scale Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/scale_armor.png",
+    "itemId": 3377,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 105,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/84/Scale_Armor.gif/revision/latest?cb=20171030111821&path-prefix=en"
+  },
+  {
+    "id": "simple_dress",
+    "slug": "simple_dress",
+    "name": "Simple Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/simple_dress.png",
+    "itemId": 3568,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ef/Simple_Dress.gif/revision/latest?cb=20051028174304&path-prefix=en"
+  },
+  {
+    "id": "skullcracker_armor",
+    "slug": "skullcracker_armor",
+    "name": "Skullcracker Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/skullcracker_armor.png",
+    "itemId": 8061,
+    "armor": 14,
+    "levelRequired": 85,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 110,
+    "resist": {
+      "Death": 5,
+      "Holy": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1b/Skullcracker_Armor.gif/revision/latest?cb=20171030111821&path-prefix=en"
+  },
+  {
+    "id": "soulgarb",
+    "slug": "soulgarb",
+    "name": "Soulgarb",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/soulgarb.png",
+    "itemId": 50254,
+    "armor": 11,
+    "levelRequired": 400,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 107,
+    "resist": {
+      "Physical": 4,
+      "Ice": 8
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/23/Soulgarb.gif/revision/latest?cb=20250225123311&path-prefix=en"
+  },
+  {
+    "id": "soulmantle",
+    "slug": "soulmantle",
+    "name": "Soulmantle",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/soulmantle.png",
+    "itemId": 34095,
+    "armor": 17,
+    "levelRequired": 400,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 24,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Soulmantle.gif/revision/latest?cb=20200611022450&path-prefix=en"
+  },
+  {
+    "id": "soulshell",
+    "slug": "soulshell",
+    "name": "Soulshell",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/soulshell.png",
+    "itemId": 34094,
+    "armor": 18,
+    "levelRequired": 400,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 123,
+    "resist": {
+      "Physical": 3,
+      "Fire": 15
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fd/Soulshell.gif/revision/latest?cb=20200611022304&path-prefix=en"
+  },
+  {
+    "id": "soulshroud",
+    "slug": "soulshroud",
+    "name": "Soulshroud",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/soulshroud.png",
+    "itemId": 34096,
+    "armor": 17,
+    "levelRequired": 400,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 24,
+    "resist": {
+      "Death": 10
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f0/Soulshroud.gif/revision/latest?cb=20200611022602&path-prefix=en"
+  },
+  {
+    "id": "spectral_dress",
+    "slug": "spectral_dress",
+    "name": "Spectral Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/spectral_dress.png",
+    "itemId": 4836,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/04/Spectral_Dress.gif/revision/latest?cb=20060319162739&path-prefix=en"
+  },
+  {
+    "id": "spellweaver_s_robe",
+    "slug": "spellweaver_s_robe",
+    "name": "Spellweaver's Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/spellweaver_s_robe.png",
+    "itemId": 10438,
+    "armor": 11,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 23.5,
+    "resist": {
+      "Energy": 10,
+      "Earth": -10
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3d/Spellweaver%27s_Robe.gif/revision/latest?cb=20091202012100&path-prefix=en"
+  },
+  {
+    "id": "spirit_bind",
+    "slug": "spirit_bind",
+    "name": "Spirit Bind",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/spirit_bind.png",
+    "itemId": 51294,
+    "armor": 8,
+    "levelRequired": 75,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 135,
+    "resist": {
+      "Energy": 5,
+      "Ice": -5
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Spirit_Bind.gif/revision/latest?cb=20250318150534&path-prefix=en"
+  },
+  {
+    "id": "spirit_cloak",
+    "slug": "spirit_cloak",
+    "name": "Spirit Cloak",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/spirit_cloak.png",
+    "itemId": 8042,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 26.5,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/70/Spirit_Cloak.gif/revision/latest?cb=20190503165209&path-prefix=en"
+  },
+  {
+    "id": "spiritthorn_armor",
+    "slug": "spiritthorn_armor",
+    "name": "Spiritthorn Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/spiritthorn_armor.png",
+    "itemId": 39147,
+    "armor": 20,
+    "levelRequired": 400,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 160,
+    "resist": {
+      "Physical": 13
+    },
+    "bonuses": {
+      "swordSkill": 4,
+      "axeSkill": 4,
+      "clubSkill": 4,
+      "damageReflection": 19
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a8/Spiritthorn_Armor.gif/revision/latest?cb=20220630021455&path-prefix=en"
+  },
+  {
+    "id": "stag_plate",
+    "slug": "stag_plate",
+    "name": "Stag Plate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/stag_plate.png",
+    "itemId": 52350,
+    "armor": 17,
+    "levelRequired": 350,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 130,
+    "resist": {
+      "Physical": 3,
+      "Ice": 8
+    },
+    "bonuses": {
+      "distanceSkill": 3,
+      "shielding": 3
+    },
+    "augments": "Divine Grenade -> +1% critical hit chance",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9b/Stag_Plate.gif/revision/latest?cb=20251104203652&path-prefix=en"
+  },
+  {
+    "id": "stag_robe",
+    "slug": "stag_robe",
+    "name": "Stag Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/stag_robe.png",
+    "itemId": 52349,
+    "armor": 10,
+    "levelRequired": 350,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 80,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "augments": "Spiritual Outburst -> +1% critical hit chance",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bf/Stag_Robe.gif/revision/latest?cb=20251104203649&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_chestplate",
+    "slug": "stoic_iks_chestplate",
+    "name": "Stoic Iks Chestplate",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/stoic_iks_chestplate.png",
+    "itemId": 44620,
+    "armor": 16,
+    "levelRequired": 250,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 142,
+    "resist": {
+      "Physical": 8
+    },
+    "bonuses": {
+      "shielding": 3
+    },
+    "augments": "Intense Wound Cleansing -> -24s cooldown",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2d/Stoic_Iks_Chestplate.gif/revision/latest?cb=20231115110658&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_cuirass",
+    "slug": "stoic_iks_cuirass",
+    "name": "Stoic Iks Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/stoic_iks_cuirass.png",
+    "itemId": 44619,
+    "armor": 15,
+    "levelRequired": 250,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 44,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Wrath of Nature -> +8% Base Damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4f/Stoic_Iks_Cuirass.gif/revision/latest?cb=20231115110657&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_robe",
+    "slug": "stoic_iks_robe",
+    "name": "Stoic Iks Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/stoic_iks_robe.png",
+    "itemId": 50255,
+    "armor": 9,
+    "levelRequired": 250,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 128,
+    "resist": {
+      "Physical": 2,
+      "Energy": 5
+    },
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "augments": "Spirit Mend -> +8% base healing",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/5a/Stoic_Iks_Robe.gif/revision/latest?cb=20250225123313&path-prefix=en"
+  },
+  {
+    "id": "studded_armor",
+    "slug": "studded_armor",
+    "name": "Studded Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/studded_armor.png",
+    "itemId": 3378,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 71,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/87/Studded_Armor.gif/revision/latest?cb=20061213002046&path-prefix=en"
+  },
+  {
+    "id": "summer_dress",
+    "slug": "summer_dress",
+    "name": "Summer Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/summer_dress.png",
+    "itemId": 8046,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 10,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/83/Summer_Dress.gif/revision/latest?cb=20170904195726&path-prefix=en"
+  },
+  {
+    "id": "swamplair_armor",
+    "slug": "swamplair_armor",
+    "name": "Swamplair Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/swamplair_armor.png",
+    "itemId": 8052,
+    "armor": 13,
+    "levelRequired": 60,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 84.5,
+    "resist": {
+      "Earth": 3,
+      "Fire": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c7/Swamplair_Armor.gif/revision/latest?cb=20171030111822&path-prefix=en"
+  },
+  {
+    "id": "swan_feather_cloak",
+    "slug": "swan_feather_cloak",
+    "name": "Swan Feather Cloak",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/swan_feather_cloak.png",
+    "itemId": 25779,
+    "armor": 12,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 4,
+    "resist": {
+      "Energy": 12,
+      "Earth": 12
+    },
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2b/Swan_Feather_Cloak.gif/revision/latest?cb=20170725203833&path-prefix=en"
+  },
+  {
+    "id": "terra_mantle",
+    "slug": "terra_mantle",
+    "name": "Terra Mantle",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/terra_mantle.png",
+    "itemId": 811,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 22.5,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/37/Terra_Mantle.gif/revision/latest?cb=20071218061048&path-prefix=en"
+  },
+  {
+    "id": "the_rain_coat",
+    "slug": "the_rain_coat",
+    "name": "The Rain Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/the_rain_coat.png",
+    "itemId": 9400,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e2/The_Rain_Coat.gif/revision/latest?cb=20090708072135&path-prefix=en"
+  },
+  {
+    "id": "thunderheart_cuirass",
+    "slug": "thunderheart_cuirass",
+    "name": "Thunderheart Cuirass",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/thunderheart_cuirass.png",
+    "itemId": 22524,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "swordSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Thunderheart_Cuirass.gif/revision/latest?cb=20151112192347&path-prefix=en"
+  },
+  {
+    "id": "thunderheart_hauberk",
+    "slug": "thunderheart_hauberk",
+    "name": "Thunderheart Hauberk",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/thunderheart_hauberk.png",
+    "itemId": 22525,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "axeSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/99/Thunderheart_Hauberk.gif/revision/latest?cb=20151112192347&path-prefix=en"
+  },
+  {
+    "id": "thunderheart_platemail",
+    "slug": "thunderheart_platemail",
+    "name": "Thunderheart Platemail",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/thunderheart_platemail.png",
+    "itemId": 22526,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "clubSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3d/Thunderheart_Platemail.gif/revision/latest?cb=20151112192347&path-prefix=en"
+  },
+  {
+    "id": "thundermind_raiment",
+    "slug": "thundermind_raiment",
+    "name": "Thundermind Raiment",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/thundermind_raiment.png",
+    "itemId": 22536,
+    "armor": 15,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 55,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/35/Thundermind_Raiment.gif/revision/latest?cb=20151112192348&path-prefix=en"
+  },
+  {
+    "id": "thundersoul_tabard",
+    "slug": "thundersoul_tabard",
+    "name": "Thundersoul Tabard",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/thundersoul_tabard.png",
+    "itemId": 22532,
+    "armor": 18,
+    "levelRequired": 200,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 145,
+    "resist": {
+      "Energy": 8,
+      "Earth": -8
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7c/Thundersoul_Tabard.gif/revision/latest?cb=20151112192348&path-prefix=en"
+  },
+  {
+    "id": "toga_mortis",
+    "slug": "toga_mortis",
+    "name": "Toga Mortis",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/toga_mortis.png",
+    "itemId": 31583,
+    "armor": 16,
+    "levelRequired": 220,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 52,
+    "resist": {
+      "Death": 6
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4a/Toga_Mortis.gif/revision/latest?cb=20190701193851&path-prefix=en"
+  },
+  {
+    "id": "traditional_shirt",
+    "slug": "traditional_shirt",
+    "name": "Traditional Shirt",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/traditional_shirt.png",
+    "itemId": 32099,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 4,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8f/Traditional_Shirt.gif/revision/latest?cb=20191009142236&path-prefix=en"
+  },
+  {
+    "id": "tunic",
+    "slug": "tunic",
+    "name": "Tunic",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/tunic.png",
+    "itemId": 8047,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 15,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6f/Tunic.gif/revision/latest?cb=20170904195801&path-prefix=en"
+  },
+  {
+    "id": "unerring_dragon_scale_armor",
+    "slug": "unerring_dragon_scale_armor",
+    "name": "Unerring Dragon Scale Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/unerring_dragon_scale_armor.png",
+    "itemId": 44622,
+    "armor": 17,
+    "levelRequired": 300,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 2,
+    "upgradeClass": 4,
+    "weightOz": 135,
+    "resist": {
+      "Energy": 10,
+      "Earth": -5
+    },
+    "bonuses": {
+      "distanceSkill": 3,
+      "magicLevel": 1
+    },
+    "augments": "Strong Ethereal Spear -> +4% life leech",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bc/Unerring_Dragon_Scale_Armor.gif/revision/latest?cb=20231115110702&path-prefix=en"
+  },
+  {
+    "id": "velvet_mantle",
+    "slug": "velvet_mantle",
+    "name": "Velvet Mantle",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/velvet_mantle.png",
+    "itemId": 8040,
+    "armor": 12,
+    "levelRequired": 75,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 28.5,
+    "resist": {
+      "Energy": 12,
+      "Earth": -12
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/58/Velvet_Mantle.gif/revision/latest?cb=20090601073128&path-prefix=en"
+  },
+  {
+    "id": "voltage_armor",
+    "slug": "voltage_armor",
+    "name": "Voltage Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/voltage_armor.png",
+    "itemId": 8051,
+    "armor": 13,
+    "levelRequired": 60,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 84.5,
+    "resist": {
+      "Energy": 3,
+      "Earth": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2d/Voltage_Armor.gif/revision/latest?cb=20080727134325&path-prefix=en"
+  },
+  {
+    "id": "white_dress",
+    "slug": "white_dress",
+    "name": "White Dress",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/white_dress.png",
+    "itemId": 3569,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 24,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/38/White_Dress.gif/revision/latest?cb=20060319182108&path-prefix=en"
+  },
+  {
+    "id": "windborn_colossus_armor",
+    "slug": "windborn_colossus_armor",
+    "name": "Windborn Colossus Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/windborn_colossus_armor.png",
+    "itemId": 8055,
+    "armor": 15,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 120,
+    "resist": {
+      "Energy": 5,
+      "Earth": -5
+    },
+    "bonuses": {
+      "clubSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c0/Windborn_Colossus_Armor.gif/revision/latest?cb=20080727133120&path-prefix=en"
+  },
+  {
+    "id": "witchhunter_s_coat",
+    "slug": "witchhunter_s_coat",
+    "name": "Witchhunter's Coat",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/witchhunter_s_coat.png",
+    "itemId": 7993,
+    "armor": 11,
+    "levelRequired": 50,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 25,
+    "resist": {
+      "Death": 2,
+      "Holy": -2
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f5/Witchhunter%27s_Coat.gif/revision/latest?cb=20171030111822&path-prefix=en"
+  },
+  {
+    "id": "yalahari_armor",
+    "slug": "yalahari_armor",
+    "name": "Yalahari Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/yalahari_armor.png",
+    "itemId": 8862,
+    "armor": 16,
+    "levelRequired": 80,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 70,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1c/Yalahari_Armor.gif/revision/latest?cb=20081211020245&path-prefix=en"
+  },
+  {
+    "id": "zaoan_armor",
+    "slug": "zaoan_armor",
+    "name": "Zaoan Armor",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/zaoan_armor.png",
+    "itemId": 10384,
+    "armor": 13,
+    "levelRequired": 50,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 95.5,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/19/Zaoan_Armor.gif/revision/latest?cb=20091130183332&path-prefix=en"
+  },
+  {
+    "id": "zaoan_monk_robe",
+    "slug": "zaoan_monk_robe",
+    "name": "Zaoan Monk Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/zaoan_monk_robe.png",
+    "armor": 7,
+    "levelRequired": 50,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 110,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "augments": "Mystic Repulse -> +10% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/66/Zaoan_Monk_Robe.gif/revision/latest?cb=20250220122143&path-prefix=en"
+  },
+  {
+    "id": "zaoan_robe",
+    "slug": "zaoan_robe",
+    "name": "Zaoan Robe",
+    "slot": "armor",
+    "spritePath": "/equipment/armors/zaoan_robe.png",
+    "itemId": 10439,
+    "armor": 11,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 24.5,
+    "resist": {
+      "Fire": 10,
+      "Ice": -10
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/ce/Zaoan_Robe.gif/revision/latest?cb=20091129023955&path-prefix=en"
+  }
+]

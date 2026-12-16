@@ -15,7 +15,6 @@ import { useI18n } from '@/lib/i18n/context';
 import {
   type PotionItem,
   computePotionMetrics,
-  formatGpCompact,
   formatNumber,
 } from '@/lib/potions';
 import {
@@ -39,8 +38,17 @@ import type {
   SavedSimulation,
 } from '@/lib/firebase/workspaceSync';
 import { computeCombatSimulationElementShares } from '@/lib/realReports';
+import {
+  EQUIPMENT_LOADOUTS_STORAGE_EVENT,
+  EQUIPMENT_LOADOUTS_STORAGE_KEY,
+  computeEquipmentAggregateStats,
+  getEquipmentLoadoutForSlot,
+  parseEquipmentLoadoutsMap,
+} from '@/lib/equipment';
 import { CharacterBar } from '@/components/CharacterBar';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
+import { useUserSettings } from '@/hooks/useUserSettings';
+import { formatGoldByPreference } from '@/lib/userSettings';
 
 const HUNT_DRAFT_KEY = 'thl-hunt-draft-v1';
 const HUNT_DRAFT_EVENT = 'thl-hunt-draft-storage';
@@ -95,6 +103,23 @@ function writeDraft(next: HuntDraftState) {
   }
 }
 
+function subscribeEquipmentStorage(cb: () => void) {
+  window.addEventListener('storage', cb);
+  window.addEventListener(EQUIPMENT_LOADOUTS_STORAGE_EVENT, cb);
+  return () => {
+    window.removeEventListener('storage', cb);
+    window.removeEventListener(EQUIPMENT_LOADOUTS_STORAGE_EVENT, cb);
+  };
+}
+
+function getEquipmentStorageSnapshot(): string | null {
+  try {
+    return window.localStorage.getItem(EQUIPMENT_LOADOUTS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 interface HuntEvaluatorProps {
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
@@ -143,8 +168,10 @@ export function HuntEvaluator({
   onRequireAuth,
 }: HuntEvaluatorProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const { settings: userSettings } = useUserSettings();
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
   const [appliedPresetNotice, setAppliedPresetNotice] = useState<string | null>(null);
+  const [syncedEquipmentNotice, setSyncedEquipmentNotice] = useState(false);
 
   const rawDraft = useSyncExternalStore(
     subscribeDraft,
@@ -152,18 +179,35 @@ export function HuntEvaluator({
     () => null,
   );
 
+  const rawEquipmentJson = useSyncExternalStore(
+    subscribeEquipmentStorage,
+    getEquipmentStorageSnapshot,
+    () => null,
+  );
+
+  const equipmentAggregate = useMemo(() => {
+    const map = parseEquipmentLoadoutsMap(rawEquipmentJson);
+    const slotKey = isSignedIn ? activeCharacterSlot : 'local';
+    const loadout = getEquipmentLoadoutForSlot(map, slotKey);
+    return computeEquipmentAggregateStats(loadout);
+  }, [rawEquipmentJson, isSignedIn, activeCharacterSlot]);
+
   const draft = useMemo<HuntDraftState>(() => {
-    if (!rawDraft) return DEFAULT_HUNT_DRAFT;
+    const baseDraft: HuntDraftState = {
+      ...DEFAULT_HUNT_DRAFT,
+      huntMinutes: userSettings.defaultHuntMinutes,
+    };
+    if (!rawDraft) return baseDraft;
     try {
       const parsed = JSON.parse(rawDraft) as Partial<HuntDraftState>;
       return {
-        ...DEFAULT_HUNT_DRAFT,
+        ...baseDraft,
         ...parsed,
       };
     } catch {
-      return DEFAULT_HUNT_DRAFT;
+      return baseDraft;
     }
-  }, [rawDraft]);
+  }, [rawDraft, userSettings.defaultHuntMinutes]);
 
   const manaPotions = useMemo(
     () => potions.filter((p) => p.manaMax > 0),
@@ -286,7 +330,7 @@ export function HuntEvaluator({
   const handleSaveNew = async (title: string) => {
     const payload = buildCurrentPayload();
     const prefix = payload.netProfitPerHourGp >= 0 ? '+' : '';
-    const summaryMetric = `${payload.grossXpPerHourKk.toFixed(1)}kk/h · ${prefix}${formatGpCompact(payload.netProfitPerHourGp, locale)}/h`;
+    const summaryMetric = `${payload.grossXpPerHourKk.toFixed(1)}kk/h · ${prefix}${formatGoldByPreference(payload.netProfitPerHourGp, userSettings.goldFormat, locale)}/h`;
     const saved = await onSaveSimulation('hunt', title, summaryMetric, payload);
     if (saved) {
       setSelectedSimId(saved.simId);
@@ -296,7 +340,7 @@ export function HuntEvaluator({
   const handleOverwrite = async (sim: SavedSimulation, title: string) => {
     const payload = buildCurrentPayload();
     const prefix = payload.netProfitPerHourGp >= 0 ? '+' : '';
-    const summaryMetric = `${payload.grossXpPerHourKk.toFixed(1)}kk/h · ${prefix}${formatGpCompact(payload.netProfitPerHourGp, locale)}/h`;
+    const summaryMetric = `${payload.grossXpPerHourKk.toFixed(1)}kk/h · ${prefix}${formatGoldByPreference(payload.netProfitPerHourGp, userSettings.goldFormat, locale)}/h`;
     const saved = await onSaveSimulation(
       'hunt',
       title,
@@ -392,7 +436,7 @@ export function HuntEvaluator({
             }`}
           >
             {evaluation.netProfitPerHourGp >= 0 ? '+' : ''}
-            {formatGpCompact(evaluation.netProfitPerHourGp, locale)}/h
+            {formatGoldByPreference(evaluation.netProfitPerHourGp, userSettings.goldFormat, locale)}/h
           </p>
           <span className="font-mono text-[11px] text-[var(--thl-text-muted)] tabular-nums">
             {formatNumber(Math.round(evaluation.netProfitPerHourGp), 0, locale)} gp/h
@@ -405,11 +449,11 @@ export function HuntEvaluator({
             <Sparkles className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
           </div>
           <p className="font-mono text-2xl font-bold tabular-nums text-[var(--thl-text)]">
-            {formatGpCompact(evaluation.totalCostPerHourGp, locale)}/h
+            {formatGoldByPreference(evaluation.totalCostPerHourGp, userSettings.goldFormat, locale)}/h
           </p>
           <span className="font-mono text-[11px] text-[var(--thl-text-muted)] tabular-nums">
-            {formatGpCompact(evaluation.rotationCostPerHourGp, locale)} rot. +{' '}
-            {formatGpCompact(draft.extraCostPerHourGp, locale)} extra
+            {formatGoldByPreference(evaluation.rotationCostPerHourGp, userSettings.goldFormat, locale)} rot. +{' '}
+            {formatGoldByPreference(draft.extraCostPerHourGp, userSettings.goldFormat, locale)} extra
           </span>
         </article>
 
@@ -419,7 +463,7 @@ export function HuntEvaluator({
             <Gauge className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
           </div>
           <p className="font-mono text-2xl font-bold tabular-nums text-[var(--thl-accent)]">
-            {formatGpCompact(evaluation.costPer1kkXpGp, locale)}
+            {formatGoldByPreference(evaluation.costPer1kkXpGp, userSettings.goldFormat, locale)}
           </p>
           <span className="font-mono text-[11px] text-[var(--thl-text-muted)] tabular-nums">
             {draft.grossXpPerHourKk.toFixed(1)}kk XP/h ·{' '}
@@ -615,6 +659,42 @@ export function HuntEvaluator({
                 }
                 className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               />
+              {equipmentAggregate.consumableHourlyCostGp > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[var(--thl-text-muted)] tabular-nums">
+                    {formatMsg(dict.hunt.equipmentConsumableNote, {
+                      items: equipmentAggregate.consumableBreakdown
+                        .map((item) => item.itemName)
+                        .join(' + '),
+                      cost: formatGoldByPreference(
+                        equipmentAggregate.consumableHourlyCostGp,
+                        userSettings.goldFormat,
+                        locale,
+                      ),
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      writeDraft({
+                        ...draft,
+                        extraCostPerHourGp:
+                          equipmentAggregate.consumableHourlyCostGp,
+                      });
+                      setSyncedEquipmentNotice(true);
+                      window.setTimeout(
+                        () => setSyncedEquipmentNotice(false),
+                        2400,
+                      );
+                    }}
+                    className="font-medium text-[var(--thl-accent)] hover:underline underline-offset-4 cursor-pointer shrink-0"
+                  >
+                    {syncedEquipmentNotice
+                      ? dict.hunt.syncedEquipmentCostToast
+                      : dict.hunt.syncEquipmentCostBtn}
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>
@@ -710,7 +790,7 @@ export function HuntEvaluator({
                 }`}
               >
                 {evaluation.sessionProfitGp >= 0 ? '+' : ''}
-                {formatGpCompact(evaluation.sessionProfitGp, locale)}
+                {formatGoldByPreference(evaluation.sessionProfitGp, userSettings.goldFormat, locale)}
               </dd>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-2">
@@ -750,7 +830,11 @@ export function HuntEvaluator({
                   {formatMsg(dict.hunt.rotationSourceLinkedNote, {
                     title: linkedCombatSim.title,
                     dps: formatNumber(Math.round(combatSim.dpsAoe), 0, locale),
-                    cost: formatGpCompact(combatSim.totalGpPerHour, locale),
+                    cost: formatGoldByPreference(
+                      combatSim.totalGpPerHour,
+                      userSettings.goldFormat,
+                      locale,
+                    ),
                   })}
                 </p>
                 <p className="font-mono text-[11px] tabular-nums">

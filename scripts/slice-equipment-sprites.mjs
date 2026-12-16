@@ -115,9 +115,13 @@ function sliceSlotSprites(slotName, jsonPrefix) {
     const cellW = Math.floor(sheetW / cols);
     const cellH = Math.floor(sheetH / rows);
 
-    // sheet_2 has white label text printed in the bottom ~22% of every cell
+    // helmets sheet_2 has white label text printed in the bottom ~22% of every cell
     const effectiveH =
-      sheet.sheet_id === 'sheet_2' ? Math.min(cellH, 172) : cellH;
+      slotName === 'helmets' && sheet.sheet_id === 'sheet_2'
+        ? Math.min(cellH, 172)
+        : cellH;
+
+    const fuzzPct = slotName === 'armors' ? '2.5%' : '4.8%';
 
     for (const item of sheet.items || []) {
       const rowIdx = Number(item.row) - 1;
@@ -134,7 +138,7 @@ function sliceSlotSprites(slotName, jsonPrefix) {
         '-alpha',
         'set',
         '-fuzz',
-        '4.8%',
+        fuzzPct,
         '-fill',
         'none',
         '-draw',
@@ -172,4 +176,7 @@ if (targetSlot === 'all' || targetSlot === 'slots') {
 }
 if (targetSlot === 'all' || targetSlot === 'helmets') {
   sliceSlotSprites('helmets', 'helmets');
+}
+if (targetSlot === 'all' || targetSlot === 'armors' || targetSlot === 'armor') {
+  sliceSlotSprites('armors', 'armors');
 }

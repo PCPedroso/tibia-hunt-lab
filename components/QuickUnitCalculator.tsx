@@ -134,6 +134,7 @@ export function QuickUnitCalculator({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#222736]">
         <div className="flex items-center gap-4">
           <PotionVialThumb
+            potionId={selectedPotion?.id}
             category={activeCategory}
             name={selectedPotion?.name ?? 'Poção'}
             size="lg"

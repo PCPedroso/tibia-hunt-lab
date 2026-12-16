@@ -17,13 +17,14 @@ import {
   type VocationKey,
   computePotionMetrics,
   formatDurationSeconds,
-  formatGpCompact,
   formatNumber,
   formatUnitCost,
 } from '@/lib/potions';
 import { PotionVialThumb } from '@/components/PotionVialThumb';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
+import { useUserSettings } from '@/hooks/useUserSettings';
 import { useI18n } from '@/lib/i18n/context';
+import { formatGoldByPreference } from '@/lib/userSettings';
 import type { SubscriptionPlan } from '@/lib/plans';
 import type {
   SavedSimulation,
@@ -75,13 +76,16 @@ export function SuppliesLab({
   onOpenPlans,
 }: SuppliesLabProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const { settings: userSettings } = useUserSettings();
   const [subTab, setSubTab] = useState<SuppliesSubTab>('calc');
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
 
   // Panel 1: Calculadora Rápida state
   const [calcPotionId, setCalcPotionId] = useState<string>('great-mana-potion');
   const [calcQty, setCalcQty] = useState<number>(600);
-  const [priceSource, setPriceSource] = useState<PriceSource>('npc');
+  const [priceSource, setPriceSource] = useState<PriceSource>(
+    userSettings.defaultSupplyPriceSource,
+  );
   const [customUnitPrice, setCustomUnitPrice] = useState<number | null>(null);
   const [appliedShortName, setAppliedShortName] = useState<string | null>(null);
 
@@ -302,14 +306,14 @@ export function SuppliesLab({
 
   const handleSaveNewSim = async (title: string) => {
     const payload = buildSuppliesPayload();
-    const summaryMetric = `${safeQty}× ${calcPotion.shortName} · ${formatGpCompact(totalInvestmentGp, locale)}`;
+    const summaryMetric = `${safeQty}× ${calcPotion.shortName} · ${formatGoldByPreference(totalInvestmentGp, userSettings.goldFormat, locale)}`;
     const saved = await onSaveSimulation('supplies', title, summaryMetric, payload);
     if (saved) setSelectedSimId(saved.simId);
   };
 
   const handleOverwriteSim = async (sim: SavedSimulation, title: string) => {
     const payload = buildSuppliesPayload();
-    const summaryMetric = `${safeQty}× ${calcPotion.shortName} · ${formatGpCompact(totalInvestmentGp, locale)}`;
+    const summaryMetric = `${safeQty}× ${calcPotion.shortName} · ${formatGoldByPreference(totalInvestmentGp, userSettings.goldFormat, locale)}`;
     const saved = await onSaveSimulation(
       'supplies',
       title,
@@ -565,6 +569,7 @@ export function SuppliesLab({
                 </h2>
                 <div className="flex items-center gap-2">
                   <PotionVialThumb
+                    potionId={calcPotion.id}
                     category={calcPotion.category}
                     name={calcPotion.name}
                     size="sm"
@@ -901,6 +906,7 @@ export function SuppliesLab({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <PotionVialThumb
+                            potionId={potion.id}
                             category={potion.category}
                             name={potion.name}
                             size="sm"
@@ -990,6 +996,7 @@ export function SuppliesLab({
                             <td className="py-2.5 px-4 font-sans text-[13px] text-[var(--thl-text)]">
                               <div className="flex items-center gap-2.5">
                                 <PotionVialThumb
+                                  potionId={potion.id}
                                   category={potion.category}
                                   name={potion.name}
                                   size="sm"
@@ -1270,7 +1277,11 @@ export function SuppliesLab({
                         winner:
                           gpDiff > 0 ? simPotionA.name : simPotionB.name,
                         loser: gpDiff > 0 ? simPotionB.name : simPotionA.name,
-                        compact: formatGpCompact(Math.abs(gpDiff), locale),
+                        compact: formatGoldByPreference(
+                          Math.abs(gpDiff),
+                          userSettings.goldFormat,
+                          locale,
+                        ),
                         exact: formatNumber(Math.abs(gpDiff), 0, locale),
                       })}
                 </span>

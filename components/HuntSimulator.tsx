@@ -264,6 +264,7 @@ export function HuntSimulator({
             <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#1D2230]">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <PotionVialThumb
+                  potionId={slot.res.potion.id}
                   category={slot.res.potion.category}
                   name={slot.res.potion.name}
                   size="md"

@@ -1,0 +1,1641 @@
+[
+  {
+    "id": "corrupted_moonsilver_ashstrider",
+    "slug": "corrupted_moonsilver_ashstrider",
+    "name": "Corrupted Moonsilver Ashstrider",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/corrupted_moonsilver_ashstrider.png",
+    "hasSprite": false,
+    "itemId": 55230,
+    "armor": 12,
+    "levelRequired": 700,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 35.8,
+    "resist": {
+      "Earth": 9,
+      "Holy": 4
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Augments: Forked Glacier -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2a/Corrupted_Moonsilver_Ashstrider.gif/revision/latest?cb=20261110190243&path-prefix=en"
+  },
+  {
+    "id": "corrupted_moonsilver_flamestrider",
+    "slug": "corrupted_moonsilver_flamestrider",
+    "name": "Corrupted Moonsilver Flamestrider",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/corrupted_moonsilver_flamestrider.png",
+    "hasSprite": false,
+    "itemId": 55229,
+    "armor": 12,
+    "levelRequired": 700,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 35.2,
+    "resist": {
+      "Ice": 9,
+      "Holy": 4
+    },
+    "bonuses": {
+      "magicLevel": 4
+    },
+    "augments": "Augments: Death Echo -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2a/Corrupted_Moonsilver_Flamestrider.gif/revision/latest?cb=20261110190239&path-prefix=en"
+  },
+  {
+    "id": "sanguine_legs",
+    "slug": "sanguine_legs",
+    "name": "Sanguine Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/sanguine_legs.png",
+    "hasSprite": false,
+    "itemId": 43876,
+    "armor": 12,
+    "levelRequired": 500,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {
+      "Physical": 9,
+      "Death": 6
+    },
+    "bonuses": {
+      "swordSkill": 4,
+      "axeSkill": 4,
+      "clubSkill": 4
+    },
+    "augments": "Avatar of Steel -> -900s cooldown, Fierce Berserk -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/43/Sanguine_Legs.gif/revision/latest?cb=20230612110809&path-prefix=en"
+  },
+  {
+    "id": "sanguine_greaves",
+    "slug": "sanguine_greaves",
+    "name": "Sanguine Greaves",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/sanguine_greaves.png",
+    "hasSprite": false,
+    "itemId": 43881,
+    "armor": 11,
+    "levelRequired": 500,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 32,
+    "resist": {
+      "Physical": 7,
+      "Energy": 9
+    },
+    "bonuses": {
+      "distanceSkill": 4
+    },
+    "augments": "Avatar of Light -> -900s cooldown, Divine Caldera -> 8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/01/Sanguine_Greaves.gif/revision/latest?cb=20230612110836&path-prefix=en"
+  },
+  {
+    "id": "dragon_scale_legs",
+    "slug": "dragon_scale_legs",
+    "name": "Dragon Scale Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/dragon_scale_legs.png",
+    "hasSprite": false,
+    "itemId": 3363,
+    "armor": 10,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 48,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/94/Dragon_Scale_Legs.gif/revision/latest?cb=20050601145714&path-prefix=en"
+  },
+  {
+    "id": "falcon_greaves",
+    "slug": "falcon_greaves",
+    "name": "Falcon Greaves",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/falcon_greaves.png",
+    "hasSprite": false,
+    "itemId": 28720,
+    "armor": 10,
+    "levelRequired": 300,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 36,
+    "resist": {
+      "Physical": 7,
+      "Ice": 7
+    },
+    "bonuses": {
+      "distanceSkill": 3,
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2c/Falcon_Greaves.gif/revision/latest?cb=20180605182036&path-prefix=en"
+  },
+  {
+    "id": "soulshanks",
+    "slug": "soulshanks",
+    "name": "Soulshanks",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/soulshanks.png",
+    "hasSprite": false,
+    "itemId": 34092,
+    "armor": 10,
+    "levelRequired": 400,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {
+      "Death": 10
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d2/Soulshanks.gif/revision/latest?cb=20200611021602&path-prefix=en"
+  },
+  {
+    "id": "soulstrider",
+    "slug": "soulstrider",
+    "name": "Soulstrider",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/soulstrider.png",
+    "hasSprite": false,
+    "itemId": 34093,
+    "armor": 10,
+    "levelRequired": 400,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 38,
+    "resist": {
+      "Fire": 10
+    },
+    "bonuses": {
+      "magicLevel": 3
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/27/Soulstrider.gif/revision/latest?cb=20200611021752&path-prefix=en"
+  },
+  {
+    "id": "stag_legs",
+    "slug": "stag_legs",
+    "name": "Stag Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/stag_legs.png",
+    "hasSprite": false,
+    "itemId": 52351,
+    "armor": 10,
+    "levelRequired": 350,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 11.5,
+    "resist": {
+      "Physical": 7,
+      "Fire": 7
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3,
+      "shielding": 2
+    },
+    "augments": "Berserk -> +10% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/06/Stag_Legs.gif/revision/latest?cb=20251104203655&path-prefix=en"
+  },
+  {
+    "id": "demon_legs",
+    "slug": "demon_legs",
+    "name": "Demon Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/demon_legs.png",
+    "hasSprite": false,
+    "itemId": 3389,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 70,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Demon_Legs.gif/revision/latest?cb=20050613183755&path-prefix=en"
+  },
+  {
+    "id": "eldritch_breeches",
+    "slug": "eldritch_breeches",
+    "name": "Eldritch Breeches",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/eldritch_breeches.png",
+    "hasSprite": false,
+    "itemId": 36667,
+    "armor": 9,
+    "levelRequired": 250,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 69,
+    "resist": {
+      "Physical": 2,
+      "Holy": 7
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/62/Eldritch_Breeches.gif/revision/latest?cb=20210526222853&path-prefix=en"
+  },
+  {
+    "id": "fabulous_legs",
+    "slug": "fabulous_legs",
+    "name": "Fabulous Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/fabulous_legs.png",
+    "hasSprite": false,
+    "itemId": 32617,
+    "armor": 9,
+    "levelRequired": 225,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 55,
+    "resist": {
+      "Physical": 4,
+      "Fire": 2
+    },
+    "bonuses": {
+      "distanceSkill": 2,
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/60/Fabulous_Legs.gif/revision/latest?cb=20191113131717&path-prefix=en"
+  },
+  {
+    "id": "gnome_legs",
+    "slug": "gnome_legs",
+    "name": "Gnome Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/gnome_legs.png",
+    "hasSprite": false,
+    "itemId": 27649,
+    "armor": 9,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 25,
+    "resist": {
+      "Energy": 7,
+      "Ice": -2
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/04/Gnome_Legs.gif/revision/latest?cb=20171108141102&path-prefix=en"
+  },
+  {
+    "id": "golden_legs",
+    "slug": "golden_legs",
+    "name": "Golden Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/golden_legs.png",
+    "hasSprite": false,
+    "itemId": 3364,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 56,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4e/Golden_Legs.gif/revision/latest?cb=20050524140251&path-prefix=en"
+  },
+  {
+    "id": "green_demon_legs",
+    "slug": "green_demon_legs",
+    "name": "Green Demon Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/green_demon_legs.png",
+    "hasSprite": false,
+    "itemId": 37607,
+    "armor": 9,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 70,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c8/Green_Demon_Legs.gif/revision/latest?cb=20220107160524&path-prefix=en"
+  },
+  {
+    "id": "mutated_skin_legs",
+    "slug": "mutated_skin_legs",
+    "name": "Mutated Skin Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/mutated_skin_legs.png",
+    "hasSprite": false,
+    "itemId": 40590,
+    "armor": 9,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 52,
+    "resist": {
+      "Physical": 4,
+      "Earth": 4
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/76/Mutated_Skin_Legs.gif/revision/latest?cb=20221108175005&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_thornwraps",
+    "slug": "norcferatu_thornwraps",
+    "name": "Norcferatu Thornwraps",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/norcferatu_thornwraps.png",
+    "hasSprite": false,
+    "itemId": 51265,
+    "armor": 9,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 11.5,
+    "resist": {
+      "Physical": 4,
+      "Death": 4
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "augments": "Etheral Spear -> +40% base damage, Ethereal Spear -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/56/Norcferatu_Thornwraps.gif/revision/latest?cb=20250624145844&path-prefix=en"
+  },
+  {
+    "id": "stitched_mutant_hide_legs",
+    "slug": "stitched_mutant_hide_legs",
+    "name": "Stitched Mutant Hide Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/stitched_mutant_hide_legs.png",
+    "hasSprite": false,
+    "itemId": 40589,
+    "armor": 9,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 34,
+    "resist": {
+      "Physical": 5,
+      "Earth": 5
+    },
+    "bonuses": {
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/06/Stitched_Mutant_Hide_Legs.gif/revision/latest?cb=20221108175015&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_culet",
+    "slug": "stoic_iks_culet",
+    "name": "Stoic Iks Culet",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/stoic_iks_culet.png",
+    "hasSprite": false,
+    "itemId": 44642,
+    "armor": 9,
+    "levelRequired": 250,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 51,
+    "resist": {
+      "Physical": 4,
+      "Energy": 2
+    },
+    "bonuses": {
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "augments": "Intense Wound Cleansing -> +50% Base Healing",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7d/Stoic_Iks_Culet.gif/revision/latest?cb=20231115110710&path-prefix=en"
+  },
+  {
+    "id": "bast_legs",
+    "slug": "bast_legs",
+    "name": "Bast Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/bast_legs.png",
+    "hasSprite": false,
+    "itemId": 35517,
+    "armor": 8,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 64,
+    "resist": {
+      "Energy": 4
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/25/Bast_Legs.gif/revision/latest?cb=20201106144856&path-prefix=en"
+  },
+  {
+    "id": "blue_legs",
+    "slug": "blue_legs",
+    "name": "Blue Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/blue_legs.png",
+    "hasSprite": false,
+    "itemId": 645,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/56/Blue_Legs.gif/revision/latest?cb=20090612231201&path-prefix=en"
+  },
+  {
+    "id": "crown_legs",
+    "slug": "crown_legs",
+    "name": "Crown Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/crown_legs.png",
+    "hasSprite": false,
+    "itemId": 3382,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 65,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2b/Crown_Legs.gif/revision/latest?cb=20050531092801&path-prefix=en"
+  },
+  {
+    "id": "dawnfire_pantaloons",
+    "slug": "dawnfire_pantaloons",
+    "name": "Dawnfire Pantaloons",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/dawnfire_pantaloons.png",
+    "hasSprite": false,
+    "itemId": 39166,
+    "armor": 8,
+    "levelRequired": 300,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 30,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Dawnfire_Pantaloons.gif/revision/latest?cb=20220621152905&path-prefix=en"
+  },
+  {
+    "id": "depth_ocrea",
+    "slug": "depth_ocrea",
+    "name": "Depth Ocrea",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/depth_ocrea.png",
+    "hasSprite": false,
+    "itemId": 13996,
+    "armor": 8,
+    "levelRequired": 130,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 48,
+    "resist": {
+      "ManaDrain": 15
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/56/Depth_Ocrea.gif/revision/latest?cb=20111201010735&path-prefix=en"
+  },
+  {
+    "id": "exotic_legs",
+    "slug": "exotic_legs",
+    "name": "Exotic Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/exotic_legs.png",
+    "hasSprite": false,
+    "itemId": 35516,
+    "armor": 8,
+    "levelRequired": 130,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 72,
+    "resist": {
+      "Physical": 4
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e0/Exotic_Legs.gif/revision/latest?cb=20201106144614&path-prefix=en"
+  },
+  {
+    "id": "glacier_kilt",
+    "slug": "glacier_kilt",
+    "name": "Glacier Kilt",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/glacier_kilt.png",
+    "hasSprite": false,
+    "itemId": 823,
+    "armor": 8,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 19,
+    "resist": {
+      "Ice": 6,
+      "Energy": -6
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e7/Glacier_Kilt.gif/revision/latest?cb=20080102020622&path-prefix=en"
+  },
+  {
+    "id": "icy_culottes",
+    "slug": "icy_culottes",
+    "name": "Icy Culottes",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/icy_culottes.png",
+    "hasSprite": false,
+    "itemId": 19366,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 15,
+    "resist": {
+      "Ice": 8
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/25/Icy_Culottes.gif/revision/latest?cb=20130903162132&path-prefix=en"
+  },
+  {
+    "id": "knight_legs",
+    "slug": "knight_legs",
+    "name": "Knight Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/knight_legs.png",
+    "hasSprite": false,
+    "itemId": 3371,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 70,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b8/Knight_Legs.gif/revision/latest?cb=20050613181653&path-prefix=en"
+  },
+  {
+    "id": "lightning_legs",
+    "slug": "lightning_legs",
+    "name": "Lightning Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/lightning_legs.png",
+    "hasSprite": false,
+    "itemId": 822,
+    "armor": 8,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 19,
+    "resist": {
+      "Energy": 6,
+      "Earth": -6
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a2/Lightning_Legs.gif/revision/latest?cb=20071218060621&path-prefix=en"
+  },
+  {
+    "id": "magma_legs",
+    "slug": "magma_legs",
+    "name": "Magma Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/magma_legs.png",
+    "hasSprite": false,
+    "itemId": 821,
+    "armor": 8,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 19,
+    "resist": {
+      "Fire": 6,
+      "Ice": -6
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3d/Magma_Legs.gif/revision/latest?cb=20080102024024&path-prefix=en"
+  },
+  {
+    "id": "midnight_sarong",
+    "slug": "midnight_sarong",
+    "name": "Midnight Sarong",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/midnight_sarong.png",
+    "hasSprite": false,
+    "itemId": 39167,
+    "armor": 8,
+    "levelRequired": 250,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 31,
+    "resist": {
+      "Ice": 7
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/58/Midnight_Sarong.gif/revision/latest?cb=20220621152846&path-prefix=en"
+  },
+  {
+    "id": "mutant_bone_kilt",
+    "slug": "mutant_bone_kilt",
+    "name": "Mutant Bone Kilt",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/mutant_bone_kilt.png",
+    "hasSprite": false,
+    "itemId": 40595,
+    "armor": 8,
+    "levelRequired": 300,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 35,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/01/Mutant_Bone_Kilt.gif/revision/latest?cb=20221108175003&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_bloodstrider",
+    "slug": "norcferatu_bloodstrider",
+    "name": "Norcferatu Bloodstrider",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/norcferatu_bloodstrider.png",
+    "hasSprite": false,
+    "itemId": 51266,
+    "armor": 8,
+    "levelRequired": 270,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 11.5,
+    "resist": {
+      "Death": 4
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "augments": "Ultimate Terra Strike -> +33% base damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6c/Norcferatu_Bloodstrider.gif/revision/latest?cb=20250624145846&path-prefix=en"
+  },
+  {
+    "id": "ornate_legs",
+    "slug": "ornate_legs",
+    "name": "Ornate Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/ornate_legs.png",
+    "hasSprite": false,
+    "itemId": 13999,
+    "armor": 8,
+    "levelRequired": 185,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 77,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/44/Ornate_Legs.gif/revision/latest?cb=20111201011216&path-prefix=en"
+  },
+  {
+    "id": "prismatic_legs",
+    "slug": "prismatic_legs",
+    "name": "Prismatic Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/prismatic_legs.png",
+    "hasSprite": false,
+    "itemId": 16111,
+    "armor": 8,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 71,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/44/Prismatic_Legs.gif/revision/latest?cb=20120622164102&path-prefix=en"
+  },
+  {
+    "id": "soulful_legs",
+    "slug": "soulful_legs",
+    "name": "Soulful Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/soulful_legs.png",
+    "hasSprite": false,
+    "itemId": 32618,
+    "armor": 8,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 38,
+    "resist": {
+      "Holy": 8
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d4/Soulful_Legs.gif/revision/latest?cb=20191113131620&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_faulds",
+    "slug": "stoic_iks_faulds",
+    "name": "Stoic Iks Faulds",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/stoic_iks_faulds.png",
+    "hasSprite": false,
+    "itemId": 44643,
+    "armor": 8,
+    "levelRequired": 250,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 34,
+    "resist": {
+      "Fire": 6
+    },
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "augments": "Great Energy Beam -> +7% Base Damage, Great Death Beam -> +7% Base Damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f7/Stoic_Iks_Faulds.gif/revision/latest?cb=20231115110711&path-prefix=en"
+  },
+  {
+    "id": "terra_legs",
+    "slug": "terra_legs",
+    "name": "Terra Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/terra_legs.png",
+    "hasSprite": false,
+    "itemId": 812,
+    "armor": 8,
+    "levelRequired": 40,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 19,
+    "resist": {
+      "Earth": 6,
+      "Fire": -6
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/43/Terra_Legs.gif/revision/latest?cb=20071218061110&path-prefix=en"
+  },
+  {
+    "id": "yalahari_leg_piece",
+    "slug": "yalahari_leg_piece",
+    "name": "Yalahari Leg Piece",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/yalahari_leg_piece.png",
+    "hasSprite": false,
+    "itemId": 8863,
+    "armor": 8,
+    "levelRequired": 80,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 65,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "distanceSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Yalahari_Leg_Piece.gif/revision/latest?cb=20170904204129&path-prefix=en"
+  },
+  {
+    "id": "zaoan_legs",
+    "slug": "zaoan_legs",
+    "name": "Zaoan Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/zaoan_legs.png",
+    "hasSprite": false,
+    "itemId": 10387,
+    "armor": 8,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 66,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1a/Zaoan_Legs.gif/revision/latest?cb=20091130220437&path-prefix=en"
+  },
+  {
+    "id": "dwarven_legs",
+    "slug": "dwarven_legs",
+    "name": "Dwarven Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/dwarven_legs.png",
+    "hasSprite": false,
+    "itemId": 3398,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 49,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/34/Dwarven_Legs.gif/revision/latest?cb=20170904203604&path-prefix=en"
+  },
+  {
+    "id": "gill_legs",
+    "slug": "gill_legs",
+    "name": "Gill Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/gill_legs.png",
+    "hasSprite": false,
+    "itemId": 16106,
+    "armor": 7,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 28,
+    "resist": {
+      "Earth": 8,
+      "Fire": -8
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a6/Gill_Legs.gif/revision/latest?cb=20120622174235&path-prefix=en"
+  },
+  {
+    "id": "grasshopper_legs",
+    "slug": "grasshopper_legs",
+    "name": "Grasshopper Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/grasshopper_legs.png",
+    "hasSprite": false,
+    "itemId": 14087,
+    "armor": 7,
+    "levelRequired": 75,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 32,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e1/Grasshopper_Legs.gif/revision/latest?cb=20111201010245&path-prefix=en"
+  },
+  {
+    "id": "plate_legs",
+    "slug": "plate_legs",
+    "name": "Plate Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/plate_legs.png",
+    "hasSprite": false,
+    "itemId": 3557,
+    "armor": 7,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 50,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6f/Plate_Legs.gif/revision/latest?cb=20050524135924&path-prefix=en"
+  },
+  {
+    "id": "alloy_legs",
+    "slug": "alloy_legs",
+    "name": "Alloy Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/alloy_legs.png",
+    "hasSprite": false,
+    "itemId": 21168,
+    "armor": 6,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 45,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Alloy_Legs.gif/revision/latest?cb=20140615104337&path-prefix=en"
+  },
+  {
+    "id": "mutant_hide_trousers",
+    "slug": "mutant_hide_trousers",
+    "name": "Mutant Hide Trousers",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/mutant_hide_trousers.png",
+    "hasSprite": false,
+    "itemId": 50184,
+    "armor": 6,
+    "levelRequired": 300,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 33,
+    "resist": {
+      "Physical": 2,
+      "Earth": 5
+    },
+    "bonuses": {
+      "fistSkill": 2,
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/dd/Mutant_Hide_Trousers.gif/revision/latest?cb=20250225110105&path-prefix=en"
+  },
+  {
+    "id": "sanguine_trousers",
+    "slug": "sanguine_trousers",
+    "name": "Sanguine Trousers",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/sanguine_trousers.png",
+    "hasSprite": false,
+    "itemId": 50146,
+    "armor": 6,
+    "levelRequired": 500,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 35,
+    "resist": {
+      "Physical": 4,
+      "Energy": 8
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "magicLevel": 2
+    },
+    "augments": "Avatar of Balance -> -900s cooldown, Chained Penance -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6a/Sanguine_Trousers.gif/revision/latest?cb=20250225122738&path-prefix=en"
+  },
+  {
+    "id": "wereboar_loincloth",
+    "slug": "wereboar_loincloth",
+    "name": "Wereboar Loincloth",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/wereboar_loincloth.png",
+    "hasSprite": false,
+    "itemId": 22087,
+    "armor": 6,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 13,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e0/Wereboar_Loincloth.gif/revision/latest?cb=20150624120353&path-prefix=en"
+  },
+  {
+    "id": "brass_legs",
+    "slug": "brass_legs",
+    "name": "Brass Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/brass_legs.png",
+    "hasSprite": false,
+    "itemId": 3372,
+    "armor": 5,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 38,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Brass_Legs.gif/revision/latest?cb=20050531075310&path-prefix=en"
+  },
+  {
+    "id": "jade_legs",
+    "slug": "jade_legs",
+    "name": "Jade Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/jade_legs.png",
+    "hasSprite": false,
+    "itemId": 50185,
+    "armor": 5,
+    "levelRequired": 210,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 37,
+    "resist": {
+      "Ice": 4
+    },
+    "bonuses": {
+      "fistSkill": 1,
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1b/Jade_Legs.gif/revision/latest?cb=20250225123219&path-prefix=en"
+  },
+  {
+    "id": "jungle_survivor_legs",
+    "slug": "jungle_survivor_legs",
+    "name": "Jungle Survivor Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/jungle_survivor_legs.png",
+    "hasSprite": false,
+    "itemId": 50186,
+    "armor": 5,
+    "levelRequired": 130,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 51,
+    "resist": {
+      "Fire": 4
+    },
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/97/Jungle_Survivor_Legs.gif/revision/latest?cb=20250225123221&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_fleshguards",
+    "slug": "norcferatu_fleshguards",
+    "name": "Norcferatu Fleshguards",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/norcferatu_fleshguards.png",
+    "hasSprite": false,
+    "itemId": 51267,
+    "armor": 5,
+    "levelRequired": 230,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 4,
+    "weightOz": 11.5,
+    "resist": {
+      "Death": 4
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "augments": "Greater Tiger Clash -> +2.5% critical hit chance, Greater Tiger Clash -> +10% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9e/Norcferatu_Fleshguards.gif/revision/latest?cb=20250624145849&path-prefix=en"
+  },
+  {
+    "id": "elven_legs",
+    "slug": "elven_legs",
+    "name": "Elven Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/elven_legs.png",
+    "hasSprite": false,
+    "itemId": 3401,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 3,
+    "weightOz": 33,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c2/Elven_Legs.gif/revision/latest?cb=20091105230715&path-prefix=en"
+  },
+  {
+    "id": "legs_of_enlightenment",
+    "slug": "legs_of_enlightenment",
+    "name": "Legs of Enlightenment",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/legs_of_enlightenment.png",
+    "hasSprite": false,
+    "armor": 4,
+    "levelRequired": 40,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 21,
+    "resist": {
+      "Earth": 3
+    },
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "augments": "Double Jab -> +12% base damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/24/Legs_of_Enlightenment.gif/revision/latest?cb=20250220121809&path-prefix=en"
+  },
+  {
+    "id": "legs_of_wisdom",
+    "slug": "legs_of_wisdom",
+    "name": "Legs of Wisdom",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/legs_of_wisdom.png",
+    "hasSprite": false,
+    "itemId": 50187,
+    "armor": 4,
+    "levelRequired": 80,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 26,
+    "resist": {
+      "Energy": 3
+    },
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1f/Legs_of_Wisdom.gif/revision/latest?cb=20250225123223&path-prefix=en"
+  },
+  {
+    "id": "ranger_legs",
+    "slug": "ranger_legs",
+    "name": "Ranger Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/ranger_legs.png",
+    "hasSprite": false,
+    "itemId": 8095,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ee/Ranger_Legs.gif/revision/latest?cb=20170904203805&path-prefix=en"
+  },
+  {
+    "id": "chain_legs",
+    "slug": "chain_legs",
+    "name": "Chain Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/chain_legs.png",
+    "hasSprite": false,
+    "itemId": 3558,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 35,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/03/Chain_Legs.gif/revision/latest?cb=20081212164559&path-prefix=en"
+  },
+  {
+    "id": "studded_legs",
+    "slug": "studded_legs",
+    "name": "Studded Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/studded_legs.png",
+    "hasSprite": false,
+    "itemId": 3362,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 26,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6c/Studded_Legs.gif/revision/latest?cb=20061213001513&path-prefix=en"
+  },
+  {
+    "id": "tatty_dragon_scale_legs",
+    "slug": "tatty_dragon_scale_legs",
+    "name": "Tatty Dragon Scale Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/tatty_dragon_scale_legs.png",
+    "hasSprite": false,
+    "itemId": 24404,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 38,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Tatty_Dragon_Scale_Legs.gif/revision/latest?cb=20161108195935&path-prefix=en"
+  },
+  {
+    "id": "trousers_of_the_ancients",
+    "slug": "trousers_of_the_ancients",
+    "name": "Trousers of the Ancients",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/trousers_of_the_ancients.png",
+    "hasSprite": false,
+    "itemId": 9383,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 0.3,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Trousers_of_the_Ancients.gif/revision/latest?cb=20170904203949&path-prefix=en"
+  },
+  {
+    "id": "leather_legs",
+    "slug": "leather_legs",
+    "name": "Leather Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/leather_legs.png",
+    "hasSprite": false,
+    "itemId": 3559,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 18,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/07/Leather_Legs.gif/revision/latest?cb=20050407165133&path-prefix=en"
+  },
+  {
+    "id": "pirate_knee_breeches",
+    "slug": "pirate_knee_breeches",
+    "name": "Pirate Knee Breeches",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/pirate_knee_breeches.png",
+    "hasSprite": false,
+    "itemId": 5918,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/20/Pirate_Knee_Breeches.gif/revision/latest?cb=20060815024925&path-prefix=en"
+  },
+  {
+    "id": "leaf_legs",
+    "slug": "leaf_legs",
+    "name": "Leaf Legs",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/leaf_legs.png",
+    "hasSprite": false,
+    "itemId": 9014,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 1,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bd/Leaf_Legs.gif/revision/latest?cb=20090601123425&path-prefix=en"
+  },
+  {
+    "id": "mammoth_fur_shorts",
+    "slug": "mammoth_fur_shorts",
+    "name": "Mammoth Fur Shorts",
+    "slot": "legs",
+    "spritePath": "/equipment/legs/mammoth_fur_shorts.png",
+    "hasSprite": false,
+    "itemId": 7464,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 2,
+    "weightOz": 1.5,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/30/Mammoth_Fur_Shorts.gif/revision/latest?cb=20070629165423&path-prefix=en"
+  }
+]

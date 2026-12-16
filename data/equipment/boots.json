@@ -1,0 +1,1431 @@
+[
+  {
+    "id": "corrupted_moonsilver_sabatons",
+    "slug": "corrupted_moonsilver_sabatons",
+    "name": "Corrupted Moonsilver Sabatons",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/corrupted_moonsilver_sabatons.png",
+    "hasSprite": false,
+    "itemId": 55131,
+    "armor": 5,
+    "levelRequired": 700,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 18.2,
+    "resist": {
+      "Physical": 7,
+      "Energy": 5,
+      "Holy": 4
+    },
+    "bonuses": {
+      "speed": 20,
+      "swordSkill": 2,
+      "axeSkill": 2,
+      "clubSkill": 2
+    },
+    "augments": "Groundshaker -> +12% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a0/Corrupted_Moonsilver_Sabatons.gif/revision/latest?cb=20261110190231&path-prefix=en"
+  },
+  {
+    "id": "corrupted_moonsilver_scorchsteps",
+    "slug": "corrupted_moonsilver_scorchsteps",
+    "name": "Corrupted Moonsilver Scorchsteps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/corrupted_moonsilver_scorchsteps.png",
+    "hasSprite": false,
+    "itemId": 55132,
+    "armor": 4,
+    "levelRequired": 700,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 16.4,
+    "resist": {
+      "Physical": 5,
+      "Holy": 4
+    },
+    "bonuses": {
+      "distanceSkill": 2,
+      "speed": 20
+    },
+    "augments": "Ethereal Barrage -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/09/Corrupted_Moonsilver_Scorchsteps.gif/revision/latest?cb=20261110190233&path-prefix=en"
+  },
+  {
+    "id": "golden_boots",
+    "slug": "golden_boots",
+    "name": "Golden Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/golden_boots.png",
+    "hasSprite": false,
+    "itemId": 3555,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 31,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d4/Golden_Boots.gif/revision/latest?cb=20141219180549&path-prefix=en"
+  },
+  {
+    "id": "pair_of_soulwalkers",
+    "slug": "pair_of_soulwalkers",
+    "name": "Pair of Soulwalkers",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pair_of_soulwalkers.png",
+    "hasSprite": false,
+    "itemId": 34097,
+    "armor": 4,
+    "levelRequired": 400,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Physical": 7,
+      "Fire": 5
+    },
+    "bonuses": {
+      "swordSkill": 1,
+      "clubSkill": 1,
+      "axeSkill": 1,
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/33/Pair_of_Soulwalkers.gif/revision/latest?cb=20200611023032&path-prefix=en"
+  },
+  {
+    "id": "treader_of_torment",
+    "slug": "treader_of_torment",
+    "name": "Treader of Torment",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/treader_of_torment.png",
+    "hasSprite": false,
+    "itemId": 22756,
+    "armor": 4,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 36,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0c/Treader_of_Torment.gif/revision/latest?cb=20151112195350&path-prefix=en"
+  },
+  {
+    "id": "cobra_boots",
+    "slug": "cobra_boots",
+    "name": "Cobra Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/cobra_boots.png",
+    "hasSprite": false,
+    "itemId": 30394,
+    "armor": 3,
+    "levelRequired": 220,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 9,
+    "resist": {
+      "Physical": 6
+    },
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9e/Cobra_Boots.gif/revision/latest?cb=20190701193329&path-prefix=en"
+  },
+  {
+    "id": "corrupted_moonsilver_footwraps",
+    "slug": "corrupted_moonsilver_footwraps",
+    "name": "Corrupted Moonsilver Footwraps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/corrupted_moonsilver_footwraps.png",
+    "hasSprite": false,
+    "itemId": 55228,
+    "armor": 3,
+    "levelRequired": 700,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 15.7,
+    "resist": {
+      "Physical": 4,
+      "Holy": 4
+    },
+    "bonuses": {
+      "fistSkill": 4,
+      "speed": 20
+    },
+    "augments": "Thousand Fist Blows -> +12% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7e/Corrupted_Moonsilver_Footwraps.gif/revision/latest?cb=20261110190237&path-prefix=en"
+  },
+  {
+    "id": "crystal_boots",
+    "slug": "crystal_boots",
+    "name": "Crystal Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/crystal_boots.png",
+    "hasSprite": false,
+    "itemId": 10200,
+    "armor": 3,
+    "levelRequired": 70,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 18.5,
+    "resist": {
+      "Ice": 3,
+      "Energy": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Crystal_Boots.gif/revision/latest?cb=20091204231507&path-prefix=en"
+  },
+  {
+    "id": "depth_calcei",
+    "slug": "depth_calcei",
+    "name": "Depth Calcei",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/depth_calcei.png",
+    "hasSprite": false,
+    "itemId": 13997,
+    "armor": 3,
+    "levelRequired": 150,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 37,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "speed": -5
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e7/Depth_Calcei.gif/revision/latest?cb=20111201000724&path-prefix=en"
+  },
+  {
+    "id": "dragon_scale_boots",
+    "slug": "dragon_scale_boots",
+    "name": "Dragon Scale Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/dragon_scale_boots.png",
+    "hasSprite": false,
+    "itemId": 10201,
+    "armor": 3,
+    "levelRequired": 70,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 18.5,
+    "resist": {
+      "Fire": 3,
+      "Ice": -3
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/e1/Dragon_Scale_Boots.gif/revision/latest?cb=20091204231446&path-prefix=en"
+  },
+  {
+    "id": "draken_boots",
+    "slug": "draken_boots",
+    "name": "Draken Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/draken_boots.png",
+    "hasSprite": false,
+    "itemId": 4033,
+    "armor": 3,
+    "levelRequired": 80,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 25,
+    "resist": {},
+    "bonuses": {
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Draken_Boots.gif/revision/latest?cb=20100618072303&path-prefix=en"
+  },
+  {
+    "id": "frostflower_boots",
+    "slug": "frostflower_boots",
+    "name": "Frostflower Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/frostflower_boots.png",
+    "hasSprite": false,
+    "itemId": 39158,
+    "armor": 3,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 11,
+    "resist": {
+      "Physical": 5,
+      "Ice": 5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b8/Frostflower_Boots.gif/revision/latest?cb=20220621095154&path-prefix=en"
+  },
+  {
+    "id": "guardian_boots",
+    "slug": "guardian_boots",
+    "name": "Guardian Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/guardian_boots.png",
+    "hasSprite": false,
+    "itemId": 10323,
+    "armor": 3,
+    "levelRequired": 70,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 22.5,
+    "resist": {
+      "Physical": 2,
+      "Holy": -2
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/17/Guardian_Boots.gif/revision/latest?cb=20091207120027&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_goretrampers",
+    "slug": "norcferatu_goretrampers",
+    "name": "Norcferatu Goretrampers",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/norcferatu_goretrampers.png",
+    "hasSprite": false,
+    "itemId": 51268,
+    "armor": 3,
+    "levelRequired": 270,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 12.5,
+    "resist": {
+      "Physical": 5,
+      "Earth": 5
+    },
+    "bonuses": {
+      "speed": 15
+    },
+    "augments": "Brutal Strike-> +33% base damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ea/Norcferatu_Goretrampers.gif/revision/latest?cb=20250624145852&path-prefix=en"
+  },
+  {
+    "id": "pair_of_soulstalkers",
+    "slug": "pair_of_soulstalkers",
+    "name": "Pair of Soulstalkers",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pair_of_soulstalkers.png",
+    "hasSprite": false,
+    "itemId": 34098,
+    "armor": 3,
+    "levelRequired": 400,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Physical": 5
+    },
+    "bonuses": {
+      "distanceSkill": 1,
+      "speed": 20
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Pair_of_Soulstalkers.gif/revision/latest?cb=20200611023034&path-prefix=en"
+  },
+  {
+    "id": "prismatic_boots",
+    "slug": "prismatic_boots",
+    "name": "Prismatic Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/prismatic_boots.png",
+    "hasSprite": false,
+    "itemId": 16112,
+    "armor": 3,
+    "levelRequired": 150,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 18,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7f/Prismatic_Boots.gif/revision/latest?cb=20120622164103&path-prefix=en"
+  },
+  {
+    "id": "sanguine_boots",
+    "slug": "sanguine_boots",
+    "name": "Sanguine Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/sanguine_boots.png",
+    "hasSprite": false,
+    "itemId": 43884,
+    "armor": 3,
+    "levelRequired": 500,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 19,
+    "resist": {
+      "Physical": 2,
+      "Ice": 8
+    },
+    "bonuses": {
+      "speed": 10,
+      "magicLevel": 2
+    },
+    "augments": "Avatar of Storm -> -900s cooldown, Hell's Core -> +8% critical extra damage, Energy Wave -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/92/Sanguine_Boots.gif/revision/latest?cb=20230612110901&path-prefix=en"
+  },
+  {
+    "id": "sanguine_galoshes",
+    "slug": "sanguine_galoshes",
+    "name": "Sanguine Galoshes",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/sanguine_galoshes.png",
+    "hasSprite": false,
+    "itemId": 43887,
+    "armor": 3,
+    "levelRequired": 500,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 17,
+    "resist": {
+      "Physical": 2,
+      "Fire": 8
+    },
+    "bonuses": {
+      "speed": 10,
+      "magicLevel": 2
+    },
+    "augments": "Avatar of Nature -> -900s cooldown, Eternal Winter -> +8% critical extra damage, Terra Wave -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/55/Sanguine_Galoshes.gif/revision/latest?cb=20230612110928&path-prefix=en"
+  },
+  {
+    "id": "steel_boots",
+    "slug": "steel_boots",
+    "name": "Steel Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/steel_boots.png",
+    "hasSprite": false,
+    "itemId": 3554,
+    "armor": 3,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 29,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d7/Steel_Boots.gif/revision/latest?cb=20170905181059&path-prefix=en"
+  },
+  {
+    "id": "alchemists_boots",
+    "slug": "alchemists_boots",
+    "name": "Alchemist's Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/alchemists_boots.png",
+    "hasSprite": false,
+    "itemId": 40592,
+    "armor": 2,
+    "levelRequired": 250,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 16,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9d/Alchemist%27s_Boots.gif/revision/latest?cb=20221108174934&path-prefix=en"
+  },
+  {
+    "id": "badger_boots",
+    "slug": "badger_boots",
+    "name": "Badger Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/badger_boots.png",
+    "hasSprite": false,
+    "itemId": 22086,
+    "armor": 2,
+    "levelRequired": 60,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {
+      "speed": 10
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/c5/Badger_Boots.gif/revision/latest?cb=20150624120056&path-prefix=en"
+  },
+  {
+    "id": "boots_of_homecoming",
+    "slug": "boots_of_homecoming",
+    "name": "Boots of Homecoming",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/boots_of_homecoming.png",
+    "hasSprite": false,
+    "itemId": 22773,
+    "armor": 2,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 16,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/86/Boots_of_Homecoming.gif/revision/latest?cb=20151112143148&path-prefix=en"
+  },
+  {
+    "id": "eldritch_monk_boots",
+    "slug": "eldritch_monk_boots",
+    "name": "Eldritch Monk Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/eldritch_monk_boots.png",
+    "hasSprite": false,
+    "itemId": 50266,
+    "armor": 2,
+    "levelRequired": 300,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Energy": 5
+    },
+    "bonuses": {
+      "fistSkill": 2,
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/05/Eldritch_Monk_Boots.gif/revision/latest?cb=20250225123326&path-prefix=en"
+  },
+  {
+    "id": "feverbloom_boots",
+    "slug": "feverbloom_boots",
+    "name": "Feverbloom Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/feverbloom_boots.png",
+    "hasSprite": false,
+    "itemId": 39161,
+    "armor": 2,
+    "levelRequired": 270,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 9.8,
+    "resist": {
+      "Ice": 7
+    },
+    "bonuses": {
+      "distanceSkill": 1,
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/bb/Feverbloom_Boots.gif/revision/latest?cb=20220621094747&path-prefix=en"
+  },
+  {
+    "id": "firewalker_boots",
+    "slug": "firewalker_boots",
+    "name": "Firewalker Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/firewalker_boots.png",
+    "hasSprite": false,
+    "itemId": 9018,
+    "armor": 2,
+    "levelRequired": 130,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 9.5,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 3600,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4d/Firewalker_Boots.gif/revision/latest?cb=20081212102232&path-prefix=en"
+  },
+  {
+    "id": "fur_boots",
+    "slug": "fur_boots",
+    "name": "Fur Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/fur_boots.png",
+    "hasSprite": false,
+    "itemId": 7457,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 12,
+    "resist": {},
+    "bonuses": {
+      "speed": -6
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/34/Fur_Boots.gif/revision/latest?cb=20070623042407&path-prefix=en"
+  },
+  {
+    "id": "glacier_shoes",
+    "slug": "glacier_shoes",
+    "name": "Glacier Shoes",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/glacier_shoes.png",
+    "hasSprite": false,
+    "itemId": 819,
+    "armor": 2,
+    "levelRequired": 35,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.5,
+    "resist": {
+      "Ice": 5,
+      "Energy": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f3/Glacier_Shoes.gif/revision/latest?cb=20071215064156&path-prefix=en"
+  },
+  {
+    "id": "iks_footwraps",
+    "slug": "iks_footwraps",
+    "name": "Iks Footwraps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/iks_footwraps.png",
+    "hasSprite": false,
+    "itemId": 50291,
+    "armor": 2,
+    "levelRequired": 250,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 8,
+    "resist": {
+      "Fire": 4
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f8/Iks_Footwraps.gif/revision/latest?cb=20250225123455&path-prefix=en"
+  },
+  {
+    "id": "lightning_boots",
+    "slug": "lightning_boots",
+    "name": "Lightning Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/lightning_boots.png",
+    "hasSprite": false,
+    "itemId": 820,
+    "armor": 2,
+    "levelRequired": 35,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.5,
+    "resist": {
+      "Energy": 5,
+      "Earth": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/46/Lightning_Boots.gif/revision/latest?cb=20071218060630&path-prefix=en"
+  },
+  {
+    "id": "magma_boots",
+    "slug": "magma_boots",
+    "name": "Magma Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/magma_boots.png",
+    "hasSprite": false,
+    "itemId": 818,
+    "armor": 2,
+    "levelRequired": 35,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.5,
+    "resist": {
+      "Fire": 5,
+      "Ice": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/eb/Magma_Boots.gif/revision/latest?cb=20071215072048&path-prefix=en"
+  },
+  {
+    "id": "make_do_boots",
+    "slug": "make_do_boots",
+    "name": "Make-Do Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/make_do_boots.png",
+    "hasSprite": false,
+    "itemId": 35520,
+    "armor": 2,
+    "levelRequired": 150,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 12,
+    "resist": {
+      "Ice": 6
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7e/Make-Do_Boots.gif/revision/latest?cb=20201106150535&path-prefix=en"
+  },
+  {
+    "id": "makeshift_boots",
+    "slug": "makeshift_boots",
+    "name": "Makeshift Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/makeshift_boots.png",
+    "hasSprite": false,
+    "itemId": 35519,
+    "armor": 2,
+    "levelRequired": 150,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 14.5,
+    "resist": {
+      "Fire": 6
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1b/Makeshift_Boots.gif/revision/latest?cb=20201106150521&path-prefix=en"
+  },
+  {
+    "id": "mutant_bone_boots",
+    "slug": "mutant_bone_boots",
+    "name": "Mutant Bone Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/mutant_bone_boots.png",
+    "hasSprite": false,
+    "itemId": 40593,
+    "armor": 2,
+    "levelRequired": 250,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 11,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/52/Mutant_Bone_Boots.gif/revision/latest?cb=20221108175002&path-prefix=en"
+  },
+  {
+    "id": "norcferatu_fangstompers",
+    "slug": "norcferatu_fangstompers",
+    "name": "Norcferatu Fangstompers",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/norcferatu_fangstompers.png",
+    "hasSprite": false,
+    "itemId": 51269,
+    "armor": 2,
+    "levelRequired": 270,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 11,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "augments": "Ultimate Energy Strike -> +33% base damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2a/Norcferatu_Fangstompers.gif/revision/latest?cb=20250624145854&path-prefix=en"
+  },
+  {
+    "id": "oriental_shoes",
+    "slug": "oriental_shoes",
+    "name": "Oriental Shoes",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/oriental_shoes.png",
+    "hasSprite": false,
+    "itemId": 21981,
+    "armor": 2,
+    "levelRequired": 80,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 5,
+    "resist": {},
+    "bonuses": {
+      "speed": 15
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Oriental_Shoes.gif/revision/latest?cb=20150624093146&path-prefix=en"
+  },
+  {
+    "id": "pair_of_dreamwalkers",
+    "slug": "pair_of_dreamwalkers",
+    "name": "Pair of Dreamwalkers",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pair_of_dreamwalkers.png",
+    "hasSprite": false,
+    "itemId": 29424,
+    "armor": 2,
+    "levelRequired": 180,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 8,
+    "resist": {
+      "Earth": 8
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/53/Pair_of_Dreamwalkers.gif/revision/latest?cb=20181106184616&path-prefix=en"
+  },
+  {
+    "id": "pair_of_nightmare_boots",
+    "slug": "pair_of_nightmare_boots",
+    "name": "Pair of Nightmare Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pair_of_nightmare_boots.png",
+    "hasSprite": false,
+    "itemId": 32619,
+    "armor": 2,
+    "levelRequired": 140,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 13,
+    "resist": {
+      "Energy": 6
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/e/ec/Pair_of_Nightmare_Boots.gif/revision/latest?cb=20191108184638&path-prefix=en"
+  },
+  {
+    "id": "pirate_boots",
+    "slug": "pirate_boots",
+    "name": "Pirate Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pirate_boots.png",
+    "hasSprite": false,
+    "itemId": 5461,
+    "armor": 2,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 1,
+    "weightOz": 8,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/54/Pirate_Boots.gif/revision/latest?cb=20170905180530&path-prefix=en"
+  },
+  {
+    "id": "soulsoles",
+    "slug": "soulsoles",
+    "name": "Soulsoles",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/soulsoles.png",
+    "hasSprite": false,
+    "itemId": 50240,
+    "armor": 2,
+    "levelRequired": 400,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 13,
+    "resist": {
+      "Physical": 3,
+      "Ice": 6
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "speed": 20
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ae/Soulsoles.gif/revision/latest?cb=20250225123301&path-prefix=en"
+  },
+  {
+    "id": "stag_boots",
+    "slug": "stag_boots",
+    "name": "Stag Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/stag_boots.png",
+    "hasSprite": false,
+    "itemId": 52353,
+    "armor": 2,
+    "levelRequired": 350,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 14,
+    "resist": {
+      "Energy": 8
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "augments": "Terra Wave -> +6.5% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2a/Stag_Boots.gif/revision/latest?cb=20251104203701&path-prefix=en"
+  },
+  {
+    "id": "stag_footwraps",
+    "slug": "stag_footwraps",
+    "name": "Stag Footwraps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/stag_footwraps.png",
+    "hasSprite": false,
+    "itemId": 52354,
+    "armor": 2,
+    "levelRequired": 350,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 14,
+    "resist": {
+      "Physical": 2,
+      "Death": 3
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "augments": "Spiritual Outburst -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/6b/Stag_Footwraps.gif/revision/latest?cb=20251104203704&path-prefix=en"
+  },
+  {
+    "id": "stag_shinguards",
+    "slug": "stag_shinguards",
+    "name": "Stag Shinguards",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/stag_shinguards.png",
+    "hasSprite": false,
+    "itemId": 52352,
+    "armor": 2,
+    "levelRequired": 350,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 17,
+    "resist": {
+      "Physical": 2,
+      "Energy": 5
+    },
+    "bonuses": {
+      "distanceSkill": 1,
+      "speed": 10
+    },
+    "augments": "Divine Grenade -> +8% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b9/Stag_Shinguards.gif/revision/latest?cb=20251104203658&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_boots",
+    "slug": "stoic_iks_boots",
+    "name": "Stoic Iks Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/stoic_iks_boots.png",
+    "hasSprite": false,
+    "itemId": 44648,
+    "armor": 2,
+    "levelRequired": 250,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 15,
+    "resist": {
+      "Fire": 5
+    },
+    "bonuses": {
+      "distanceSkill": 1,
+      "speed": 15
+    },
+    "augments": "Divine Missile -> +5% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/9/9c/Stoic_Iks_Boots.gif/revision/latest?cb=20231115110713&path-prefix=en"
+  },
+  {
+    "id": "stoic_iks_sandals",
+    "slug": "stoic_iks_sandals",
+    "name": "Stoic Iks Sandals",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/stoic_iks_sandals.png",
+    "hasSprite": false,
+    "itemId": 44649,
+    "armor": 2,
+    "levelRequired": 250,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 4,
+    "weightOz": 9,
+    "resist": {
+      "Ice": 6
+    },
+    "bonuses": {
+      "magicLevel": 1
+    },
+    "augments": "Great Energy Beam -> +5% critical extra damage, Great Death Beam -> +5% critical extra damage",
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4b/Stoic_Iks_Sandals.gif/revision/latest?cb=20231115110714&path-prefix=en"
+  },
+  {
+    "id": "terra_boots",
+    "slug": "terra_boots",
+    "name": "Terra Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/terra_boots.png",
+    "hasSprite": false,
+    "itemId": 813,
+    "armor": 2,
+    "levelRequired": 35,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.5,
+    "resist": {
+      "Earth": 5,
+      "Fire": -5
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/af/Terra_Boots.gif/revision/latest?cb=20071218061146&path-prefix=en"
+  },
+  {
+    "id": "void_boots",
+    "slug": "void_boots",
+    "name": "Void Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/void_boots.png",
+    "hasSprite": false,
+    "itemId": 23476,
+    "armor": 2,
+    "levelRequired": 150,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 15,
+    "resist": {
+      "Energy": 10
+    },
+    "bonuses": {
+      "speed": 30
+    },
+    "durationSeconds": 3600,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f7/Void_Boots.gif/revision/latest?cb=20160425192050&path-prefix=en"
+  },
+  {
+    "id": "winged_boots",
+    "slug": "winged_boots",
+    "name": "Winged Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/winged_boots.png",
+    "hasSprite": false,
+    "itemId": 31617,
+    "armor": 2,
+    "levelRequired": 220,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 12,
+    "resist": {
+      "Earth": 7
+    },
+    "bonuses": {
+      "speed": 15,
+      "distanceSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ac/Winged_Boots.gif/revision/latest?cb=20190701193855&path-prefix=en"
+  },
+  {
+    "id": "boots_of_enlightenment",
+    "slug": "boots_of_enlightenment",
+    "name": "Boots of Enlightenment",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/boots_of_enlightenment.png",
+    "hasSprite": false,
+    "itemId": 50267,
+    "armor": 1,
+    "levelRequired": 8,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 1,
+    "weightOz": 9,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 1
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/3f/Boots_of_Enlightenment.gif/revision/latest?cb=20250225123328&path-prefix=en"
+  },
+  {
+    "id": "gnomish_footwraps",
+    "slug": "gnomish_footwraps",
+    "name": "Gnomish Footwraps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/gnomish_footwraps.png",
+    "hasSprite": false,
+    "itemId": 50290,
+    "armor": 1,
+    "levelRequired": 150,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 3,
+    "weightOz": 11,
+    "resist": {
+      "Physical": 2,
+      "Earth": 3
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Gnomish_Footwraps.gif/revision/latest?cb=20250225123453&path-prefix=en"
+  },
+  {
+    "id": "metal_spats",
+    "slug": "metal_spats",
+    "name": "Metal Spats",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/metal_spats.png",
+    "hasSprite": false,
+    "itemId": 21169,
+    "armor": 1,
+    "levelRequired": 50,
+    "vocations": [
+      "ek",
+      "rp"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 18,
+    "resist": {
+      "Physical": 1
+    },
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/85/Metal_Spats.gif/revision/latest?cb=20140615103926&path-prefix=en"
+  },
+  {
+    "id": "yalahari_footwraps",
+    "slug": "yalahari_footwraps",
+    "name": "Yalahari Footwraps",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/yalahari_footwraps.png",
+    "hasSprite": false,
+    "itemId": 50289,
+    "armor": 1,
+    "levelRequired": 80,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7,
+    "resist": {
+      "Death": 3
+    },
+    "bonuses": {
+      "fistSkill": 2
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/4d/Yalahari_Footwraps.gif/revision/latest?cb=20250220121412&path-prefix=en"
+  },
+  {
+    "id": "zaoan_shoes",
+    "slug": "zaoan_shoes",
+    "name": "Zaoan Shoes",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/zaoan_shoes.png",
+    "hasSprite": false,
+    "itemId": 10386,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7,
+    "resist": {},
+    "bonuses": {
+      "speed": 5
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/ad/Zaoan_Shoes.gif/revision/latest?cb=20091130191612&path-prefix=en"
+  },
+  {
+    "id": "boots_of_haste",
+    "slug": "boots_of_haste",
+    "name": "Boots of Haste",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/boots_of_haste.png",
+    "hasSprite": false,
+    "itemId": 3079,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 1,
+    "upgradeClass": 2,
+    "weightOz": 7.5,
+    "resist": {},
+    "bonuses": {
+      "speed": 20
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1a/Boots_of_Haste.gif/revision/latest?cb=20050604051759&path-prefix=en"
+  },
+  {
+    "id": "fish_tail_equipped",
+    "slug": "fish_tail_equipped",
+    "name": "Fish Tail (Equipped)",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/fish_tail_equipped.png",
+    "hasSprite": false,
+    "itemId": 11543,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 2.5,
+    "resist": {},
+    "bonuses": {
+      "speed": 300
+    },
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8b/Fish_Tail_%28Equipped%29.gif/revision/latest?cb=20180228195949&path-prefix=en"
+  },
+  {
+    "id": "pair_of_soft_boots",
+    "slug": "pair_of_soft_boots",
+    "name": "Pair of Soft Boots",
+    "slot": "boots",
+    "spritePath": "/equipment/boots/pair_of_soft_boots.png",
+    "hasSprite": false,
+    "itemId": 3549,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 14400,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2d/Pair_of_Soft_Boots.gif/revision/latest?cb=20170905180404&path-prefix=en"
+  }
+]

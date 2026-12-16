@@ -327,7 +327,25 @@ async function buildCatalog(slot, jsonPrefix) {
   }
 }
 
-buildCatalog('helmet', 'helmets').catch((err) => {
+const SLOT_MANIFEST_PREFIX = {
+  helmet: 'helmets',
+  helmets: 'helmets',
+  armor: 'armors',
+  armors: 'armors',
+};
+
+const args = process.argv.slice(2);
+const slotIdx = args.indexOf('--slot');
+const requested = slotIdx !== -1 ? args[slotIdx + 1] : 'helmet';
+const normalizedSlot =
+  requested === 'helmets'
+    ? 'helmet'
+    : requested === 'armors'
+      ? 'armor'
+      : requested;
+const manifestPrefix = SLOT_MANIFEST_PREFIX[requested] || `${normalizedSlot}s`;
+
+buildCatalog(normalizedSlot, manifestPrefix).catch((err) => {
   console.error(err);
   process.exit(1);
 });

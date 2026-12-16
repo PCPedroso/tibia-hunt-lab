@@ -218,6 +218,38 @@ export const DEFAULT_POTIONS: PotionItem[] = [
   },
 ];
 
+export const ORIGINAL_POTION_SPRITE_BY_ID: Record<string, string> = {
+  'mana-potion':
+    'https://static.wikia.nocookie.net/tibia/images/4/43/Mana_Potion.gif/revision/latest?cb=20170904190239&path-prefix=en',
+  'strong-mana-potion':
+    'https://static.wikia.nocookie.net/tibia/images/3/3c/Strong_Mana_Potion.gif/revision/latest?cb=20171128183348&path-prefix=en',
+  'great-mana-potion':
+    'https://static.wikia.nocookie.net/tibia/images/5/5b/Great_Mana_Potion.gif/revision/latest?cb=20071207044312&path-prefix=en',
+  'ultimate-mana-potion':
+    'https://static.wikia.nocookie.net/tibia/images/b/b8/Ultimate_Mana_Potion.gif/revision/latest?cb=20160415181417&path-prefix=en',
+  'health-potion':
+    'https://static.wikia.nocookie.net/tibia/images/e/e2/Health_Potion.gif/revision/latest?cb=20171128183347&path-prefix=en',
+  'strong-health-potion':
+    'https://static.wikia.nocookie.net/tibia/images/7/78/Strong_Health_Potion.gif/revision/latest?cb=20171128183348&path-prefix=en',
+  'great-health-potion':
+    'https://static.wikia.nocookie.net/tibia/images/9/91/Great_Health_Potion.gif/revision/latest?cb=20171128183349&path-prefix=en',
+  'ultimate-health-potion':
+    'https://static.wikia.nocookie.net/tibia/images/7/7b/Ultimate_Health_Potion.gif/revision/latest?cb=20160416080121&path-prefix=en',
+  'supreme-health-potion':
+    'https://static.wikia.nocookie.net/tibia/images/5/55/Supreme_Health_Potion.gif/revision/latest?cb=20160415182102&path-prefix=en',
+  'great-spirit-potion':
+    'https://static.wikia.nocookie.net/tibia/images/0/08/Great_Spirit_Potion.gif/revision/latest?cb=20080408150451&path-prefix=en',
+  'ultimate-spirit-potion':
+    'https://static.wikia.nocookie.net/tibia/images/f/f0/Ultimate_Spirit_Potion.gif/revision/latest?cb=20160415181740&path-prefix=en',
+};
+
+export function resolveOriginalPotionSpriteUrl(
+  potionId?: string,
+): string | null {
+  if (!potionId) return null;
+  return ORIGINAL_POTION_SPRITE_BY_ID[potionId] ?? null;
+}
+
 export function computePotionMetrics(potion: PotionItem): PotionMetrics {
   const avgMana = Math.max(0, (potion.manaMin + potion.manaMax) / 2);
   const avgHp = Math.max(0, (potion.hpMin + potion.hpMax) / 2);

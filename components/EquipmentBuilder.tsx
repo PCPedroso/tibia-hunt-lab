@@ -6,9 +6,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  Clock,
+  Coins,
   Eraser,
   Flame,
   Hammer,
+  Lock,
   Package,
   Search,
   Shield,
@@ -21,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import { CharacterBar } from '@/components/CharacterBar';
+import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
+import { NextUpgradeAdvisor } from '@/components/NextUpgradeAdvisor';
 import type { CharacterProfile } from '@/lib/characters';
 import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import {
@@ -41,16 +46,33 @@ import {
   type SurvivalRiskLevel,
   buildAppliedEquipmentBonuses,
   computeCharacterBaseCapOz,
+  computeConsumableSlotHourlyCost,
   computeEquipmentAggregateStats,
   createEmptyEquipmentLoadout,
+  equipItemOnLoadout,
   estimateCreatureIncomingDamage,
+  getAmmoCompatibilityStatus,
   getEquipmentItem,
   getEquipmentLoadoutForSlot,
   getImbuementsForSlot,
   getMaxForgeTierForClass,
+  getShieldSlotCompatibility,
   parseEquipmentLoadoutsMap,
   reconcileEquipmentBonusesOnCombatStats,
+  shouldShowSpritePendingBadge,
 } from '@/lib/equipment';
+import { useUserSettings } from '@/hooks/useUserSettings';
+import { formatGoldByPreference } from '@/lib/userSettings';
+import {
+  DEFAULT_RECOMMENDER_PREFS,
+  RECOMMENDER_PREFS_STORAGE_EVENT,
+  RECOMMENDER_PREFS_STORAGE_KEY,
+  type RecommenderPreferences,
+  inferKnightWeaponClass,
+  inferPaladinWeaponClass,
+  recommendNextEquipmentUpgrade,
+  sanitizeRecommenderPrefsMap,
+} from '@/lib/equipment-recommender';
 import { useI18n } from '@/lib/i18n/context';
 import type { SubscriptionPlan } from '@/lib/plans';
 import { formatNumber } from '@/lib/potions';
@@ -76,7 +98,16 @@ interface EquipmentBuilderProps {
   onOpenPlans: () => void;
 }
 
-type ItemSortMode = 'armor-desc' | 'ml-desc' | 'level-asc' | 'name-asc';
+type ItemSortMode = 'armor-desc' | 'atk-desc' | 'ml-desc' | 'level-asc' | 'name-asc';
+
+function getDefaultSortForSlot(slot: EquipmentSlotId): ItemSortMode {
+  if (slot === 'weapon' || slot === 'ammo') return 'atk-desc';
+  return 'armor-desc';
+}
+
+function getItemOffensivePower(item: EquipmentItem): number {
+  return (item.attackPhysical ?? 0) + (item.attackElement ?? 0) + (item.atkMod ?? 0);
+}
 
 const INCOMING_ELEMENTS: Array<Exclude<SpellElement, 'Physical'>> = [
   'Fire',
@@ -124,6 +155,43 @@ function getServerEquipmentSnapshot(): string | null {
   return null;
 }
 
+function subscribeRecommenderPrefsStorage(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener(RECOMMENDER_PREFS_STORAGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener(RECOMMENDER_PREFS_STORAGE_EVENT, onStoreChange);
+  };
+}
+
+function getRecommenderPrefsSnapshot(): string | null {
+  try {
+    return window.localStorage.getItem(RECOMMENDER_PREFS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function persistRecommenderPrefs(
+  map: Record<string, RecommenderPreferences>,
+  slotKey: string,
+  nextPrefs: RecommenderPreferences,
+) {
+  try {
+    const nextMap: Record<string, RecommenderPreferences> = {
+      ...map,
+      [slotKey]: nextPrefs,
+    };
+    window.localStorage.setItem(
+      RECOMMENDER_PREFS_STORAGE_KEY,
+      JSON.stringify(nextMap),
+    );
+    window.dispatchEvent(new Event(RECOMMENDER_PREFS_STORAGE_EVENT));
+  } catch {
+    // Ignore localStorage quota errors
+  }
+}
+
 function persistCharacterEquipmentLoadout(
   map: Record<string, CharacterEquipmentLoadout>,
   slotKey: string,
@@ -163,6 +231,7 @@ export function EquipmentBuilder({
   onOpenPlans,
 }: EquipmentBuilderProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const { settings: userSettings } = useUserSettings();
   const eq = dict.equipment;
 
   const rawLoadoutsJson = useSyncExternalStore(
@@ -184,8 +253,68 @@ export function EquipmentBuilder({
 
   const updateLoadout = (
     updater: (prev: CharacterEquipmentLoadout) => CharacterEquipmentLoadout,
+    options?: { syncWithCombat?: boolean },
   ) => {
-    persistCharacterEquipmentLoadout(loadoutsMap, storageSlotKey, updater(loadout));
+    const nextLoadout = updater(loadout);
+    if (options?.syncWithCombat && userSettings.autoSyncEquipmentBonuses) {
+      const nextAgg = computeEquipmentAggregateStats(nextLoadout);
+      const { nextCombatStats, appliedBonuses } =
+        reconcileEquipmentBonusesOnCombatStats(
+          combatStats,
+          nextAgg,
+          nextLoadout.appliedBonuses,
+        );
+      onChangeCombatStats(nextCombatStats);
+      persistCharacterEquipmentLoadout(loadoutsMap, storageSlotKey, {
+        ...nextLoadout,
+        appliedBonuses,
+      });
+      return;
+    }
+    persistCharacterEquipmentLoadout(loadoutsMap, storageSlotKey, nextLoadout);
+  };
+
+  const rawRecommenderPrefsJson = useSyncExternalStore(
+    subscribeRecommenderPrefsStorage,
+    getRecommenderPrefsSnapshot,
+    getServerEquipmentSnapshot,
+  );
+
+  const recommenderPrefsMap = useMemo(
+    () => sanitizeRecommenderPrefsMap(rawRecommenderPrefsJson),
+    [rawRecommenderPrefsJson],
+  );
+
+  const savedSlotPrefs = recommenderPrefsMap[storageSlotKey];
+  const recommenderPrefs: RecommenderPreferences = useMemo(
+    () =>
+      savedSlotPrefs ?? {
+        ...DEFAULT_RECOMMENDER_PREFS,
+        focus: userSettings.defaultRecommenderFocus,
+        playstyle: userSettings.defaultRecommenderPlaystyle,
+        knightWeaponClass:
+          inferKnightWeaponClass(loadout) ?? userSettings.defaultKnightWeaponClass,
+        paladinWeaponClass:
+          inferPaladinWeaponClass(loadout) ?? userSettings.defaultPaladinWeaponClass,
+      },
+    [
+      savedSlotPrefs,
+      userSettings.defaultRecommenderFocus,
+      userSettings.defaultRecommenderPlaystyle,
+      userSettings.defaultKnightWeaponClass,
+      userSettings.defaultPaladinWeaponClass,
+      loadout,
+    ],
+  );
+
+  const updateRecommenderPrefs = (
+    updater: (prev: RecommenderPreferences) => RecommenderPreferences,
+  ) => {
+    persistRecommenderPrefs(
+      recommenderPrefsMap,
+      storageSlotKey,
+      updater(recommenderPrefs),
+    );
   };
 
   const [selectedSlot, setSelectedSlot] = useState<EquipmentSlotId>('helmet');
@@ -282,6 +411,37 @@ export function EquipmentBuilder({
     ],
   );
 
+  const shieldCompat = useMemo(
+    () => getShieldSlotCompatibility(loadout),
+    [loadout],
+  );
+  const ammoCompat = useMemo(
+    () => getAmmoCompatibilityStatus(loadout),
+    [loadout],
+  );
+
+  const recommendationResult = useMemo(
+    () =>
+      recommendNextEquipmentUpgrade({
+        loadout,
+        vocation: combatStats.vocation,
+        level: combatStats.level,
+        focus: recommenderPrefs.focus,
+        playstyle: recommenderPrefs.playstyle,
+        knightWeaponClass: recommenderPrefs.knightWeaponClass,
+        paladinWeaponClass: recommenderPrefs.paladinWeaponClass,
+        focusElement: incomingElement,
+        skippedItemIds: recommenderPrefs.skippedItemIds,
+      }),
+    [
+      loadout,
+      combatStats.vocation,
+      combatStats.level,
+      recommenderPrefs,
+      incomingElement,
+    ],
+  );
+
   const currentProjectedApplied = useMemo(
     () => buildAppliedEquipmentBonuses(combatStats.vocation, aggregate),
     [combatStats.vocation, aggregate],
@@ -290,14 +450,38 @@ export function EquipmentBuilder({
   const isAlreadyInSync = useMemo(() => {
     const prev = loadout.appliedBonuses;
     if (!prev) return false;
-    return (
+    const statsMatch =
       prev.magicLevelBonus === currentProjectedApplied.magicLevelBonus &&
       prev.meleeBonus === currentProjectedApplied.meleeBonus &&
       prev.distanceBonus === currentProjectedApplied.distanceBonus &&
       prev.critChanceBonusPct === currentProjectedApplied.critChanceBonusPct &&
-      prev.critExtraDmgBonusPct === currentProjectedApplied.critExtraDmgBonusPct
-    );
-  }, [loadout.appliedBonuses, currentProjectedApplied]);
+      prev.critExtraDmgBonusPct === currentProjectedApplied.critExtraDmgBonusPct &&
+      (prev.weaponAttackApplied ?? 0) ===
+        (currentProjectedApplied.weaponAttackApplied ?? 0);
+    if (!statsMatch) return false;
+    if (
+      aggregate.weaponAttackTotal > 0 &&
+      (combatStats.vocation === 'ek' || combatStats.vocation === 'em')
+    ) {
+      if (combatStats.knightWeaponMode !== aggregate.weaponMode) return false;
+      if (
+        aggregate.weaponElement &&
+        combatStats.knightWeaponElement !== aggregate.weaponElement
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }, [
+    loadout.appliedBonuses,
+    currentProjectedApplied,
+    aggregate.weaponAttackTotal,
+    aggregate.weaponMode,
+    aggregate.weaponElement,
+    combatStats.vocation,
+    combatStats.knightWeaponMode,
+    combatStats.knightWeaponElement,
+  ]);
 
   const hasAnyAppliedBonuses = Boolean(
     loadout.appliedBonuses &&
@@ -305,7 +489,8 @@ export function EquipmentBuilder({
         loadout.appliedBonuses.meleeBonus !== 0 ||
         loadout.appliedBonuses.distanceBonus !== 0 ||
         loadout.appliedBonuses.critChanceBonusPct !== 0 ||
-        loadout.appliedBonuses.critExtraDmgBonusPct !== 0),
+        loadout.appliedBonuses.critExtraDmgBonusPct !== 0 ||
+        (loadout.appliedBonuses.weaponAttackApplied ?? 0) > 0),
   );
 
   const handleApplyToCombat = () => {
@@ -355,6 +540,9 @@ export function EquipmentBuilder({
     const items = EQUIPMENT_CATALOG_BY_SLOT[pickerSlot] ?? [];
     const q = searchQuery.trim().toLowerCase();
     const filtered = items.filter((item) => {
+      if (pickerSlot === 'shield' && shieldCompat.quiverOnly && item.category !== 'quiver') {
+        return false;
+      }
       if (q && !item.name.toLowerCase().includes(q)) return false;
       if (onlyMyVocation && !item.vocations.includes(combatStats.vocation)) {
         return false;
@@ -366,8 +554,19 @@ export function EquipmentBuilder({
     });
 
     return [...filtered].sort((a, b) => {
+      if (sortMode === 'atk-desc') {
+        const diff = getItemOffensivePower(b) - getItemOffensivePower(a);
+        if (diff !== 0) return diff;
+        return (
+          (b.bonuses.magicLevel ?? 0) - (a.bonuses.magicLevel ?? 0) ||
+          b.armor - a.armor ||
+          a.name.localeCompare(b.name)
+        );
+      }
       if (sortMode === 'armor-desc') {
-        if (b.armor !== a.armor) return b.armor - a.armor;
+        const defA = a.armor || a.defense || a.volume || 0;
+        const defB = b.armor || b.defense || b.volume || 0;
+        if (defB !== defA) return defB - defA;
         return (
           (b.bonuses.magicLevel ?? 0) - (a.bonuses.magicLevel ?? 0) ||
           a.name.localeCompare(b.name)
@@ -382,12 +581,13 @@ export function EquipmentBuilder({
         if (a.levelRequired !== b.levelRequired) {
           return a.levelRequired - b.levelRequired;
         }
-        return b.armor - a.armor;
+        return b.armor - a.armor || getItemOffensivePower(b) - getItemOffensivePower(a);
       }
       return a.name.localeCompare(b.name);
     });
   }, [
     pickerSlot,
+    shieldCompat.quiverOnly,
     searchQuery,
     onlyMyVocation,
     onlyWithinLevel,
@@ -396,73 +596,94 @@ export function EquipmentBuilder({
     combatStats.level,
   ]);
 
+  const handleOpenPicker = (slotId: EquipmentSlotId) => {
+    if (slotId === 'shield' && shieldCompat.blocked) return;
+    setSearchQuery('');
+    setSortMode(getDefaultSortForSlot(slotId));
+    setPickerSlot(slotId);
+  };
+
   const handleSlotClick = (slotId: EquipmentSlotId) => {
     setSelectedSlot(slotId);
+    if (slotId === 'shield' && shieldCompat.blocked) {
+      return;
+    }
     const def = EQUIPMENT_SLOT_DEFINITIONS.find((d) => d.id === slotId);
     const equipped = loadout.slots[slotId];
     if (def?.hasCatalog && !equipped?.itemId) {
-      setSearchQuery('');
-      setPickerSlot(slotId);
+      handleOpenPicker(slotId);
     }
   };
 
   const handleEquipItem = (slotId: EquipmentSlotId, item: EquipmentItem) => {
-    updateLoadout((prev) => {
-      const existing = prev.slots[slotId];
-      const maxTier = getMaxForgeTierForClass(item.upgradeClass);
-      const keptTier = existing ? Math.min(maxTier, existing.tier) : 0;
-      const keptImbs = existing
-        ? existing.imbuements.slice(0, item.imbueSlots)
-        : [];
-      return {
-        ...prev,
-        slots: {
-          ...prev.slots,
-          [slotId]: {
-            itemId: item.id,
-            tier: keptTier,
-            imbuements: keptImbs,
-          },
-        },
-      };
+    updateLoadout((prev) => equipItemOnLoadout(prev, slotId, item), {
+      syncWithCombat: true,
     });
+    if (slotId === 'weapon') {
+      if (
+        item.category === 'sword' ||
+        item.category === 'axe' ||
+        item.category === 'club'
+      ) {
+        const nextClass = item.category;
+        updateRecommenderPrefs((prev) => ({
+          ...prev,
+          knightWeaponClass: nextClass,
+        }));
+      } else if (item.category === 'bow' || item.category === 'crossbow') {
+        const nextClass = item.category;
+        updateRecommenderPrefs((prev) => ({
+          ...prev,
+          paladinWeaponClass: nextClass,
+        }));
+      }
+    }
     setSelectedSlot(slotId);
     setPickerSlot(null);
   };
 
   const handleUnequipSlot = (slotId: EquipmentSlotId) => {
-    updateLoadout((prev) => {
-      const nextSlots = { ...prev.slots };
-      delete nextSlots[slotId];
-      return {
-        ...prev,
-        slots: nextSlots,
-      };
-    });
+    updateLoadout(
+      (prev) => {
+        const nextSlots = { ...prev.slots };
+        delete nextSlots[slotId];
+        return {
+          ...prev,
+          slots: nextSlots,
+        };
+      },
+      { syncWithCombat: true },
+    );
   };
 
   const handleClearSet = () => {
-    updateLoadout((prev) => ({
-      ...createEmptyEquipmentLoadout(),
-      appliedBonuses: prev.appliedBonuses,
-    }));
+    updateLoadout(
+      (prev) => ({
+        ...createEmptyEquipmentLoadout(),
+        appliedBonuses: prev.appliedBonuses,
+      }),
+      { syncWithCombat: true },
+    );
   };
 
   const handleSetSlotTier = (slotId: EquipmentSlotId, tier: number) => {
-    updateLoadout((prev) => {
-      const current = prev.slots[slotId];
-      if (!current) return prev;
-      return {
-        ...prev,
-        slots: {
-          ...prev.slots,
-          [slotId]: {
-            ...current,
-            tier,
+    updateLoadout(
+      (prev) => {
+        const current = prev.slots[slotId];
+        if (!current) return prev;
+        return {
+          ...prev,
+          slots: {
+            ...prev.slots,
+            [slotId]: {
+              ...current,
+              tier,
+            },
           },
-        },
-      };
-    });
+        };
+      },
+      { syncWithCombat: true },
+    );
   };
 
   const handleSetImbuement = (
@@ -471,29 +692,32 @@ export function EquipmentBuilder({
     imbId: ImbuementTypeId | '',
     tier: ImbuementTier,
   ) => {
-    updateLoadout((prev) => {
-      const current = prev.slots[slotId];
-      if (!current) return prev;
-      const nextList: Array<EquippedImbuement | null> = [
-        current.imbuements[0] ?? null,
-        current.imbuements[1] ?? null,
-        current.imbuements[2] ?? null,
-      ];
-      nextList[index] = imbId ? { id: imbId, tier } : null;
-      const compacted = nextList.filter(
-        (x): x is EquippedImbuement => x !== null,
-      );
-      return {
-        ...prev,
-        slots: {
-          ...prev.slots,
-          [slotId]: {
-            ...current,
-            imbuements: compacted,
+    updateLoadout(
+      (prev) => {
+        const current = prev.slots[slotId];
+        if (!current) return prev;
+        const nextList: Array<EquippedImbuement | null> = [
+          current.imbuements[0] ?? null,
+          current.imbuements[1] ?? null,
+          current.imbuements[2] ?? null,
+        ];
+        nextList[index] = imbId ? { id: imbId, tier } : null;
+        const compacted = nextList.filter(
+          (x): x is EquippedImbuement => x !== null,
+        );
+        return {
+          ...prev,
+          slots: {
+            ...prev.slots,
+            [slotId]: {
+              ...current,
+              imbuements: compacted,
+            },
           },
-        },
-      };
-    });
+        };
+      },
+      { syncWithCombat: true },
+    );
   };
 
   const handleSelectCreaturePreset = (presetId: string) => {
@@ -590,6 +814,7 @@ export function EquipmentBuilder({
   const activeStatRows = [
     { label: eq.statLabels.ml, value: aggregate.magicLevelBonus, suffix: '' },
     { label: eq.statLabels.melee, value: aggregate.effectiveMeleeBonusForKnight, suffix: '' },
+    { label: eq.statLabels.fist, value: aggregate.fistBonus, suffix: '' },
     { label: eq.statLabels.dist, value: aggregate.distanceBonus, suffix: '' },
     { label: eq.statLabels.critChance, value: aggregate.critChanceBonusPct, suffix: '%' },
     { label: eq.statLabels.critDmg, value: aggregate.critExtraDmgBonusPct, suffix: '%' },
@@ -687,18 +912,32 @@ export function EquipmentBuilder({
                   const isSelected = selectedSlot === def.id;
                   const slotLabel = eq.slotLabels[def.id];
                   const rect = PAPERDOLL_SLOT_RECTS[def.id];
+                  const isShieldBlocked = def.id === 'shield' && shieldCompat.blocked;
+                  const isAmmoWarn = def.id === 'ammo' && ammoCompat.status !== 'ok';
+                  const pendingSprite = shouldShowSpritePendingBadge(
+                    item,
+                    userSettings.itemSpriteStyle,
+                  );
 
                   return (
                     <div key={def.id} style={rect} className="absolute">
                       <button
                         type="button"
                         onClick={() => handleSlotClick(def.id)}
-                        aria-label={`${slotLabel}: ${item ? item.name : eq.slotEmptyLabel}`}
+                        aria-label={`${slotLabel}: ${
+                          isShieldBlocked
+                            ? eq.shieldBlockedShort
+                            : item
+                              ? item.name
+                              : eq.slotEmptyLabel
+                        }`}
                         aria-pressed={isSelected}
                         className={`group relative w-full h-full rounded-[3px] overflow-hidden cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)] ${
                           isSelected
                             ? 'ring-2 ring-[var(--thl-accent)] shadow-[0_0_14px_-2px_var(--thl-accent)]'
-                            : 'hover:ring-1 hover:ring-amber-300/65'
+                            : isAmmoWarn
+                              ? 'ring-1 ring-amber-400/80'
+                              : 'hover:ring-1 hover:ring-amber-300/65'
                         }`}
                       >
                         {item && (
@@ -711,17 +950,24 @@ export function EquipmentBuilder({
                               referrerPolicy="no-referrer"
                               className="object-cover"
                             />
-                            <div className="absolute inset-1.5 flex items-center justify-center">
-                              <Image
-                                src={item.spritePath}
-                                alt={item.name}
-                                fill
-                                sizes="84px"
-                                referrerPolicy="no-referrer"
-                                className="object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <EquipmentSpriteImage
+                                item={item}
+                                slot={def.id}
+                                sizes="96px"
+                                className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
                               />
                             </div>
                           </>
+                        )}
+
+                        {isShieldBlocked && (
+                          <span className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+                            <Lock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                            <span className="font-mono text-[8px] uppercase tracking-wide">
+                              {eq.shieldBlockedShort}
+                            </span>
+                          </span>
                         )}
 
                         {slotState && slotState.tier > 0 && (
@@ -734,9 +980,25 @@ export function EquipmentBuilder({
                             {slotState.imbuements.length}I
                           </span>
                         )}
-                        {def.hasCatalog && !item && (
+                        {def.id === 'weapon' &&
+                          item?.hands === 2 &&
+                          (!slotState || slotState.imbuements.length === 0) && (
+                            <span className="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[8px] font-mono font-semibold text-amber-300 leading-none">
+                              2H
+                            </span>
+                          )}
+                        {item && pendingSprite && (
+                          <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/80 text-[8px] font-mono text-zinc-300 leading-none">
+                            {eq.spritePendingTag}
+                          </span>
+                        )}
+                        {def.hasCatalog && !item && !isShieldBlocked && (
                           <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-[var(--thl-accent)] text-[9px] font-mono font-bold text-[var(--thl-on-accent)] leading-none tabular-nums">
-                            {EQUIPMENT_CATALOG_BY_SLOT[def.id].length}
+                            {def.id === 'shield' && shieldCompat.quiverOnly
+                              ? EQUIPMENT_CATALOG_BY_SLOT.shield.filter(
+                                  (x) => x.category === 'quiver',
+                                ).length
+                              : EQUIPMENT_CATALOG_BY_SLOT[def.id].length}
                           </span>
                         )}
                         {!def.hasCatalog && !item && (
@@ -800,33 +1062,72 @@ export function EquipmentBuilder({
               <h2 className="text-base font-semibold text-[var(--thl-text)]">
                 {eq.inspectorTitle} · {eq.slotLabels[selectedSlot]}
               </h2>
-              {selectedSlotDef.hasCatalog && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setPickerSlot(selectedSlot);
-                  }}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 cursor-pointer transition-opacity"
-                >
-                  <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{selectedItem ? eq.changeItemBtn : eq.chooseItemBtn}</span>
-                </button>
-              )}
+              {selectedSlotDef.hasCatalog &&
+                !(selectedSlot === 'shield' && shieldCompat.blocked) && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenPicker(selectedSlot)}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 cursor-pointer transition-opacity"
+                  >
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{selectedItem ? eq.changeItemBtn : eq.chooseItemBtn}</span>
+                  </button>
+                )}
             </div>
+
+            {selectedSlot === 'shield' && shieldCompat.blocked && (
+              <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 flex items-start gap-2 text-xs text-amber-300">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  {formatMsg(eq.shieldBlockedBy2h, {
+                    weapon: shieldCompat.blockingWeaponName ?? '',
+                  })}
+                </span>
+              </div>
+            )}
+
+            {selectedSlot === 'shield' && shieldCompat.quiverOnly && (
+              <div className="p-2.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] text-xs text-[var(--thl-text-muted)]">
+                {eq.shieldQuiverOnlyNote}
+              </div>
+            )}
+
+            {selectedSlot === 'ammo' && ammoCompat.status !== 'ok' && (
+              <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 flex items-start gap-2 text-xs text-amber-300">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  {ammoCompat.status === 'missing-ammo'
+                    ? formatMsg(eq.ammoMissingWarning, {
+                        weapon: ammoCompat.weaponName ?? '',
+                      })
+                    : formatMsg(eq.ammoMismatchWarning, {
+                        weapon: ammoCompat.weaponName ?? '',
+                        expected:
+                          ammoCompat.status === 'mismatch-bow-bolt'
+                            ? eq.ammoExpectedArrows
+                            : eq.ammoExpectedBolts,
+                      })}
+                </span>
+              </div>
+            )}
 
             {selectedItem && selectedSlotState ? (
               <div className="flex flex-col gap-4">
                 <div className="flex items-start gap-3 p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]">
                   <div className="relative w-14 h-14 rounded-lg bg-[#161a1f] border border-[#2c333b] shrink-0 p-1">
-                    <Image
-                      src={selectedItem.spritePath}
-                      alt={selectedItem.name}
-                      fill
+                    <EquipmentSpriteImage
+                      item={selectedItem}
+                      slot={selectedSlot}
                       sizes="56px"
-                      referrerPolicy="no-referrer"
-                      className="object-contain"
                     />
+                    {shouldShowSpritePendingBadge(
+                      selectedItem,
+                      userSettings.itemSpriteStyle,
+                    ) && (
+                      <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-[8px] font-mono text-zinc-300 leading-tight">
+                        {eq.spritePendingTag}
+                      </span>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
@@ -846,12 +1147,85 @@ export function EquipmentBuilder({
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 text-xs tabular-nums">
                       <div>
-                        <span className="text-[var(--thl-text-muted)] block text-[11px]">
-                          {eq.statLabels.armor}
-                        </span>
-                        <span className="font-mono font-semibold text-[var(--thl-text)]">
-                          {selectedItem.armor}
-                        </span>
+                        {selectedSlot === 'weapon' ? (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {eq.attackLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {selectedItem.category === 'bow' ||
+                              selectedItem.category === 'crossbow'
+                                ? `Atk${selectedItem.atkMod && selectedItem.atkMod >= 0 ? `+${selectedItem.atkMod}` : selectedItem.atkMod ?? 0}`
+                                : (selectedItem.attackPhysical ?? 0) +
+                                      (selectedItem.attackElement ?? 0) >
+                                    0
+                                  ? `${(selectedItem.attackPhysical ?? 0) + (selectedItem.attackElement ?? 0)}${selectedItem.attackElementType ? ` (${selectedItem.attackElementType})` : ''}`
+                                  : selectedItem.damageRange ?? '—'}
+                              {selectedItem.hands
+                                ? ` · ${selectedItem.hands === 2 ? '2H' : '1H'}`
+                                : ''}
+                            </span>
+                          </>
+                        ) : selectedSlot === 'shield' &&
+                          selectedItem.category !== 'quiver' ? (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {eq.defenseLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {selectedItem.defense ?? 0}
+                              {selectedItem.defenseMod
+                                ? ` (${selectedItem.defenseMod > 0 ? `+${selectedItem.defenseMod}` : selectedItem.defenseMod})`
+                                : ''}
+                            </span>
+                          </>
+                        ) : selectedSlot === 'backpack' ||
+                          selectedItem.category === 'quiver' ? (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {eq.volumeLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {selectedItem.volume ?? 0} {eq.slotsUnit}
+                            </span>
+                          </>
+                        ) : (selectedSlot === 'ring' || selectedSlot === 'amulet') &&
+                          (selectedItem.durationSeconds || selectedItem.charges) ? (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {selectedItem.durationSeconds
+                                ? eq.durationLabel
+                                : eq.chargesLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {selectedItem.durationSeconds
+                                ? `${Math.round(selectedItem.durationSeconds / 60)} min`
+                                : `${selectedItem.charges}x`}
+                            </span>
+                          </>
+                        ) : selectedSlot === 'ammo' &&
+                          ((selectedItem.attackPhysical ?? 0) +
+                            (selectedItem.attackElement ?? 0) >
+                            0) ? (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {eq.attackLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {(selectedItem.attackPhysical ?? 0) +
+                                (selectedItem.attackElement ?? 0)}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[var(--thl-text-muted)] block text-[11px]">
+                              {eq.statLabels.armor}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {selectedItem.armor}
+                            </span>
+                          </>
+                        )}
                       </div>
                       <div>
                         <span className="text-[var(--thl-text-muted)] block text-[11px]">
@@ -884,8 +1258,83 @@ export function EquipmentBuilder({
                         {selectedItem.augments}
                       </p>
                     )}
+                    {shouldShowSpritePendingBadge(
+                      selectedItem,
+                      userSettings.itemSpriteStyle,
+                    ) && (
+                      <p className="mt-1.5 text-[11px] text-[var(--thl-text-muted)]">
+                        {eq.spritePendingNote}
+                      </p>
+                    )}
                   </div>
                 </div>
+
+                {(selectedSlot === 'ring' || selectedSlot === 'amulet') &&
+                  (() => {
+                    const consumable = computeConsumableSlotHourlyCost(
+                      selectedSlot,
+                      selectedItem,
+                      loadout.slotCustomCostGp?.[selectedSlot],
+                    );
+                    if (!consumable) return null;
+                    return (
+                      <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5">
+                            <Clock
+                              className="w-3.5 h-3.5 text-[var(--thl-accent)]"
+                              aria-hidden="true"
+                            />
+                            <span>{eq.consumableCostTitle}</span>
+                          </span>
+                          <span className="font-mono text-amber-400 font-semibold tabular-nums">
+                            {formatGoldByPreference(
+                              consumable.costPerHourGp,
+                              userSettings.goldFormat,
+                              locale,
+                            )}
+                            /h
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5 items-end">
+                          <label className="flex flex-col gap-1 text-[11px]">
+                            <span className="text-[var(--thl-text-muted)]">
+                              {eq.consumableUnitPriceLabel}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              step={500}
+                              value={consumable.costGpPerUnit}
+                              onChange={(e) => {
+                                const val = Math.max(
+                                  0,
+                                  Math.round(Number(e.target.value) || 0),
+                                );
+                                updateLoadout((prev) => ({
+                                  ...prev,
+                                  slotCustomCostGp: {
+                                    ...prev.slotCustomCostGp,
+                                    [selectedSlot]: val,
+                                  },
+                                }));
+                              }}
+                              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] tabular-nums"
+                            />
+                          </label>
+                          <div className="text-right text-[11px] tabular-nums pb-1">
+                            <span className="block text-[var(--thl-text-muted)]">
+                              {eq.consumablePerHourLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {consumable.unitsPerHour}/h ·{' '}
+                              {formatNumber(consumable.costPerHourGp, 0, locale)} gp/h
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-xs">
@@ -1267,6 +1716,71 @@ export function EquipmentBuilder({
               </div>
             </div>
 
+            {(aggregate.weaponAttackTotal > 0 ||
+              aggregate.backpackVolume > 0 ||
+              aggregate.consumableHourlyCostGp > 0 ||
+              ammoCompat.status !== 'ok') && (
+              <div className="p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] flex flex-col gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--thl-text-muted)]">
+                  {eq.summaryWeaponTitle}
+                </span>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs tabular-nums">
+                  {aggregate.weaponAttackTotal > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <Swords className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                      <span className="text-[var(--thl-text-muted)]">{eq.summaryWeaponAtkLabel}:</span>
+                      <span className="font-mono font-semibold text-[var(--thl-text)]">
+                        {aggregate.weaponAttackTotal}
+                        {aggregate.weaponElement ? ` (${aggregate.weaponElement})` : ''}
+                        {aggregate.weaponHands ? ` · ${aggregate.weaponHands}H` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {aggregate.backpackVolume > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                      <span className="text-[var(--thl-text-muted)]">{eq.summaryVolumeLabel}:</span>
+                      <span className="font-mono font-semibold text-[var(--thl-text)]">
+                        {aggregate.backpackVolume} {eq.slotsUnit}
+                      </span>
+                    </div>
+                  )}
+                  {aggregate.consumableHourlyCostGp > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <Coins className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                      <span className="text-[var(--thl-text-muted)]">{eq.consumablePerHourLabel}:</span>
+                      <span className="font-mono font-semibold text-amber-400">
+                        {formatGoldByPreference(
+                          aggregate.consumableHourlyCostGp,
+                          userSettings.goldFormat,
+                          locale,
+                        )}
+                        /h
+                      </span>
+                    </div>
+                  )}
+                </div>
+                {ammoCompat.status !== 'ok' && (
+                  <p className="text-[11px] text-amber-400 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {ammoCompat.status === 'missing-ammo'
+                        ? formatMsg(eq.ammoMissingWarning, {
+                            weapon: ammoCompat.weaponName ?? '',
+                          })
+                        : formatMsg(eq.ammoMismatchWarning, {
+                            weapon: ammoCompat.weaponName ?? '',
+                            expected:
+                              ammoCompat.status === 'mismatch-bow-bolt'
+                                ? eq.ammoExpectedArrows
+                                : eq.ammoExpectedBolts,
+                          })}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--thl-text-muted)]">
@@ -1298,7 +1812,8 @@ export function EquipmentBuilder({
 
                 {(aggregate.momentumChancePct > 0 ||
                   aggregate.ruseChancePct > 0 ||
-                  aggregate.onslaughtChancePct > 0) && (
+                  aggregate.onslaughtChancePct > 0 ||
+                  aggregate.transcendenceChancePct > 0) && (
                   <div className="mt-1 pt-2 border-t border-[var(--thl-border)] flex flex-col gap-1">
                     <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
                       {eq.summaryForgeChancesTitle}
@@ -1312,6 +1827,9 @@ export function EquipmentBuilder({
                       )}
                       {aggregate.onslaughtChancePct > 0 && (
                         <span>Onslaught {aggregate.onslaughtChancePct}%</span>
+                      )}
+                      {aggregate.transcendenceChancePct > 0 && (
+                        <span>Transcendence {aggregate.transcendenceChancePct}%</span>
                       )}
                     </div>
                   </div>
@@ -1399,6 +1917,42 @@ export function EquipmentBuilder({
               </div>
             </div>
           </section>
+
+          <NextUpgradeAdvisor
+            result={recommendationResult}
+            vocation={combatStats.vocation}
+            level={combatStats.level}
+            focus={recommenderPrefs.focus}
+            playstyle={recommenderPrefs.playstyle}
+            knightWeaponClass={recommenderPrefs.knightWeaponClass}
+            paladinWeaponClass={recommenderPrefs.paladinWeaponClass}
+            skippedCount={recommenderPrefs.skippedItemIds.length}
+            onChangeFocus={(focus) =>
+              updateRecommenderPrefs((prev) => ({ ...prev, focus }))
+            }
+            onChangePlaystyle={(playstyle) =>
+              updateRecommenderPrefs((prev) => ({ ...prev, playstyle }))
+            }
+            onChangeKnightWeaponClass={(knightWeaponClass) =>
+              updateRecommenderPrefs((prev) => ({ ...prev, knightWeaponClass }))
+            }
+            onChangePaladinWeaponClass={(paladinWeaponClass) =>
+              updateRecommenderPrefs((prev) => ({ ...prev, paladinWeaponClass }))
+            }
+            onOpenSlotPicker={handleOpenPicker}
+            onEquipSuggestedItem={handleEquipItem}
+            onSkipItem={(itemId) =>
+              updateRecommenderPrefs((prev) => ({
+                ...prev,
+                skippedItemIds: prev.skippedItemIds.includes(itemId)
+                  ? prev.skippedItemIds
+                  : [...prev.skippedItemIds, itemId],
+              }))
+            }
+            onRestoreSkipped={() =>
+              updateRecommenderPrefs((prev) => ({ ...prev, skippedItemIds: [] }))
+            }
+          />
 
           <section
             aria-label={eq.survivabilityTitle}
@@ -1721,11 +2275,18 @@ export function EquipmentBuilder({
                   className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] cursor-pointer"
                 >
                   <option value="armor-desc">{eq.pickerSortArmor}</option>
+                  <option value="atk-desc">{eq.pickerSortAttack}</option>
                   <option value="ml-desc">{eq.pickerSortMl}</option>
                   <option value="level-asc">{eq.pickerSortLevel}</option>
                   <option value="name-asc">{eq.pickerSortName}</option>
                 </select>
               </div>
+
+              {pickerSlot === 'shield' && shieldCompat.quiverOnly && (
+                <p className="text-xs text-amber-400">
+                  {eq.shieldQuiverOnlyNote}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1798,6 +2359,18 @@ export function EquipmentBuilder({
                     if (item.bonuses.shielding) {
                       bonusSummary.push(`Shield +${item.bonuses.shielding}`);
                     }
+                    if (item.bonuses.critChancePct) {
+                      bonusSummary.push(`Crit +${item.bonuses.critChancePct}%`);
+                    }
+                    if (item.bonuses.speed) {
+                      bonusSummary.push(`Spd +${item.bonuses.speed}`);
+                    }
+                    const pendingSprite = shouldShowSpritePendingBadge(
+                      item,
+                      userSettings.itemSpriteStyle,
+                    );
+                    const totalAtk =
+                      (item.attackPhysical ?? 0) + (item.attackElement ?? 0);
 
                     return (
                       <button
@@ -1811,14 +2384,16 @@ export function EquipmentBuilder({
                         }`}
                       >
                         <div className="relative w-12 h-12 rounded-lg bg-[#161a1f] border border-[#2c333b] shrink-0 p-1">
-                          <Image
-                            src={item.spritePath}
-                            alt={item.name}
-                            fill
+                          <EquipmentSpriteImage
+                            item={item}
+                            slot={pickerSlot}
                             sizes="48px"
-                            referrerPolicy="no-referrer"
-                            className="object-contain"
                           />
+                          {pendingSprite && (
+                            <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/85 text-[8px] font-mono text-zinc-300 leading-tight">
+                              {eq.spritePendingTag}
+                            </span>
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
@@ -1833,7 +2408,57 @@ export function EquipmentBuilder({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-[var(--thl-text-muted)] mt-1 tabular-nums">
-                            <span>Arm {item.armor}</span>
+                            {pickerSlot === 'weapon' && (
+                              <>
+                                {item.category === 'bow' ||
+                                item.category === 'crossbow' ? (
+                                  <span>
+                                    Atk
+                                    {item.atkMod && item.atkMod >= 0
+                                      ? `+${item.atkMod}`
+                                      : item.atkMod ?? 0}
+                                  </span>
+                                ) : totalAtk > 0 ? (
+                                  <span>
+                                    Atk {totalAtk}
+                                    {item.attackElementType
+                                      ? ` (${item.attackElementType})`
+                                      : ''}
+                                  </span>
+                                ) : item.damageRange ? (
+                                  <span>
+                                    {item.damageRange} {item.damageElement ?? ''}
+                                  </span>
+                                ) : null}
+                                {item.hands && <span>{item.hands}H</span>}
+                              </>
+                            )}
+                            {pickerSlot === 'shield' &&
+                              item.category !== 'quiver' && (
+                                <span>
+                                  Def {item.defense ?? 0}
+                                  {item.defenseMod
+                                    ? ` (${item.defenseMod > 0 ? `+${item.defenseMod}` : item.defenseMod})`
+                                    : ''}
+                                </span>
+                              )}
+                            {(pickerSlot === 'backpack' ||
+                              item.category === 'quiver') &&
+                              item.volume && <span>Vol {item.volume}</span>}
+                            {pickerSlot === 'ammo' && totalAtk > 0 && (
+                              <span>Atk {totalAtk}</span>
+                            )}
+                            {(item.armor > 0 ||
+                              pickerSlot === 'helmet' ||
+                              pickerSlot === 'armor' ||
+                              pickerSlot === 'legs' ||
+                              pickerSlot === 'boots') && (
+                              <span>Arm {item.armor}</span>
+                            )}
+                            {item.durationSeconds && (
+                              <span>{Math.round(item.durationSeconds / 60)}m</span>
+                            )}
+                            {item.charges && <span>{item.charges}x</span>}
                             {item.levelRequired > 0 && (
                               <span>Lvl {item.levelRequired}</span>
                             )}

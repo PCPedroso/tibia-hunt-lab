@@ -1,0 +1,880 @@
+[
+  {
+    "id": "charged_alicorn_ring",
+    "slug": "charged_alicorn_ring",
+    "name": "Charged Alicorn Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/charged_alicorn_ring.png",
+    "hasSprite": false,
+    "itemId": 39180,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.85,
+    "resist": {
+      "Fire": 4,
+      "Earth": 4,
+      "Energy": 4,
+      "Ice": 4,
+      "Holy": 4,
+      "Death": 4
+    },
+    "bonuses": {
+      "distanceSkill": 3,
+      "magicLevel": 1
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 250000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/6/63/Charged_Alicorn_Ring.gif/revision/latest?cb=20220630021532&path-prefix=en"
+  },
+  {
+    "id": "charged_arboreal_ring",
+    "slug": "charged_arboreal_ring",
+    "name": "Charged Arboreal Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/charged_arboreal_ring.png",
+    "hasSprite": false,
+    "itemId": 39186,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.7,
+    "resist": {
+      "Fire": 4,
+      "Earth": 4,
+      "Energy": 4,
+      "Ice": 4
+    },
+    "bonuses": {
+      "magicLevel": 2,
+      "manaLeechPct": 1
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 250000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/3/34/Charged_Arboreal_Ring.gif/revision/latest?cb=20220630021512&path-prefix=en"
+  },
+  {
+    "id": "charged_arcanomancer_sigil",
+    "slug": "charged_arcanomancer_sigil",
+    "name": "Charged Arcanomancer Sigil",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/charged_arcanomancer_sigil.png",
+    "hasSprite": false,
+    "itemId": 39183,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "ms"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {
+      "Fire": 4,
+      "Earth": 4,
+      "Energy": 4,
+      "Ice": 4
+    },
+    "bonuses": {
+      "magicLevel": 2,
+      "manaLeechPct": 1
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 250000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/77/Charged_Arcanomancer_Sigil.gif/revision/latest?cb=20220630021452&path-prefix=en"
+  },
+  {
+    "id": "charged_ethereal_ring",
+    "slug": "charged_ethereal_ring",
+    "name": "Charged Ethereal Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/charged_ethereal_ring.png",
+    "hasSprite": false,
+    "itemId": 50147,
+    "armor": 0,
+    "levelRequired": 400,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {
+      "Physical": 4,
+      "Fire": 4,
+      "Earth": 4,
+      "Energy": 4,
+      "Ice": 4
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 2,
+      "lifeLeechPct": 2
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 250000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/22/Charged_Ethereal_Ring.gif/revision/latest?cb=20250225123022&path-prefix=en"
+  },
+  {
+    "id": "charged_spiritthorn_ring",
+    "slug": "charged_spiritthorn_ring",
+    "name": "Charged Spiritthorn Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/charged_spiritthorn_ring.png",
+    "hasSprite": false,
+    "itemId": 39177,
+    "armor": 2,
+    "levelRequired": 400,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.95,
+    "resist": {
+      "Physical": 8,
+      "Fire": 4,
+      "Earth": 4,
+      "Energy": 4,
+      "Ice": 4
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "durationSeconds": 10800,
+    "defaultCostGp": 250000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/75/Charged_Spiritthorn_Ring.gif/revision/latest?cb=20220630021502&path-prefix=en"
+  },
+  {
+    "id": "draining_ring_of_the_gullet",
+    "slug": "draining_ring_of_the_gullet",
+    "name": "Draining Ring of the Gullet",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/draining_ring_of_the_gullet.png",
+    "hasSprite": false,
+    "itemId": 55236,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/7f/Draining_Ring_of_the_Gullet.gif/revision/latest?cb=20261110190245&path-prefix=en"
+  },
+  {
+    "id": "rending_ring_of_the_gullet",
+    "slug": "rending_ring_of_the_gullet",
+    "name": "Rending Ring of the Gullet",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/rending_ring_of_the_gullet.png",
+    "hasSprite": false,
+    "itemId": 55244,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/24/Rending_Ring_of_the_Gullet.gif/revision/latest?cb=20261110190253&path-prefix=en"
+  },
+  {
+    "id": "siphoning_ring_of_the_gullet",
+    "slug": "siphoning_ring_of_the_gullet",
+    "name": "Siphoning Ring of the Gullet",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/siphoning_ring_of_the_gullet.png",
+    "hasSprite": false,
+    "itemId": 55242,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/17/Siphoning_Ring_of_the_Gullet.gif/revision/latest?cb=20261110190249&path-prefix=en"
+  },
+  {
+    "id": "warding_ring_of_the_gullet",
+    "slug": "warding_ring_of_the_gullet",
+    "name": "Warding Ring of the Gullet",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/warding_ring_of_the_gullet.png",
+    "hasSprite": false,
+    "itemId": 55555,
+    "armor": 0,
+    "levelRequired": 300,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/ff/Warding_Ring_of_the_Gullet.gif/revision/latest?cb=20261110190407&path-prefix=en"
+  },
+  {
+    "id": "enchanted_blister_ring",
+    "slug": "enchanted_blister_ring",
+    "name": "Enchanted Blister Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/enchanted_blister_ring.png",
+    "hasSprite": false,
+    "itemId": 31557,
+    "armor": 0,
+    "levelRequired": 220,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {
+      "Fire": 6
+    },
+    "bonuses": {},
+    "durationSeconds": 3600,
+    "defaultCostGp": 60000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d0/Enchanted_Blister_Ring.gif/revision/latest?cb=20190702154250&path-prefix=en"
+  },
+  {
+    "id": "ring_of_souls",
+    "slug": "ring_of_souls",
+    "name": "Ring of Souls",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_souls.png",
+    "hasSprite": false,
+    "itemId": 32621,
+    "armor": 0,
+    "levelRequired": 200,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {
+      "Physical": 2,
+      "LifeDrain": 10
+    },
+    "bonuses": {},
+    "durationSeconds": 7200,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/2e/Ring_of_Souls.gif/revision/latest?cb=20191108185230&path-prefix=en"
+  },
+  {
+    "id": "prismatic_ring",
+    "slug": "prismatic_ring",
+    "name": "Prismatic Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/prismatic_ring.png",
+    "hasSprite": false,
+    "itemId": 16114,
+    "armor": 0,
+    "levelRequired": 120,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 1.05,
+    "resist": {
+      "Physical": 10,
+      "Energy": 8
+    },
+    "bonuses": {},
+    "durationSeconds": 3600,
+    "defaultCostGp": 45000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Prismatic_Ring.gif/revision/latest?cb=20120622164104&path-prefix=en"
+  },
+  {
+    "id": "ring_of_blue_plasma",
+    "slug": "ring_of_blue_plasma",
+    "name": "Ring of Blue Plasma",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_blue_plasma.png",
+    "hasSprite": false,
+    "itemId": 23529,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "rp"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "distanceSkill": 3,
+      "magicLevel": 1
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/fc/Ring_of_Blue_Plasma.gif/revision/latest?cb=20160423174159&path-prefix=en"
+  },
+  {
+    "id": "ring_of_green_plasma",
+    "slug": "ring_of_green_plasma",
+    "name": "Ring of Green Plasma",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_green_plasma.png",
+    "hasSprite": false,
+    "itemId": 23531,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ms",
+      "ed"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "magicLevel": 2
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/70/Ring_of_Green_Plasma.gif/revision/latest?cb=20160423173926&path-prefix=en"
+  },
+  {
+    "id": "ring_of_orange_plasma",
+    "slug": "ring_of_orange_plasma",
+    "name": "Ring of Orange Plasma",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_orange_plasma.png",
+    "hasSprite": false,
+    "itemId": 50150,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {
+      "Physical": 2
+    },
+    "bonuses": {
+      "fistSkill": 3,
+      "magicLevel": 1
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b1/Ring_of_Orange_Plasma.gif/revision/latest?cb=20250225110037&path-prefix=en"
+  },
+  {
+    "id": "ring_of_red_plasma",
+    "slug": "ring_of_red_plasma",
+    "name": "Ring of Red Plasma",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_red_plasma.png",
+    "hasSprite": false,
+    "itemId": 23533,
+    "armor": 0,
+    "levelRequired": 100,
+    "vocations": [
+      "ek"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {
+      "Physical": 3
+    },
+    "bonuses": {
+      "swordSkill": 3,
+      "clubSkill": 3,
+      "axeSkill": 3
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 8000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/c/cb/Ring_of_Red_Plasma.gif/revision/latest?cb=20160423130548&path-prefix=en"
+  },
+  {
+    "id": "axe_ring",
+    "slug": "axe_ring",
+    "name": "Axe Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/axe_ring.png",
+    "hasSprite": false,
+    "itemId": 3092,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "axeSkill": 4
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/db/Axe_Ring.gif/revision/latest?cb=20050602205316&path-prefix=en"
+  },
+  {
+    "id": "club_ring",
+    "slug": "club_ring",
+    "name": "Club Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/club_ring.png",
+    "hasSprite": false,
+    "itemId": 3093,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "clubSkill": 4
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/f/f1/Club_Ring.gif/revision/latest?cb=20050602225921&path-prefix=en"
+  },
+  {
+    "id": "death_ring",
+    "slug": "death_ring",
+    "name": "Death Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/death_ring.png",
+    "hasSprite": false,
+    "itemId": 6299,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {
+      "Death": 5
+    },
+    "bonuses": {
+      "shielding": -10
+    },
+    "durationSeconds": 450,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/d/d1/Death_Ring.gif/revision/latest?cb=20061210222049&path-prefix=en"
+  },
+  {
+    "id": "dwarven_ring",
+    "slug": "dwarven_ring",
+    "name": "Dwarven Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/dwarven_ring.png",
+    "hasSprite": false,
+    "itemId": 3097,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 1.1,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 3600,
+    "defaultCostGp": 2000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/81/Dwarven_Ring.gif/revision/latest?cb=20050602225039&path-prefix=en"
+  },
+  {
+    "id": "energy_ring",
+    "slug": "energy_ring",
+    "name": "Energy Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/energy_ring.png",
+    "hasSprite": false,
+    "itemId": 3051,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 600,
+    "defaultCostGp": 2000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/80/Energy_Ring.gif/revision/latest?cb=20050605194403&path-prefix=en"
+  },
+  {
+    "id": "guardian_ring",
+    "slug": "guardian_ring",
+    "name": "Guardian Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/guardian_ring.png",
+    "hasSprite": false,
+    "itemId": 52732,
+    "armor": 1,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {},
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/4/42/Guardian_Ring.gif/revision/latest?cb=20251026211340&path-prefix=en"
+  },
+  {
+    "id": "life_ring",
+    "slug": "life_ring",
+    "name": "Life Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/life_ring.png",
+    "hasSprite": false,
+    "itemId": 3052,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 1200,
+    "defaultCostGp": 900,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1e/Life_Ring.gif/revision/latest?cb=20050605194923&path-prefix=en"
+  },
+  {
+    "id": "might_ring",
+    "slug": "might_ring",
+    "name": "Might Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/might_ring.png",
+    "hasSprite": false,
+    "itemId": 3048,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 1,
+    "resist": {
+      "Physical": 20,
+      "Fire": 20,
+      "Earth": 20,
+      "Energy": 20,
+      "Ice": 20,
+      "Holy": 20,
+      "Death": 20
+    },
+    "bonuses": {},
+    "charges": 20,
+    "defaultCostGp": 10000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/b/b5/Might_Ring.gif/revision/latest?cb=20050605194944&path-prefix=en"
+  },
+  {
+    "id": "power_ring",
+    "slug": "power_ring",
+    "name": "Power Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/power_ring.png",
+    "hasSprite": false,
+    "itemId": 3050,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {
+      "fistSkill": 4
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 100,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/a/a4/Power_Ring.gif/revision/latest?cb=20050605195017&path-prefix=en"
+  },
+  {
+    "id": "ring_of_healing",
+    "slug": "ring_of_healing",
+    "name": "Ring of Healing",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/ring_of_healing.png",
+    "hasSprite": false,
+    "itemId": 3098,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 450,
+    "defaultCostGp": 2000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/13/Ring_of_Healing.gif/revision/latest?cb=20050605195047&path-prefix=en"
+  },
+  {
+    "id": "shapeshifter_ring",
+    "slug": "shapeshifter_ring",
+    "name": "Shapeshifter Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/shapeshifter_ring.png",
+    "hasSprite": false,
+    "itemId": 907,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 36000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/7/77/Shapeshifter_Ring.gif/revision/latest?cb=20101220163357&path-prefix=en"
+  },
+  {
+    "id": "star_ring",
+    "slug": "star_ring",
+    "name": "Star Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/star_ring.png",
+    "hasSprite": false,
+    "itemId": 12669,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.8,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 600,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/5/57/Star_Ring.gif/revision/latest?cb=20110705200442&path-prefix=en"
+  },
+  {
+    "id": "stealth_ring",
+    "slug": "stealth_ring",
+    "name": "Stealth Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/stealth_ring.png",
+    "hasSprite": false,
+    "itemId": 3049,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 1,
+    "resist": {},
+    "bonuses": {},
+    "durationSeconds": 600,
+    "defaultCostGp": 5000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/07/Stealth_Ring.gif/revision/latest?cb=20050605195206&path-prefix=en"
+  },
+  {
+    "id": "sword_ring",
+    "slug": "sword_ring",
+    "name": "Sword Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/sword_ring.png",
+    "hasSprite": false,
+    "itemId": 3091,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "swordSkill": 4
+    },
+    "durationSeconds": 1800,
+    "defaultCostGp": 500,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/2/29/Sword_Ring.gif/revision/latest?cb=20050605195230&path-prefix=en"
+  },
+  {
+    "id": "time_ring",
+    "slug": "time_ring",
+    "name": "Time Ring",
+    "slot": "ring",
+    "spritePath": "/equipment/rings/time_ring.png",
+    "hasSprite": false,
+    "itemId": 3053,
+    "armor": 0,
+    "levelRequired": 0,
+    "vocations": [
+      "ms",
+      "ed",
+      "ek",
+      "rp",
+      "em"
+    ],
+    "imbueSlots": 0,
+    "upgradeClass": 0,
+    "weightOz": 0.9,
+    "resist": {},
+    "bonuses": {
+      "speed": 30
+    },
+    "durationSeconds": 600,
+    "defaultCostGp": 2000,
+    "wikiMatched": true,
+    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/0/0d/Time_Ring.gif/revision/latest?cb=20050523055222&path-prefix=en"
+  }
+]

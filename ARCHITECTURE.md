@@ -12,9 +12,11 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 | **Início** (`home`) | `components/DecisionHub.tsx` | Hub de decisão rápida: seleção de vocação (`MS`, `ED`, `EK`, `RP`, `EM`), calibração de servidor (`Tibia Global 100%`, `RubinOT`, `Personalizado`), KPIs de custo de poção e rotação ativa, fluxo guiado em 3 passos. | `thl-ui-prefs-v1` + Firestore (`workspace/state`) |
 | **Suprimentos** (`potions`) | `components/SuppliesLab.tsx` | Calculadora unitária de lote, tabela comparativa NPC vs. Market (`GP/Mana`, `GP/Vida`, `Pts/oz`), simulador de carga/cap e criação de poções customizadas. | `rubinot-potion-lab-v1` + `simulations` (`tool: 'supplies'`) |
 | **Dano & Rotação** (`spells`) | `components/SpellDamageCalculator.tsx` | **Bloco A** (Atributos do personagem, armas/imbuements, crit/wheel, escala do servidor, mitigação e matriz elemental 4×2 + cenários de pull), **Bloco B** (Tabela auditável de magias/runas com DPS e GP/1k), **Bloco C** (Simulador RTC Caster 0ms / Ciclo Fixo com prioridades e conflitos de cooldown). | `rubinot-combat-stats-v1`, `thl-combat-rotation-draft-v1` + `simulations` (`tool: 'combat'`) |
+| **Equipamentos** (`equipment`) | `components/EquipmentBuilder.tsx` | Paperdoll interativo com os 10 slots, níveis de tier/imbuement, bônus consolidados, custo/h de consumíveis e recomendador de próximo upgrade (com alternância de sprites via `UserSettings`). | `thl-equipment-loadouts-v1`, `thl-equipment-recommender-prefs-v1` |
 | **Avaliador de Hunt** (`hunt`) | `components/HuntEvaluator.tsx` | Cruza XP Bruta/h, Loot/h e extras com custo real de rotação/poções. Suporta seleção de build salva do RTC Caster (`linkedCombatSimId`), presets de hunt e autonomia de Cap (oz). | `thl-hunt-draft-v1` + `simulations` (`tool: 'hunt'`) |
 | **Relatórios Reais** (`reports`) | `components/RealReportsHub.tsx` | Importação de sessões do Hunt Analyser (`.json`/`.txt`), normalização horária pela duração exata, enriquecimento opcional com Supply/Impact Analyser (texto ou manual), auditoria de custos unitários e comparativo com composições do RTC Caster. | `thl-real-reports-v1` + `simulations` (`tool: 'reports'`) |
 | **Fontes & Fórmulas** (`sources`) | `components/CalculationSources.tsx` | Referências auditáveis (TibiaWiki Fandom, TibiaWiki BR, OpenTibiaBR/Canary e parâmetros de calibração RTC). | Estático |
+| **Configurações** (`settings`) | `components/SettingsView.tsx` | Centraliza preferência de sprites dos itens (`Personalizado do App` vs `Padrão do Tibia`), formato de ouro (`GP`), padrões de calculadoras/recomendador, auto-sync opcional de equipamentos e diagnóstico/limpeza de cache local. | `thl-user-settings-v1` (cache local; sync BD exige **Pro+** — ADR-10) |
 
 ---
 
@@ -81,10 +83,31 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 - **Schema/regras:** nenhuma mudança em `firestore.rules`, `workspaceSync.ts` ou blueprint. A substituição usa a atualização já permitida de `title`, `characterSlotId`, `characterName`, `summaryMetric`, `payload`.
 - Todo relatório, inclusive o que entra em contagem, respeita o **ADR-06** (vínculo obrigatório com Bloco A + RTC Caster).
 
+### ADR-10 — Área de Configurações Personalizadas (`UserSettings`), Estilo de Sprites e Gate Pro+ no BD
+- **Decisão:**
+  1. **Escopo de `itemSpriteStyle` (`'custom' | 'tibia'`):** Controla exclusivamente os **itens** (todos os 1.313 equipamentos nos 10 slots e poções em tabelas, seletores, Paperdoll e calculadoras). A arte da moldura e do fundo do Paperdoll (`paperdoll-frame.jpg`, `slot-bg.jpg`) permanece sempre inalterada. Quando `'tibia'` está ativo e `originalSpriteUrl` existe, o selo discreto `S/ arte` é ocultado.
+  2. **Preferências centralizadas (`lib/userSettings.ts`, chave `thl-user-settings-v1`):**
+     - `itemSpriteStyle`: `'custom'` | `'tibia'` (padrão `'custom'`)
+     - `goldFormat`: `'compact'` | `'exact'` (padrão `'compact'`)
+     - `autoSyncEquipmentBonuses`: `boolean` (**padrão `false`**, opt-in para não sobrescrever edições manuais em *Dano & Rotação*)
+     - `defaultRecommenderFocus`: `'defense' | 'attack' | 'healing'` (padrão `'defense'`)
+     - `defaultRecommenderPlaystyle`: `'solo' | 'party'` (padrão `'solo'`)
+     - `defaultKnightWeaponClass`: `'sword' | 'axe' | 'club'` (padrão `'sword'`)
+     - `defaultSupplyPriceSource`: `'npc' | 'market'` (padrão `'npc'`)
+     - `defaultRtcHumanDelaySec`: `0..2` (padrão `0`)
+     - `defaultHuntMinutes`: `15..480` (padrão `60`)
+  3. **Convivência com sync Free atual (`uiPrefs`):** O `workspace/state` atual continua sincronizando `theme`, `serverPreset`, `locale`, `animatedCover` e `sidebarCollapsed` para contas `free`, sem regressão.
+  4. **Regra de persistência atual vs. ativação futura dos planos (OBRIGATÓRIO ao lançar Pro/Elite):**
+     - **Nesta etapa:** Nenhuma alteração em `firestore.rules` ou `firebase-blueprint.json`; `UserSettings` permanece restrito ao cache do navegador (`localStorage`), com aviso explícito na UI de **Configurações** informando que salvar/sincronizar no banco de dados requer **Pro ou Elite**.
+     - **Quando os planos forem efetivados:** Implementar em conjunto:
+       1. Estender `firebase-blueprint.json` e `firestore.rules` com `userSettings` (ex.: documento `users/{uid}/settings/preferences` ou campo `userSettings` em `workspace/state`), validando `hasOnly([...])` para todos os campos de `UserSettings` e exigindo `planTier(userId) in ['pro', 'elite']` para persistência em nuvem.
+       2. Integrar `canSyncUserSettingsToCloud(plan.tier)` em `lib/firebase/workspaceSync.ts` para ler/gravar e mesclar `thl-user-settings-v1` com o Firestore apenas quando `plan.tier` for `'pro'` ou `'elite'`, mantendo fallback local somente-leitura/cache para `'visitor'` e `'free'`.
+       3. Atualizar o banner de `components/SettingsView.tsx` e o plano detalhado em `docs/user-settings-plan.md` indicando status ativo de sync na nuvem para Pro/Elite.
+
 ---
 
 ## 3. Checklist de Validação Antes de Novas Alterações
-1. **Conferir `firestore.rules` e `firebase-blueprint.json`:** Qualquer novo campo persistido em `RealHuntReport`, `CombatSimPayload`, `HuntSimPayload` ou `SuppliesSimPayload` exige atualização simultânea de `hasOnly([...])` em `firestore.rules` e da função de sanitização em `lib/firebase/workspaceSync.ts`. Dados estritamente em memória (como o relatório temporário do ADR-09) não devem alterar o schema persistido.
-2. **Conferir limites de Visitante vs. Free/Pro/Elite (`lib/plans.ts`):** Verificar se a nova funcionalidade respeita o limite de 1 relatório para visitantes, as cotas `maxCharacters` / `maxSimsPerTool` e a rotação do ADR-09 para contas logadas (Free: 1 salvo + 1 em contagem de 30 min; Pro/Elite: substituir o mais antigo).
+1. **Conferir `firestore.rules` e `firebase-blueprint.json`:** Qualquer novo campo persistido em `RealHuntReport`, `CombatSimPayload`, `HuntSimPayload`, `SuppliesSimPayload` ou `UserSettings` (ADR-10) exige atualização simultânea de `hasOnly([...])` em `firestore.rules` e da função de sanitização em `lib/firebase/workspaceSync.ts`. Dados estritamente em memória (como o relatório temporário do ADR-09) não devem alterar o schema persistido.
+2. **Conferir limites de Visitante vs. Free/Pro/Elite (`lib/plans.ts`):** Verificar se a nova funcionalidade respeita o limite de 1 relatório para visitantes, as cotas `maxCharacters` / `maxSimsPerTool`, a rotação do ADR-09 para contas logadas e o gate **Pro+** para persistência em nuvem de `UserSettings` (ADR-10).
 3. **Conferir padrão visual (`skills/system_skills/frontend_design`):** Cartões com borda `1px` (`--thl-border`), sem pills arredondadas com badges coloridos em excesso, números em `font-mono tabular-nums`, e zero opções de upload OCR no modal de importação de relatórios.
-4. **Conferir verificação técnica:** Executar `npx tsc --noEmit && npx eslint .` após as edições e validar servidor em `http://localhost:3000`.
+4. **Conferir verificação técnica:** Executar `npx tsc --noEmit && npx eslint . && npm test` após as edições e validar servidor em `http://localhost:3000`.
