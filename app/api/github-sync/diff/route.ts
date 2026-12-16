@@ -11,7 +11,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     await verifyAdminRequest(req);
-    const diff = await computeGitHubSyncDiff();
+    const branch = req.nextUrl.searchParams.get('branch')?.trim() || undefined;
+    const diff = branch
+      ? await computeGitHubSyncDiff({ branch })
+      : await computeGitHubSyncDiff();
     return NextResponse.json(diff, {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },

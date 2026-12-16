@@ -1,5 +1,7 @@
 export type GitHubSyncMode = 'pr' | 'direct';
 
+export type GitHubSyncDirection = 'push' | 'pull';
+
 export type GitHubDiffFileStatus = 'added' | 'modified' | 'deleted';
 
 export interface GitHubDiffEntry {
@@ -124,3 +126,28 @@ export type GitHubPublishResponse =
       commitUrl: string;
       counts: GitHubPublishCounts;
     };
+
+export interface GitHubPullRequest {
+  branch?: string;
+  selectedPaths: string[];
+  expectedRemoteCommitSha: string;
+  confirmPull: boolean;
+}
+
+export interface GitHubPullCounts {
+  created: number;
+  updated: number;
+  deleted: number;
+}
+
+export interface GitHubPullResponse {
+  ok: true;
+  branch: string;
+  commitSha: string;
+  shortCommitSha: string;
+  counts: GitHubPullCounts;
+  appliedPaths: string[];
+  requiresInstall: boolean;
+  requiresRestart: boolean;
+  hasFirebaseRulesChanges: boolean;
+}

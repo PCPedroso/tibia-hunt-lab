@@ -10,9 +10,11 @@ import {
   GITHUB_SYNC_MAX_FILE_BYTES,
   GitHubSyncHttpError,
   isIgnoredRepoPath,
+  isPullProtectedRepoPath,
   isSafeRelativeRepoPath,
   isValidGitBranchName,
   publishGitHubSyncChanges,
+  pullGitHubSyncChanges,
   readLocalVersionAnchor,
   scanLocalWorkspace,
 } from '@/lib/server/githubSync';
@@ -432,3 +434,303 @@ describe('computeGitHubSyncDiff & publishGitHubSyncChanges', () => {
     ).rejects.toBeInstanceOf(GitHubSyncHttpError);
   });
 });
+
+describe('computeGitHubSyncDiff custom branch & pullGitHubSyncChanges', () => {
+  const REMOTE_SHA = '1212121212121212121212121212121212121212';
+  const TREE_SHA = '3434343434343434343434343434343434343434';
+
+  const devEnv = {
+    NODE_ENV: 'development',
+    GITHUB_REPO: 'PCPedroso/tibia-hunt-lab',
+    GITHUB_BASE_BRANCH: 'main',
+    GITHUB_TOKEN: 'ghp_secret_test',
+  };
+
+  function makePullFetchMock(
+    remoteFiles: Array<{ path: string; content: Buffer }>,
+    options: { branch?: string; tamperShaPath?: string } = {},
+  ) {
+    const branch = options.branch ?? 'main';
+    const blobsBySha = new Map<string, { content: Buffer; rawSha: string }>();
+    const treeItems = remoteFiles.map((f) => {
+      const sha = computeGitBlobSha1(f.content);
+      blobsBySha.set(sha, { content: f.content, rawSha: sha });
+      return {
+        path: f.path,
+        sha,
+        size: f.content.length,
+        mode: '100644' as const,
+        type: 'blob' as const,
+      };
+    });
+
+    return vi.fn(async (url: string | URL | Request) => {
+      const target = String(url);
+      if (target.includes(`/branches/${encodeURIComponent(branch)}`)) {
+        return new Response(
+          JSON.stringify({
+            commit: {
+              sha: REMOTE_SHA,
+              html_url: `https://github.com/PCPedroso/tibia-hunt-lab/commit/${REMOTE_SHA}`,
+              commit: {
+                message: 'feat(analyser): update reader',
+                tree: { sha: TREE_SHA },
+                author: { name: 'Pedro', date: '2026-12-16T12:00:00Z' },
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (target.includes('/pulls?state=open')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (target.includes(`/git/trees/${TREE_SHA}`)) {
+        return new Response(
+          JSON.stringify({
+            sha: TREE_SHA,
+            truncated: false,
+            tree: treeItems,
+          }),
+          { status: 200 },
+        );
+      }
+      const blobMatch = target.match(/\/git\/blobs\/([a-f0-9]{40})$/i);
+      if (blobMatch) {
+        const entry = blobsBySha.get(blobMatch[1]);
+        if (!entry) {
+          return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+        }
+        const tamperFile = options.tamperShaPath
+          ? remoteFiles.find((f) => f.path === options.tamperShaPath)
+          : undefined;
+        const tampered =
+          tamperFile && computeGitBlobSha1(tamperFile.content) === blobMatch[1];
+        const payloadBuf = tampered ? Buffer.from('corrupted-data') : entry.content;
+        return new Response(
+          JSON.stringify({
+            sha: entry.rawSha,
+            size: payloadBuf.length,
+            encoding: 'base64',
+            content: payloadBuf.toString('base64'),
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+    });
+  }
+
+  it('protects firebase-applet-config and VERSION.json from pull overwrites', () => {
+    expect(isPullProtectedRepoPath('firebase-applet-config.json')).toBe(true);
+    expect(isPullProtectedRepoPath('firebase_applet_config.xml')).toBe(true);
+    expect(isPullProtectedRepoPath('VERSION.json')).toBe(true);
+    expect(isPullProtectedRepoPath('components/GitHubSyncTab.tsx')).toBe(false);
+  });
+
+  it('compares against a custom remote branch when branch option is passed', async () => {
+    const dir = await makeTempRepo();
+    await fs.writeFile(path.join(dir, 'a.txt'), 'local\n');
+    const fetchMock = makePullFetchMock(
+      [{ path: 'a.txt', content: Buffer.from('remote\n') }],
+      { branch: 'feat/analyser-print-import' },
+    );
+
+    const diff = await computeGitHubSyncDiff({
+      rootDir: dir,
+      env: devEnv,
+      branch: 'feat/analyser-print-import',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(diff.baseBranch).toBe('feat/analyser-print-import');
+    expect(diff.modified.map((f) => f.path)).toEqual(['a.txt']);
+  });
+
+  it('downloads new/updated files with SHA-1 check, deletes selected local files, and sets restart/install flags', async () => {
+    const dir = await makeTempRepo();
+    await fs.writeFile(path.join(dir, 'firebase-applet-config.json'), '{"local":true}\n');
+    await fs.writeFile(path.join(dir, 'package.json'), '{"name":"old"}\n');
+    await fs.writeFile(path.join(dir, 'obsolete.ts'), 'export const old = 1;\n');
+
+    const newPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const pkgBytes = Buffer.from('{"name":"tibia-hunt-lab"}\n');
+    const rulesBytes = Buffer.from('rules_version = "2";\n');
+
+    const fetchMock = makePullFetchMock([
+      { path: 'public/icon.png', content: newPngBytes },
+      { path: 'package.json', content: pkgBytes },
+      { path: 'firestore.rules', content: rulesBytes },
+      { path: 'firebase-applet-config.json', content: Buffer.from('{"remote":true}\n') },
+    ]);
+
+    const res = await pullGitHubSyncChanges(
+      {
+        branch: 'main',
+        expectedRemoteCommitSha: REMOTE_SHA,
+        confirmPull: true,
+        selectedPaths: [
+          'public/icon.png',
+          'package.json',
+          'firestore.rules',
+          'obsolete.ts',
+        ],
+      },
+      {
+        actorEmail: 'pclpedroso@gmail.com',
+        rootDir: dir,
+        env: devEnv,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      },
+    );
+
+    expect(res).toMatchObject({
+      ok: true,
+      branch: 'main',
+      commitSha: REMOTE_SHA,
+      shortCommitSha: '1212121',
+      counts: { created: 2, updated: 1, deleted: 1 },
+      requiresInstall: true,
+      requiresRestart: true,
+      hasFirebaseRulesChanges: true,
+    });
+
+    expect(await fs.readFile(path.join(dir, 'public/icon.png'))).toEqual(newPngBytes);
+    expect(await fs.readFile(path.join(dir, 'package.json'))).toEqual(pkgBytes);
+    expect(await fs.readFile(path.join(dir, 'firebase-applet-config.json'), 'utf8')).toBe(
+      '{"local":true}\n',
+    );
+    await expect(fs.stat(path.join(dir, 'obsolete.ts'))).rejects.toThrow();
+    // Does not create VERSION.json unless repo tracks it
+    await expect(fs.stat(path.join(dir, 'VERSION.json'))).rejects.toThrow();
+  });
+
+  it('rejects pull in production (403), missing confirm (400), protected file (400), and commit mismatch (409)', async () => {
+    const dir = await makeTempRepo();
+    await fs.writeFile(path.join(dir, 'app.ts'), 'old\n');
+    const fetchMock = makePullFetchMock([
+      { path: 'app.ts', content: Buffer.from('new\n') },
+    ]);
+
+    await expect(
+      pullGitHubSyncChanges(
+        {
+          expectedRemoteCommitSha: REMOTE_SHA,
+          confirmPull: true,
+          selectedPaths: ['app.ts'],
+        },
+        {
+          actorEmail: 'pclpedroso@gmail.com',
+          rootDir: dir,
+          env: { ...devEnv, NODE_ENV: 'production', GITHUB_SYNC_ALLOW_IN_PROD: 'true' },
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(
+      pullGitHubSyncChanges(
+        {
+          expectedRemoteCommitSha: REMOTE_SHA,
+          confirmPull: false,
+          selectedPaths: ['app.ts'],
+        },
+        {
+          actorEmail: 'pclpedroso@gmail.com',
+          rootDir: dir,
+          env: devEnv,
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+
+    await expect(
+      pullGitHubSyncChanges(
+        {
+          expectedRemoteCommitSha: REMOTE_SHA,
+          confirmPull: true,
+          selectedPaths: ['firebase-applet-config.json'],
+        },
+        {
+          actorEmail: 'pclpedroso@gmail.com',
+          rootDir: dir,
+          env: devEnv,
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+
+    await expect(
+      pullGitHubSyncChanges(
+        {
+          expectedRemoteCommitSha: '0'.repeat(40),
+          confirmPull: true,
+          selectedPaths: ['app.ts'],
+        },
+        {
+          actorEmail: 'pclpedroso@gmail.com',
+          rootDir: dir,
+          env: devEnv,
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('aborts without modifying disk on SHA-1 integrity mismatch (502) or symlink escape (400)', async () => {
+    const dir = await makeTempRepo();
+    await fs.writeFile(path.join(dir, 'safe.ts'), 'original-safe\n');
+
+    const corruptedFetch = makePullFetchMock(
+      [{ path: 'safe.ts', content: Buffer.from('remote-updated\n') }],
+      { tamperShaPath: 'safe.ts' },
+    );
+
+    await expect(
+      pullGitHubSyncChanges(
+        {
+          expectedRemoteCommitSha: REMOTE_SHA,
+          confirmPull: true,
+          selectedPaths: ['safe.ts'],
+        },
+        {
+          actorEmail: 'pclpedroso@gmail.com',
+          rootDir: dir,
+          env: devEnv,
+          fetchImpl: corruptedFetch as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 502 });
+
+    expect(await fs.readFile(path.join(dir, 'safe.ts'), 'utf8')).toBe('original-safe\n');
+
+    // Symlink target check
+    const outsideFile = path.join(os.tmpdir(), `outside-${Date.now()}.txt`);
+    await fs.writeFile(outsideFile, 'outside\n');
+    try {
+      await fs.symlink(outsideFile, path.join(dir, 'link.txt'));
+      const symlinkFetch = makePullFetchMock([
+        { path: 'link.txt', content: Buffer.from('hijack\n') },
+      ]);
+      await expect(
+        pullGitHubSyncChanges(
+          {
+            expectedRemoteCommitSha: REMOTE_SHA,
+            confirmPull: true,
+            selectedPaths: ['link.txt'],
+          },
+          {
+            actorEmail: 'pclpedroso@gmail.com',
+            rootDir: dir,
+            env: devEnv,
+            fetchImpl: symlinkFetch as unknown as typeof fetch,
+          },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(await fs.readFile(outsideFile, 'utf8')).toBe('outside\n');
+    } finally {
+      await fs.rm(outsideFile, { force: true });
+    }
+  });
+});
+

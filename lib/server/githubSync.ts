@@ -10,6 +10,9 @@ import type {
   GitHubPublishCounts,
   GitHubPublishRequest,
   GitHubPublishResponse,
+  GitHubPullCounts,
+  GitHubPullRequest,
+  GitHubPullResponse,
   GitHubSyncDiffResponse,
   GitHubSyncStatusResponse,
   LocalVersionAnchor,
@@ -55,6 +58,12 @@ const IGNORED_EXACT_FILES = new Set([
   '.ds_store',
   'draft_firestore.rules',
   'tsconfig.tsbuildinfo',
+]);
+
+const PULL_PROTECTED_EXACT_FILES = new Set([
+  'firebase-applet-config.json',
+  'firebase_applet_config.xml',
+  'version.json',
 ]);
 
 const REPO_NAME_REGEX = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -223,6 +232,14 @@ export function isIgnoredRepoPath(relPath: string): boolean {
   }
 
   return false;
+}
+
+export function isPullProtectedRepoPath(relPath: string): boolean {
+  const normalized = relPath
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .toLowerCase();
+  return PULL_PROTECTED_EXACT_FILES.has(normalized);
 }
 
 export interface LocalScannedFile {
@@ -484,10 +501,11 @@ interface RemoteHeadInfo {
 async function fetchRemoteBaseHead(
   config: GitHubSyncRuntimeConfig,
   fetchImpl: typeof fetch,
+  branch: string = config.baseBranch,
 ): Promise<RemoteHeadInfo> {
   const data = await githubApiRequest<GitHubBranchApiResponse>(
     `/repos/${config.owner}/${config.repo}/branches/${encodeURIComponent(
-      config.baseBranch,
+      branch,
     )}`,
     {
       method: 'GET',
@@ -622,13 +640,20 @@ async function computeInternalDiff(
   rootDir: string,
   config: GitHubSyncRuntimeConfig,
   fetchImpl: typeof fetch,
+  targetBranch: string = config.baseBranch,
 ): Promise<InternalDiffComputation> {
   if (config.configError) {
     throw new GitHubSyncHttpError(400, config.configError);
   }
+  if (!isValidGitBranchName(targetBranch)) {
+    throw new GitHubSyncHttpError(
+      400,
+      `Nome de branch inválido: "${targetBranch}".`,
+    );
+  }
 
   const [headInfo, localScan] = await Promise.all([
-    fetchRemoteBaseHead(config, fetchImpl),
+    fetchRemoteBaseHead(config, fetchImpl, targetBranch),
     scanLocalWorkspace(rootDir),
   ]);
 
@@ -717,13 +742,16 @@ export async function computeGitHubSyncDiff(options: {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   now?: Date;
+  branch?: string;
 } = {}): Promise<GitHubSyncDiffResponse> {
   const rootDir = options.rootDir ?? process.cwd();
   const fetchImpl = options.fetchImpl ?? fetch;
   const config = getGitHubSyncRuntimeConfig(options.env);
+  const targetBranch =
+    (options.branch ?? config.baseBranch).trim() || config.baseBranch;
 
   const [diff, openPullRequests] = await Promise.all([
-    computeInternalDiff(rootDir, config, fetchImpl),
+    computeInternalDiff(rootDir, config, fetchImpl, targetBranch),
     config.configError
       ? Promise.resolve([])
       : fetchOpenPullRequests(config, fetchImpl).catch(() => []),
@@ -755,7 +783,7 @@ export async function computeGitHubSyncDiff(options: {
   return {
     ok: true,
     repoFullName: config.repoFullName,
-    baseBranch: config.baseBranch,
+    baseBranch: targetBranch,
     baseCommit: diff.baseCommit,
     added: diff.added,
     modified: diff.modified,
@@ -1152,5 +1180,343 @@ export async function publishGitHubSyncChanges(
     shortCommitSha: createdCommit.sha.slice(0, 7),
     commitUrl: `https://github.com/${config.repoFullName}/commit/${createdCommit.sha}`,
     counts,
+  };
+}
+
+interface GitHubBlobApiResponse {
+  sha: string;
+  size: number;
+  encoding: string;
+  content: string;
+}
+
+const DEPENDENCY_MANIFEST_FILES = new Set([
+  'package.json',
+  'bun.lock',
+  'bun.lockb',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+]);
+
+const FIREBASE_RULES_PATHS = new Set([
+  'firestore.rules',
+  'firestore.indexes.json',
+  'storage.rules',
+]);
+
+function needsServerRestartForPath(relPath: string): boolean {
+  const lower = relPath.toLowerCase();
+  if (DEPENDENCY_MANIFEST_FILES.has(lower)) return true;
+  if (lower === 'tsconfig.json' || lower.startsWith('next.config.')) return true;
+  return /\.(ts|tsx|js|jsx|mjs|cjs)$/i.test(lower);
+}
+
+export async function pullGitHubSyncChanges(
+  input: GitHubPullRequest,
+  options: {
+    actorEmail: string;
+    rootDir?: string;
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<GitHubPullResponse> {
+  const rootDir = path.resolve(options.rootDir ?? process.cwd());
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const config = getGitHubSyncRuntimeConfig(options.env);
+
+  if (config.configError) {
+    throw new GitHubSyncHttpError(400, config.configError);
+  }
+  if (config.environment === 'production') {
+    throw new GitHubSyncHttpError(
+      403,
+      'Baixar alterações do GitHub é permitido apenas em ambiente de desenvolvimento.',
+    );
+  }
+  if (input.confirmPull !== true) {
+    throw new GitHubSyncHttpError(
+      400,
+      'Confirmação explícita obrigatória antes de aplicar alterações do GitHub no workspace.',
+    );
+  }
+  if (
+    !input.expectedRemoteCommitSha ||
+    !/^[a-f0-9]{40}$/i.test(input.expectedRemoteCommitSha)
+  ) {
+    throw new GitHubSyncHttpError(
+      400,
+      'expectedRemoteCommitSha é obrigatório para confirmar a versão remota.',
+    );
+  }
+
+  const targetBranch =
+    (input.branch ?? config.baseBranch).trim() || config.baseBranch;
+  if (!isValidGitBranchName(targetBranch)) {
+    throw new GitHubSyncHttpError(
+      400,
+      `Nome de branch inválido: "${targetBranch}".`,
+    );
+  }
+
+  if (!Array.isArray(input.selectedPaths) || input.selectedPaths.length === 0) {
+    throw new GitHubSyncHttpError(
+      400,
+      'Selecione ao menos 1 arquivo válido para baixar ou sincronizar.',
+    );
+  }
+  if (input.selectedPaths.length > GITHUB_SYNC_MAX_PUBLISH_FILES) {
+    throw new GitHubSyncHttpError(
+      400,
+      `Limite máximo de ${GITHUB_SYNC_MAX_PUBLISH_FILES} arquivos por sincronização excedido.`,
+    );
+  }
+
+  const selectedSet = new Set<string>();
+  for (const rawPath of input.selectedPaths) {
+    if (
+      !isSafeRelativeRepoPath(rawPath, rootDir) ||
+      isIgnoredRepoPath(rawPath) ||
+      isPullProtectedRepoPath(rawPath)
+    ) {
+      throw new GitHubSyncHttpError(
+        400,
+        `Caminho inválido ou protegido contra sobrescrita: "${String(rawPath)}".`,
+      );
+    }
+    selectedSet.add(rawPath);
+  }
+
+  const [headInfo, localScan] = await Promise.all([
+    fetchRemoteBaseHead(config, fetchImpl, targetBranch),
+    scanLocalWorkspace(rootDir),
+  ]);
+
+  if (
+    input.expectedRemoteCommitSha.toLowerCase() !==
+    headInfo.commit.sha.toLowerCase()
+  ) {
+    throw new GitHubSyncHttpError(
+      409,
+      'A branch remota avançou no GitHub desde a última comparação. Refaça a comparação antes de baixar.',
+    );
+  }
+
+  const treeRes = await githubApiRequest<GitHubTreeApiResponse>(
+    `/repos/${config.owner}/${config.repo}/git/trees/${encodeURIComponent(
+      headInfo.treeSha,
+    )}?recursive=1`,
+    {
+      method: 'GET',
+      token: config.token || undefined,
+      fetchImpl,
+    },
+  );
+
+  if (treeRes.truncated) {
+    throw new GitHubSyncHttpError(
+      400,
+      'A árvore de arquivos do repositório remoto excedeu o limite da API do GitHub (truncated=true).',
+    );
+  }
+
+  const remoteBlobs = new Map<string, { sha: string; size: number }>();
+  let remoteHasVersionAnchor = false;
+  for (const item of treeRes.tree ?? []) {
+    if (item.type !== 'blob') continue;
+    if (item.path === 'VERSION.json') {
+      remoteHasVersionAnchor = true;
+    }
+    if (!isSafeRelativeRepoPath(item.path, rootDir)) continue;
+    if (isIgnoredRepoPath(item.path) || isPullProtectedRepoPath(item.path)) {
+      continue;
+    }
+    remoteBlobs.set(item.path, { sha: item.sha, size: item.size ?? 0 });
+  }
+
+  const toDownload: Array<{
+    path: string;
+    remoteSha: string;
+    existedLocally: boolean;
+  }> = [];
+  const toDelete: string[] = [];
+
+  for (const relPath of selectedSet) {
+    const remote = remoteBlobs.get(relPath);
+    const local = localScan.files.get(relPath);
+    if (remote) {
+      if (remote.size > GITHUB_SYNC_MAX_FILE_BYTES) {
+        throw new GitHubSyncHttpError(
+          400,
+          `O arquivo remoto "${relPath}" excede o limite de 4 MiB.`,
+        );
+      }
+      if (!local || local.sha1 !== remote.sha) {
+        toDownload.push({
+          path: relPath,
+          remoteSha: remote.sha,
+          existedLocally: Boolean(local),
+        });
+      }
+    } else if (local) {
+      toDelete.push(relPath);
+    }
+  }
+
+  if (toDownload.length + toDelete.length === 0) {
+    throw new GitHubSyncHttpError(
+      400,
+      'Nenhum dos arquivos selecionados possui alterações pendentes para aplicar.',
+    );
+  }
+
+  // Stage all remote blobs in memory first with SHA-1 integrity verification
+  const downloadedFiles = await runWithConcurrency(
+    toDownload,
+    GITHUB_SYNC_BLOB_CONCURRENCY,
+    async (item) => {
+      const blob = await githubApiRequest<GitHubBlobApiResponse>(
+        `/repos/${config.owner}/${config.repo}/git/blobs/${encodeURIComponent(
+          item.remoteSha,
+        )}`,
+        {
+          method: 'GET',
+          token: config.token || undefined,
+          fetchImpl,
+        },
+      );
+      if (blob.encoding !== 'base64' || typeof blob.content !== 'string') {
+        throw new GitHubSyncHttpError(
+          502,
+          `Codificação inesperada ao baixar "${item.path}" do GitHub.`,
+        );
+      }
+      const buf = Buffer.from(blob.content.replace(/\s+/g, ''), 'base64');
+      if (buf.length > GITHUB_SYNC_MAX_FILE_BYTES) {
+        throw new GitHubSyncHttpError(
+          400,
+          `O arquivo "${item.path}" excede o limite de 4 MiB.`,
+        );
+      }
+      if (computeGitBlobSha1(buf) !== item.remoteSha) {
+        throw new GitHubSyncHttpError(
+          502,
+          `Falha de integridade SHA-1 ao baixar "${item.path}".`,
+        );
+      }
+      return {
+        ...item,
+        buf,
+      };
+    },
+  );
+
+  const realRoot = await fs.realpath(rootDir);
+  const counts: GitHubPullCounts = { created: 0, updated: 0, deleted: 0 };
+  const appliedPaths: string[] = [];
+
+  for (const file of downloadedFiles) {
+    const absTarget = path.resolve(rootDir, file.path);
+    if (!absTarget.startsWith(`${rootDir}${path.sep}`)) {
+      throw new GitHubSyncHttpError(400, `Caminho fora do workspace: "${file.path}".`);
+    }
+    const parentDir = path.dirname(absTarget);
+    await fs.mkdir(parentDir, { recursive: true });
+    const realParent = await fs.realpath(parentDir);
+    if (
+      realParent !== realRoot &&
+      !realParent.startsWith(`${realRoot}${path.sep}`)
+    ) {
+      throw new GitHubSyncHttpError(
+        400,
+        `Diretório destino inválido (link simbólico externo): "${file.path}".`,
+      );
+    }
+    try {
+      const st = await fs.lstat(absTarget);
+      if (st.isSymbolicLink() || st.isDirectory()) {
+        throw new GitHubSyncHttpError(
+          400,
+          `Destino protegido (symlink ou diretório): "${file.path}".`,
+        );
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+
+    await fs.writeFile(absTarget, file.buf);
+    if (file.existedLocally) counts.updated += 1;
+    else counts.created += 1;
+    appliedPaths.push(file.path);
+  }
+
+  for (const relPath of toDelete) {
+    const absTarget = path.resolve(rootDir, relPath);
+    if (!absTarget.startsWith(`${rootDir}${path.sep}`)) {
+      throw new GitHubSyncHttpError(400, `Caminho fora do workspace: "${relPath}".`);
+    }
+    const st = await fs.lstat(absTarget);
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new GitHubSyncHttpError(
+        400,
+        `Arquivo local inválido para remoção: "${relPath}".`,
+      );
+    }
+    const realParent = await fs.realpath(path.dirname(absTarget));
+    if (
+      realParent !== realRoot &&
+      !realParent.startsWith(`${realRoot}${path.sep}`)
+    ) {
+      throw new GitHubSyncHttpError(
+        400,
+        `Diretório inválido para remoção: "${relPath}".`,
+      );
+    }
+    await fs.unlink(absTarget);
+    counts.deleted += 1;
+    appliedPaths.push(relPath);
+  }
+
+  const localHasVersionAnchor = (await readLocalVersionAnchor(rootDir)) !== null;
+  if (localHasVersionAnchor || remoteHasVersionAnchor) {
+    const nextAnchor: LocalVersionAnchor = {
+      repository: config.repoFullName,
+      branch: targetBranch,
+      commitHash: headInfo.commit.sha,
+      shortHash: headInfo.commit.shortSha,
+      commitDateIso: headInfo.commit.dateIso,
+      commitMessage: headInfo.commit.message,
+      syncedAtIso: new Date().toISOString(),
+      syncSource: `github_pull:${options.actorEmail}`,
+    };
+    await fs.writeFile(
+      path.join(rootDir, 'VERSION.json'),
+      `${JSON.stringify(nextAnchor, null, 2)}\n`,
+      'utf8',
+    );
+  }
+
+  appliedPaths.sort((a, b) => a.localeCompare(b));
+
+  const requiresInstall = appliedPaths.some((p) =>
+    DEPENDENCY_MANIFEST_FILES.has(p.toLowerCase()),
+  );
+  const requiresRestart = appliedPaths.some((p) => needsServerRestartForPath(p));
+  const hasFirebaseRulesChanges = appliedPaths.some((p) =>
+    FIREBASE_RULES_PATHS.has(p.toLowerCase()),
+  );
+
+  return {
+    ok: true,
+    branch: targetBranch,
+    commitSha: headInfo.commit.sha,
+    shortCommitSha: headInfo.commit.shortSha,
+    counts,
+    appliedPaths,
+    requiresInstall,
+    requiresRestart,
+    hasFirebaseRulesChanges,
   };
 }

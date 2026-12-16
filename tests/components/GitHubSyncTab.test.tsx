@@ -321,4 +321,153 @@ describe('GitHubSyncTab', () => {
       screen.queryByText('components/GitHubSyncTab.tsx'),
     ).not.toBeInTheDocument();
   });
+
+  it('supports comparing a custom branch and pulling changes with local-only and firebase config protections', async () => {
+    const user = userEvent.setup();
+    let capturedPullBody: Record<string, unknown> | null = null;
+
+    const diffWithProtected = makeDiff({
+      baseBranch: 'feat/analyser-print-import',
+      added: [
+        {
+          path: 'local-only-draft.ts',
+          status: 'added',
+          sizeBytes: 120,
+          localSha1: 'a'.repeat(40),
+        },
+      ],
+      modified: [
+        {
+          path: 'firebase-applet-config.json',
+          status: 'modified',
+          sizeBytes: 300,
+          localSha1: 'b'.repeat(40),
+          remoteSha1: 'c'.repeat(40),
+        },
+        {
+          path: 'package.json',
+          status: 'modified',
+          sizeBytes: 900,
+          localSha1: 'd'.repeat(40),
+          remoteSha1: 'e'.repeat(40),
+        },
+      ],
+      deleted: [
+        {
+          path: 'components/NewFeature.tsx',
+          status: 'deleted',
+          sizeBytes: 1500,
+          remoteSha1: 'f'.repeat(40),
+        },
+      ],
+    });
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(JSON.stringify(makeStatus()), { status: 200 });
+      }
+      if (url === '/api/github-sync/diff?branch=feat%2Fanalyser-print-import') {
+        return new Response(JSON.stringify(diffWithProtected), { status: 200 });
+      }
+      if (url === '/api/github-sync/pull' && init?.method === 'POST') {
+        capturedPullBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            branch: 'feat/analyser-print-import',
+            commitSha: HEAD_SHA,
+            shortCommitSha: '1111111',
+            counts: { created: 1, updated: 1, deleted: 0 },
+            appliedPaths: ['components/NewFeature.tsx', 'package.json'],
+            requiresInstall: true,
+            requiresRestart: true,
+            hasFirebaseRulesChanges: false,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+
+    const branchInput = await screen.findByLabelText('Branch remota para comparação');
+    await user.type(branchInput, 'feat/analyser-print-import');
+
+    const compareBtn = screen.getByRole('button', {
+      name: /Comparar com feat\/analyser-print-import/i,
+    });
+    await user.click(compareBtn);
+
+    expect(
+      await screen.findByText('components/NewFeature.tsx'),
+    ).toBeInTheDocument();
+
+    // Switch to Pull mode
+    await user.click(screen.getByRole('button', { name: /Baixar do GitHub/i }));
+
+    // Local-only file should be unchecked by default; protected file should be disabled
+    const checkboxes = screen.getAllByRole('checkbox');
+    const findCheckboxForPath = (labelPart: string) =>
+      checkboxes.find((cb) => cb.closest('label')?.textContent?.includes(labelPart)) as
+        | HTMLInputElement
+        | undefined;
+
+    const newFeatureCb = findCheckboxForPath('components/NewFeature.tsx');
+    const pkgCb = findCheckboxForPath('package.json');
+    const localOnlyCb = findCheckboxForPath('local-only-draft.ts');
+    const firebaseCfgCb = findCheckboxForPath('firebase-applet-config.json');
+
+    expect(newFeatureCb?.checked).toBe(true);
+    expect(pkgCb?.checked).toBe(true);
+    expect(localOnlyCb?.checked).toBe(false);
+    expect(firebaseCfgCb?.disabled).toBe(true);
+    expect(firebaseCfgCb?.checked).toBe(false);
+    expect(screen.getByText('Protegido')).toBeInTheDocument();
+    expect(screen.getByText(/Dependências selecionadas:/i)).toBeInTheDocument();
+
+    // Clicking "Marcar visíveis" keeps firebase-applet-config.json unselected
+    await user.click(screen.getByRole('button', { name: /Marcar visíveis/i }));
+    expect(firebaseCfgCb?.checked).toBe(false);
+
+    // Uncheck local-only file again so we don't delete it
+    if (localOnlyCb?.checked) {
+      await user.click(localOnlyCb);
+    }
+
+    const pullBtn = screen.getByRole('button', {
+      name: /Baixar para o Workspace \(2 arquivo\(s\)\)/i,
+    }) as HTMLButtonElement;
+    expect(pullBtn.disabled).toBe(true);
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /Confirmo que revisei os 2 arquivo\(s\)/i,
+      }),
+    );
+    expect(pullBtn.disabled).toBe(false);
+
+    await user.click(pullBtn);
+
+    expect(
+      await screen.findByText(
+        /Workspace atualizado a partir de feat\/analyser-print-import!/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Dependências alteradas/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/reinicie o servidor de desenvolvimento/i),
+    ).toBeInTheDocument();
+
+    expect(capturedPullBody).toEqual({
+      branch: 'feat/analyser-print-import',
+      selectedPaths: ['components/NewFeature.tsx', 'package.json'],
+      expectedRemoteCommitSha: HEAD_SHA,
+      confirmPull: true,
+    });
+  });
 });
+

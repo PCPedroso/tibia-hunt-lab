@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   FileCode2,
   FileMinus2,
@@ -29,7 +30,9 @@ import type {
   GitHubDiffEntry,
   GitHubDiffFileStatus,
   GitHubPublishResponse,
+  GitHubPullResponse,
   GitHubSyncDiffResponse,
+  GitHubSyncDirection,
   GitHubSyncMode,
   GitHubSyncStatusResponse,
 } from '@/lib/githubSyncTypes';
@@ -55,6 +58,25 @@ const FIREBASE_CHECKLIST_FILES = new Set([
   'firestore.indexes.json',
   'firebase-blueprint.json',
 ]);
+
+const PULL_PROTECTED_FILES = new Set([
+  'firebase-applet-config.json',
+  'firebase_applet_config.xml',
+  'version.json',
+]);
+
+const DEPENDENCY_MANIFEST_FILES = new Set([
+  'package.json',
+  'bun.lock',
+  'bun.lockb',
+  'package-lock.json',
+]);
+
+function isPullProtectedPath(relPath: string): boolean {
+  return PULL_PROTECTED_FILES.has(
+    relPath.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase(),
+  );
+}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -101,11 +123,14 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
   const [diff, setDiff] = useState<GitHubSyncDiffResponse | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
+  const [targetBranchInput, setTargetBranchInput] = useState('');
 
   const [filterStatus, setFilterStatus] = useState<DiffFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
 
+  const [syncDirection, setSyncDirection] =
+    useState<GitHubSyncDirection>('push');
   const [publishMode, setPublishMode] = useState<GitHubSyncMode>('pr');
   const [commitMessage, setCommitMessage] = useState('');
   const [prTitle, setPrTitle] = useState('');
@@ -118,6 +143,11 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishSuccess, setPublishSuccess] =
     useState<GitHubPublishResponse | null>(null);
+
+  const [confirmPull, setConfirmPull] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const [pullError, setPullError] = useState<string | null>(null);
+  const [pullSuccess, setPullSuccess] = useState<GitHubPullResponse | null>(null);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -233,6 +263,25 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
     [selectedPaths],
   );
 
+  const hasSelectedDependencyManifest = useMemo(
+    () =>
+      selectedPaths.some((p) => DEPENDENCY_MANIFEST_FILES.has(p.toLowerCase())),
+    [selectedPaths],
+  );
+
+  const pullSelectedSummary = useMemo(() => {
+    let created = 0;
+    let updated = 0;
+    let deletedLocal = 0;
+    for (const entry of selectedEntries) {
+      if (isPullProtectedPath(entry.path)) continue;
+      if (entry.status === 'deleted') created += 1;
+      else if (entry.status === 'modified') updated += 1;
+      else if (entry.status === 'added') deletedLocal += 1;
+    }
+    return { created, updated, deletedLocal };
+  }, [selectedEntries]);
+
   const versionAligned = useMemo(() => {
     if (!status?.localVersion || !status?.remoteHead) return null;
     return (
@@ -241,12 +290,29 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
     );
   }, [status]);
 
+  const defaultPullPaths = useCallback((d: GitHubSyncDiffResponse): string[] => {
+    // Em modo Pull, seleciona por padrão apenas novidades e atualizações vindas do GitHub,
+    // preservando arquivos locais não enviados e bloqueando arquivos protegidos do ambiente.
+    return [
+      ...d.deleted.map((f) => f.path),
+      ...d.modified.map((f) => f.path),
+    ].filter((p) => !isPullProtectedPath(p));
+  }, []);
+
   const handleCompareDiff = async () => {
     setDiffLoading(true);
     setDiffError(null);
     setPublishError(null);
+    setPullError(null);
     try {
-      const res = await fetchWithAdminToken('/api/github-sync/diff', {
+      const configuredBase = status?.baseBranch || 'main';
+      const customBranch = targetBranchInput.trim();
+      const diffUrl =
+        customBranch && customBranch !== configuredBase
+          ? `/api/github-sync/diff?branch=${encodeURIComponent(customBranch)}`
+          : '/api/github-sync/diff';
+
+      const res = await fetchWithAdminToken(diffUrl, {
         method: 'GET',
         cache: 'no-store',
       });
@@ -262,11 +328,14 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
       }
 
       setDiff(data);
-      const nextPaths = [
-        ...data.added.map((f) => f.path),
-        ...data.modified.map((f) => f.path),
-        ...data.deleted.map((f) => f.path),
-      ];
+      const nextPaths =
+        syncDirection === 'pull'
+          ? defaultPullPaths(data)
+          : [
+              ...data.added.map((f) => f.path),
+              ...data.modified.map((f) => f.path),
+              ...data.deleted.map((f) => f.path),
+            ];
       setSelectedPaths(nextPaths);
       setCommitMessage(data.suggestion.commitMessage);
       setPrTitle(data.suggestion.prTitle);
@@ -274,6 +343,7 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
       setBranchName(data.suggestion.branchName);
       setPrDescription(data.suggestion.prDescription);
       setConfirmDirectPush(false);
+      setConfirmPull(false);
     } catch {
       setDiffError('Falha de comunicação ao comparar arquivos com o GitHub.');
     } finally {
@@ -281,7 +351,26 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
     }
   };
 
+  const handleChangeDirection = (nextDirection: GitHubSyncDirection) => {
+    setSyncDirection(nextDirection);
+    setPublishError(null);
+    setPullError(null);
+    setConfirmDirectPush(false);
+    setConfirmPull(false);
+    if (!diff) return;
+    if (nextDirection === 'pull') {
+      setSelectedPaths(defaultPullPaths(diff));
+    } else {
+      setSelectedPaths([
+        ...diff.added.map((f) => f.path),
+        ...diff.modified.map((f) => f.path),
+        ...diff.deleted.map((f) => f.path),
+      ]);
+    }
+  };
+
   const handleTogglePath = (filePath: string) => {
+    if (syncDirection === 'pull' && isPullProtectedPath(filePath)) return;
     setSelectedPaths((prev) =>
       prev.includes(filePath)
         ? prev.filter((p) => p !== filePath)
@@ -293,6 +382,9 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
     setSelectedPaths((prev) => {
       const next = new Set(prev);
       for (const entry of filteredEntries) {
+        if (syncDirection === 'pull' && isPullProtectedPath(entry.path)) {
+          continue;
+        }
         next.add(entry.path);
       }
       return Array.from(next);
@@ -402,6 +494,7 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
       }
 
       setPublishSuccess(data);
+      setPullSuccess(null);
       setConfirmDirectPush(false);
       if (data.mode === 'direct') {
         setDiff(null);
@@ -415,7 +508,72 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
     }
   };
 
+  const handlePull = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!diff || !status) return;
+
+    setPullError(null);
+    setPullSuccess(null);
+
+    if (status.environment === 'production') {
+      setPullError(
+        'Baixar alterações do GitHub é permitido apenas em ambiente de desenvolvimento.',
+      );
+      return;
+    }
+
+    const safeSelected = selectedPaths.filter((p) => !isPullProtectedPath(p));
+    if (safeSelected.length === 0) {
+      setPullError('Selecione ao menos 1 arquivo válido para baixar.');
+      return;
+    }
+
+    if (!confirmPull) {
+      setPullError(
+        'Marque a caixa de confirmação explícita antes de aplicar alterações no workspace.',
+      );
+      return;
+    }
+
+    setPulling(true);
+    try {
+      const res = await fetchWithAdminToken('/api/github-sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branch: diff.baseBranch,
+          selectedPaths: safeSelected,
+          expectedRemoteCommitSha: diff.baseCommit.sha,
+          confirmPull: true,
+        }),
+      });
+
+      const data = await parseJsonSafe<
+        GitHubPullResponse & { error?: string }
+      >(res);
+
+      if (!res.ok || !data || !data.ok) {
+        setPullError(
+          data?.error ?? 'Não foi possível baixar as alterações do GitHub.',
+        );
+        return;
+      }
+
+      setPullSuccess(data);
+      setPublishSuccess(null);
+      setConfirmPull(false);
+      setDiff(null);
+      setSelectedPaths([]);
+      await loadStatus();
+    } catch {
+      setPullError('Erro de rede ao baixar alterações do GitHub.');
+    } finally {
+      setPulling(false);
+    }
+  };
+
   const baseBranch = status?.baseBranch || 'main';
+  const effectiveCompareBranch = targetBranchInput.trim() || baseBranch;
   const pullSnippet = `git fetch origin && git pull origin ${baseBranch}`;
   const validationSnippet = 'npm test && npm run lint && npm run build';
 
@@ -459,13 +617,28 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
             GitHub &amp; Sync Administrativo
           </h2>
           <p className="text-xs md:text-sm text-[var(--thl-text-muted)] max-w-3xl">
-            Compare o workspace atual com o repositório remoto e publique
-            alterações selecionadas via Pull Request ou push fast-forward sem
-            depender de binário <code className="font-mono">git</code> local.
+            Compare o workspace atual com o repositório remoto, envie alterações
+            via Pull Request / push fast-forward ou baixe atualizações do GitHub
+            para o workspace em desenvolvimento sem depender de <code className="font-mono">git</code> local.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="github-sync-compare-branch" className="sr-only">
+              Branch remota para comparação
+            </label>
+            <input
+              id="github-sync-compare-branch"
+              type="text"
+              value={targetBranchInput}
+              onChange={(e) => setTargetBranchInput(e.target.value)}
+              placeholder={baseBranch}
+              aria-label="Branch remota para comparação"
+              className="w-36 sm:w-44 min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] placeholder:text-[var(--thl-text-muted)] focus:outline-none focus:border-[var(--thl-accent)]"
+            />
+          </div>
+
           <button
             type="button"
             onClick={() => void loadStatus()}
@@ -494,7 +667,7 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
             <span>
               {diffLoading
                 ? 'Comparando...'
-                : `Comparar com ${baseBranch}`}
+                : `Comparar com ${effectiveCompareBranch}`}
             </span>
           </button>
         </div>
@@ -781,6 +954,47 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
         </div>
       )}
 
+      {pullSuccess && (
+        <div
+          role="status"
+          className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-4 space-y-2 text-xs md:text-sm text-emerald-200"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold flex items-center gap-2 text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                Workspace atualizado a partir de {pullSuccess.branch}!
+              </span>
+            </p>
+            <span className="font-mono text-xs text-emerald-300">
+              Commit {pullSuccess.shortCommitSha} · +{pullSuccess.counts.created} criados / ~
+              {pullSuccess.counts.updated} atualizados / -{pullSuccess.counts.deleted} removidos
+            </span>
+          </div>
+          {(pullSuccess.requiresRestart ||
+            pullSuccess.requiresInstall ||
+            pullSuccess.hasFirebaseRulesChanges) && (
+            <ul className="list-disc list-inside text-xs text-amber-200 space-y-0.5">
+              {pullSuccess.requiresInstall && (
+                <li>
+                  Dependências alteradas (<code className="font-mono">package.json</code> / lockfile): instale os pacotes antes de testar.
+                </li>
+              )}
+              {pullSuccess.requiresRestart && (
+                <li>
+                  Como o HMR fica desativado no preview, reinicie o servidor de desenvolvimento para carregar código/rotas atualizados.
+                </li>
+              )}
+              {pullSuccess.hasFirebaseRulesChanges && (
+                <li>
+                  Regras do Firebase atualizadas: valide e faça o deploy antes de publicar.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* Diff Comparator & Publish Form */}
       {diff && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -841,16 +1055,37 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
               <>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'all', label: `Todos (${allDiffEntries.length})` },
-                        { id: 'added', label: `Adicionados (${diff.added.length})` },
-                        {
-                          id: 'modified',
-                          label: `Modificados (${diff.modified.length})`,
-                        },
-                        { id: 'deleted', label: `Removidos (${diff.deleted.length})` },
-                      ] as const
+                    {(syncDirection === 'pull'
+                      ? ([
+                          { id: 'all', label: `Todos (${allDiffEntries.length})` },
+                          {
+                            id: 'deleted',
+                            label: `Baixar novos (${diff.deleted.length})`,
+                          },
+                          {
+                            id: 'modified',
+                            label: `Sobrescrever (${diff.modified.length})`,
+                          },
+                          {
+                            id: 'added',
+                            label: `Apenas locais (${diff.added.length})`,
+                          },
+                        ] as const)
+                      : ([
+                          { id: 'all', label: `Todos (${allDiffEntries.length})` },
+                          {
+                            id: 'added',
+                            label: `Adicionados (${diff.added.length})`,
+                          },
+                          {
+                            id: 'modified',
+                            label: `Modificados (${diff.modified.length})`,
+                          },
+                          {
+                            id: 'deleted',
+                            label: `Removidos (${diff.deleted.length})`,
+                          },
+                        ] as const)
                     ).map((f) => (
                       <button
                         key={f.id}
@@ -907,37 +1142,73 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
                     </p>
                   ) : (
                     filteredEntries.map((entry) => {
-                      const checked = selectedPathSet.has(entry.path);
-                      const statusStyle =
-                        entry.status === 'added'
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : entry.status === 'deleted'
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-                      const statusTag =
-                        entry.status === 'added'
-                          ? '+'
-                          : entry.status === 'deleted'
-                            ? '-'
-                            : '~';
-                      const StatusIcon =
-                        entry.status === 'added'
-                          ? FilePlus2
-                          : entry.status === 'deleted'
-                            ? FileMinus2
-                            : FileCode2;
+                      const pullProtected =
+                        syncDirection === 'pull' && isPullProtectedPath(entry.path);
+                      const checked =
+                        !pullProtected && selectedPathSet.has(entry.path);
+                      const isPullCreate =
+                        syncDirection === 'pull' && entry.status === 'deleted';
+                      const isPullRemoveLocal =
+                        syncDirection === 'pull' && entry.status === 'added';
+
+                      const statusStyle = pullProtected
+                        ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
+                        : syncDirection === 'pull'
+                          ? isPullCreate
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : isPullRemoveLocal
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          : entry.status === 'added'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : entry.status === 'deleted'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+                      const statusTag = pullProtected
+                        ? 'Protegido'
+                        : syncDirection === 'pull'
+                          ? isPullCreate
+                            ? '+ Baixar'
+                            : isPullRemoveLocal
+                              ? '- Apagar local'
+                              : '~ Sobrescrever'
+                          : entry.status === 'added'
+                            ? '+'
+                            : entry.status === 'deleted'
+                              ? '-'
+                              : '~';
+
+                      const StatusIcon = pullProtected
+                        ? Lock
+                        : syncDirection === 'pull'
+                          ? isPullCreate
+                            ? Download
+                            : isPullRemoveLocal
+                              ? FileMinus2
+                              : FileCode2
+                          : entry.status === 'added'
+                            ? FilePlus2
+                            : entry.status === 'deleted'
+                              ? FileMinus2
+                              : FileCode2;
 
                       return (
                         <label
                           key={entry.path}
-                          className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs hover:bg-[var(--thl-card)]/60 cursor-pointer"
+                          className={`flex items-center justify-between gap-3 px-3 py-2.5 text-xs ${
+                            pullProtected
+                              ? 'opacity-65 cursor-not-allowed'
+                              : 'hover:bg-[var(--thl-card)]/60 cursor-pointer'
+                          }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
                             <input
                               type="checkbox"
                               checked={checked}
+                              disabled={pullProtected}
                               onChange={() => handleTogglePath(entry.path)}
-                              className="w-4 h-4 rounded accent-[var(--thl-accent)] shrink-0"
+                              className="w-4 h-4 rounded accent-[var(--thl-accent)] shrink-0 disabled:cursor-not-allowed"
                             />
                             <span
                               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold shrink-0 ${statusStyle}`}
@@ -961,59 +1232,225 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
             )}
           </section>
 
-          {/* Right: Publish Form */}
+          {/* Right: Publish / Pull Form */}
           <section className="xl:col-span-5 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-base font-semibold text-[var(--thl-text)]">
-                Publicar alterações
-              </h3>
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]">
               <button
                 type="button"
-                onClick={handleRegenerateSuggestion}
-                disabled={selectedEntries.length === 0}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-semibold text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
+                onClick={() => handleChangeDirection('push')}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                  syncDirection === 'push'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-                <span>Regerar pelos marcados</span>
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Enviar (Push / PR)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeDirection('pull')}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                  syncDirection === 'pull'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Baixar do GitHub</span>
               </button>
             </div>
 
-            <form onSubmit={(e) => void handlePublish(e)} className="space-y-4">
-              {/* Mode Selector */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPublishMode('pr');
-                    setConfirmDirectPush(false);
-                  }}
-                  className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                    publishMode === 'pr'
-                      ? 'bg-[var(--thl-accent-soft)] border-[var(--thl-accent)] text-[var(--thl-text)]'
-                      : 'bg-[var(--thl-bg)] border-[var(--thl-border)] text-[var(--thl-text-muted)]'
-                  }`}
-                >
-                  <div className="font-semibold">Nova branch + PR</div>
-                  <div className="text-[11px] opacity-80">
-                    Recomendado · revisão segura
+            {syncDirection === 'pull' ? (
+              <form onSubmit={(e) => void handlePull(e)} className="space-y-4">
+                <div className="space-y-1">
+                  <h3 className="font-display text-base font-semibold text-[var(--thl-text)]">
+                    Aplicar alterações de{' '}
+                    <code className="font-mono text-[var(--thl-accent)]">
+                      {diff.baseBranch}
+                    </code>{' '}
+                    no workspace
+                  </h3>
+                  <p className="text-xs text-[var(--thl-text-muted)]">
+                    Baixa arquivos novos e atualizados direto pela API do GitHub
+                    (inclusive imagens/binários com verificação SHA-1). Arquivos
+                    exclusivos do workspace ficam desmarcados por padrão e{' '}
+                    <code className="font-mono">firebase-applet-config.json</code>{' '}
+                    é sempre preservado.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-2.5">
+                    <div className="font-mono text-sm font-bold text-emerald-300">
+                      +{pullSelectedSummary.created}
+                    </div>
+                    <div className="text-[11px] text-[var(--thl-text-muted)]">
+                      Criar
+                    </div>
                   </div>
-                </button>
+                  <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-2.5">
+                    <div className="font-mono text-sm font-bold text-amber-300">
+                      ~{pullSelectedSummary.updated}
+                    </div>
+                    <div className="text-[11px] text-[var(--thl-text-muted)]">
+                      Sobrescrever
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-2.5">
+                    <div className="font-mono text-sm font-bold text-rose-300">
+                      -{pullSelectedSummary.deletedLocal}
+                    </div>
+                    <div className="text-[11px] text-[var(--thl-text-muted)]">
+                      Apagar local
+                    </div>
+                  </div>
+                </div>
+
+                {status?.environment === 'production' && (
+                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2.5 text-xs text-rose-200 flex items-start gap-2">
+                    <Lock className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Bloqueado em produção: o download para o workspace só é
+                      permitido no ambiente de desenvolvimento.
+                    </span>
+                  </div>
+                )}
+
+                {pullSelectedSummary.deletedLocal > 0 && (
+                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-200">
+                    <strong>Atenção:</strong> {pullSelectedSummary.deletedLocal}{' '}
+                    arquivo(s) que existem apenas no workspace local estão
+                    marcado(s) e serão apagados ao confirmar.
+                  </div>
+                )}
+
+                {hasSelectedDependencyManifest && (
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200">
+                    <strong>Dependências selecionadas:</strong> ao baixar{' '}
+                    <code className="font-mono">package.json</code> / lockfile,
+                    instale as dependências e reinicie o servidor em seguida.
+                  </div>
+                )}
+
+                {hasSelectedFirebaseRules && (
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200">
+                    <strong>Regras do Firebase selecionadas:</strong> valide{' '}
+                    <code className="font-mono">
+                      npx vitest run tests/firestore-rules-contract.test.ts
+                    </code>{' '}
+                    após baixar.
+                  </div>
+                )}
+
+                <label className="flex items-start gap-2 rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3 cursor-pointer text-[11px] text-[var(--thl-text)]">
+                  <input
+                    type="checkbox"
+                    checked={confirmPull}
+                    onChange={(e) => setConfirmPull(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded accent-[var(--thl-accent)] shrink-0"
+                  />
+                  <span>
+                    Confirmo que revisei os{' '}
+                    {pullSelectedSummary.created +
+                      pullSelectedSummary.updated +
+                      pullSelectedSummary.deletedLocal}{' '}
+                    arquivo(s) marcado(s) e desejo aplicar a versão{' '}
+                    <code className="font-mono">
+                      {diff.baseBranch}@{diff.baseCommit.shortSha}
+                    </code>{' '}
+                    no workspace local.
+                  </span>
+                </label>
+
+                {pullError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg bg-rose-500/10 border border-rose-500/40 px-3 py-2.5 flex items-center gap-2 text-xs text-rose-300"
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+                    <span>{pullError}</span>
+                  </div>
+                )}
 
                 <button
-                  type="button"
-                  onClick={() => setPublishMode('direct')}
-                  className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                    publishMode === 'direct'
-                      ? 'bg-amber-500/15 border-amber-400 text-amber-200'
-                      : 'bg-[var(--thl-bg)] border-[var(--thl-border)] text-[var(--thl-text-muted)]'
-                  }`}
+                  type="submit"
+                  disabled={
+                    pulling ||
+                    status?.environment === 'production' ||
+                    pullSelectedSummary.created +
+                      pullSelectedSummary.updated +
+                      pullSelectedSummary.deletedLocal ===
+                      0 ||
+                    !confirmPull
+                  }
+                  className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
                 >
-                  <div className="font-semibold">Push direto</div>
-                  <div className="text-[11px] opacity-80">
-                    Fast-forward em {baseBranch}
-                  </div>
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {pulling
+                      ? 'Baixando para o Workspace...'
+                      : `Baixar para o Workspace (${
+                          pullSelectedSummary.created +
+                          pullSelectedSummary.updated +
+                          pullSelectedSummary.deletedLocal
+                        } arquivo(s))`}
+                  </span>
                 </button>
-              </div>
+              </form>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-semibold text-[var(--thl-text)]">
+                    Publicar alterações
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleRegenerateSuggestion}
+                    disabled={selectedEntries.length === 0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-semibold text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                    <span>Regerar pelos marcados</span>
+                  </button>
+                </div>
+
+                <form onSubmit={(e) => void handlePublish(e)} className="space-y-4">
+                  {/* Mode Selector */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPublishMode('pr');
+                        setConfirmDirectPush(false);
+                      }}
+                      className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                        publishMode === 'pr'
+                          ? 'bg-[var(--thl-accent-soft)] border-[var(--thl-accent)] text-[var(--thl-text)]'
+                          : 'bg-[var(--thl-bg)] border-[var(--thl-border)] text-[var(--thl-text-muted)]'
+                      }`}
+                    >
+                      <div className="font-semibold">Nova branch + PR</div>
+                      <div className="text-[11px] opacity-80">
+                        Recomendado · revisão segura
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPublishMode('direct')}
+                      className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                        publishMode === 'direct'
+                          ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                          : 'bg-[var(--thl-bg)] border-[var(--thl-border)] text-[var(--thl-text-muted)]'
+                      }`}
+                    >
+                      <div className="font-semibold">Push direto</div>
+                      <div className="text-[11px] opacity-80">
+                        Fast-forward em {baseBranch}
+                      </div>
+                    </button>
+                  </div>
 
               {/* Contextual Change Alerts */}
               {hasSelectedChangelog && (
@@ -1199,6 +1636,8 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
                 </span>
               </button>
             </form>
+              </>
+            )}
           </section>
         </div>
       )}

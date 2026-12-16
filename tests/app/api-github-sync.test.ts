@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getGitHubSyncStatus: vi.fn(),
   computeGitHubSyncDiff: vi.fn(),
   publishGitHubSyncChanges: vi.fn(),
+  pullGitHubSyncChanges: vi.fn(),
 }));
 
 vi.mock('@/lib/server/firebaseAdminAuth', async () => {
@@ -28,6 +29,7 @@ vi.mock('@/lib/server/githubSync', async () => {
     getGitHubSyncStatus: mocks.getGitHubSyncStatus,
     computeGitHubSyncDiff: mocks.computeGitHubSyncDiff,
     publishGitHubSyncChanges: mocks.publishGitHubSyncChanges,
+    pullGitHubSyncChanges: mocks.pullGitHubSyncChanges,
   };
 });
 
@@ -36,6 +38,7 @@ import { GitHubSyncHttpError } from '@/lib/server/githubSync';
 import { GET as GET_STATUS } from '@/app/api/github-sync/status/route';
 import { GET as GET_DIFF } from '@/app/api/github-sync/diff/route';
 import { POST as POST_PUBLISH } from '@/app/api/github-sync/publish/route';
+import { POST as POST_PULL } from '@/app/api/github-sync/pull/route';
 
 describe('API /api/github-sync/*', () => {
   beforeEach(() => {
@@ -234,4 +237,119 @@ describe('API /api/github-sync/*', () => {
     );
     expect(res409.status).toBe(409);
   });
+
+  it('forwards optional branch query parameter on GET /api/github-sync/diff', async () => {
+    mocks.computeGitHubSyncDiff.mockResolvedValueOnce({
+      ok: true,
+      repoFullName: 'PCPedroso/tibia-hunt-lab',
+      baseBranch: 'feat/test',
+      baseCommit: {
+        sha: 'a'.repeat(40),
+        shortSha: 'aaaaaaa',
+        message: 'feat',
+        authorName: 'Pedro',
+        dateIso: '2026-12-16T00:00:00Z',
+        htmlUrl: 'https://github.com/PCPedroso/tibia-hunt-lab/commit/aaa',
+      },
+      added: [],
+      modified: [],
+      deleted: [],
+      unchangedCount: 5,
+      skippedOversized: [],
+      openPullRequests: [],
+      ignoredRules: [],
+      suggestion: {
+        commitMessage: 'chore(app): update 0 files',
+        prTitle: 'chore(app): update 0 files',
+        prDescription: '',
+        branchName: 'sync/app-2026-12-16-0000',
+        commitType: 'chore',
+        detectedScopes: [],
+        impactedAreas: [],
+        fromChangelog: false,
+        hasFirebaseChanges: false,
+      },
+    });
+
+    const resBranch = await GET_DIFF(
+      new NextRequest('http://localhost:3000/api/github-sync/diff?branch=feat%2Ftest', {
+        headers: { Authorization: 'Bearer token' },
+      }),
+    );
+    expect(resBranch.status).toBe(200);
+    expect(mocks.computeGitHubSyncDiff).toHaveBeenCalledWith({ branch: 'feat/test' });
+  });
+
+  it('validates auth, 64 KB limit, JSON syntax, and pull execution on POST /api/github-sync/pull', async () => {
+    mocks.verifyAdminRequest.mockRejectedValueOnce(
+      new AdminAuthError(403, 'Acesso restrito a administradores.'),
+    );
+    const res403 = await POST_PULL(
+      new NextRequest('http://localhost:3000/api/github-sync/pull', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    );
+    expect(res403.status).toBe(403);
+
+    const res413 = await POST_PULL(
+      new NextRequest('http://localhost:3000/api/github-sync/pull', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pad: 'x'.repeat(70 * 1024) }),
+      }),
+    );
+    expect(res413.status).toBe(413);
+    expect(mocks.pullGitHubSyncChanges).not.toHaveBeenCalled();
+
+    const res400 = await POST_PULL(
+      new NextRequest('http://localhost:3000/api/github-sync/pull', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token',
+          'Content-Type': 'application/json',
+        },
+        body: '{invalid json',
+      }),
+    );
+    expect(res400.status).toBe(400);
+
+    mocks.pullGitHubSyncChanges.mockResolvedValueOnce({
+      ok: true,
+      branch: 'main',
+      commitSha: 'a'.repeat(40),
+      shortCommitSha: 'aaaaaaa',
+      counts: { created: 1, updated: 0, deleted: 0 },
+      appliedPaths: ['components/Foo.tsx'],
+      requiresInstall: false,
+      requiresRestart: true,
+      hasFirebaseRulesChanges: false,
+    });
+
+    const resOk = await POST_PULL(
+      new NextRequest('http://localhost:3000/api/github-sync/pull', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          branch: 'main',
+          selectedPaths: ['components/Foo.tsx'],
+          expectedRemoteCommitSha: 'a'.repeat(40),
+          confirmPull: true,
+        }),
+      }),
+    );
+    expect(resOk.status).toBe(200);
+    expect(mocks.pullGitHubSyncChanges).toHaveBeenCalledWith(
+      expect.objectContaining({ branch: 'main', confirmPull: true }),
+      { actorEmail: 'pclpedroso@gmail.com' },
+    );
+    expect(resOk.headers.get('cache-control')).toBe('no-store');
+  });
 });
+
