@@ -207,6 +207,12 @@ export function FileDiffModal({
           </div>
         ) : null}
 
+        {data && data.eolOnlyDiff ? (
+          <div className="border-b border-[var(--gs-border,#1f2430)] bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-4 py-2 text-xs text-[var(--gs-warn,#fbbf24)]">
+            Diferença apenas de fim de linha (CRLF vs LF). O conteúdo textual do arquivo é idêntico entre local e remoto.
+          </div>
+        ) : null}
+
         {data && data.policyNotes.length > 0 ? (
           <div className="border-b border-[var(--gs-border,#1f2430)] bg-[var(--gs-info-bg,rgba(59,130,246,0.14))] px-4 py-2 text-xs text-[var(--gs-text,#f1f3f9)]">
             <span className="font-medium text-[var(--gs-info,#60a5fa)]">Política aplicada:</span>{' '}

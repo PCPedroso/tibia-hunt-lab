@@ -82,6 +82,7 @@ describe('githubSync core helpers', () => {
     expect(isIgnoredRepoPath('certs/server.pem')).toBe(true);
     expect(isIgnoredRepoPath('certs/private.key')).toBe(true);
 
+    expect(isIgnoredRepoPath('.github-sync-anchor.json')).toBe(true);
     expect(isIgnoredRepoPath('app/page.tsx')).toBe(false);
     expect(isIgnoredRepoPath('firestore.rules')).toBe(false);
     expect(isIgnoredRepoPath('firebase-applet-config.json')).toBe(false);
@@ -147,6 +148,7 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
       Buffer.alloc(GITHUB_SYNC_MAX_FILE_BYTES + 10, 0x41),
     );
 
+    await fs.writeFile(path.join(dir, '.github-sync-anchor.json'), '{"commitHash":"x"}');
     const scan = await scanLocalWorkspace(dir);
     expect(Array.from(scan.files.keys()).sort()).toEqual([
       '.env.example',
@@ -157,7 +159,7 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
     ]);
   });
 
-  it('reads valid VERSION.json anchor and returns null on malformed file', async () => {
+  it('prefers .github-sync-anchor.json over legacy VERSION.json anchor and handles malformed files', async () => {
     const dir = await makeTempRepo();
     expect(await readLocalVersionAnchor(dir)).toBeNull();
 
@@ -169,14 +171,31 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
         commitHash: '1111111111111111111111111111111111111111',
         shortHash: '1111111',
         commitDateIso: '2026-12-01T00:00:00Z',
-        commitMessage: 'chore: initial anchor',
+        commitMessage: 'chore: legacy anchor',
       }),
     );
 
-    const parsed = await readLocalVersionAnchor(dir);
-    expect(parsed?.shortHash).toBe('1111111');
-    expect(parsed?.commitMessage).toBe('chore: initial anchor');
+    const legacyParsed = await readLocalVersionAnchor(dir);
+    expect(legacyParsed?.shortHash).toBe('1111111');
+    expect(legacyParsed?.commitMessage).toBe('chore: legacy anchor');
 
+    await fs.writeFile(
+      path.join(dir, '.github-sync-anchor.json'),
+      JSON.stringify({
+        repository: 'PCPedroso/tibia-hunt-lab',
+        branch: 'main',
+        commitHash: '2222222222222222222222222222222222222222',
+        shortHash: '2222222',
+        commitDateIso: '2026-12-02T00:00:00Z',
+        commitMessage: 'chore: decoupled anchor',
+      }),
+    );
+
+    const decoupledParsed = await readLocalVersionAnchor(dir);
+    expect(decoupledParsed?.shortHash).toBe('2222222');
+    expect(decoupledParsed?.commitMessage).toBe('chore: decoupled anchor');
+
+    await fs.writeFile(path.join(dir, '.github-sync-anchor.json'), '{bad json');
     await fs.writeFile(path.join(dir, 'VERSION.json'), '{bad json');
     expect(await readLocalVersionAnchor(dir)).toBeNull();
   });
@@ -521,10 +540,11 @@ describe('computeGitHubSyncDiff custom branch & pullGitHubSyncChanges', () => {
     });
   }
 
-  it('protects firebase-applet-config and VERSION.json from pull overwrites', () => {
+  it('protects firebase-applet-config and .github-sync-anchor.json from pull overwrites while allowing VERSION.json', () => {
     expect(isPullProtectedRepoPath('firebase-applet-config.json')).toBe(true);
     expect(isPullProtectedRepoPath('firebase_applet_config.xml')).toBe(true);
-    expect(isPullProtectedRepoPath('VERSION.json')).toBe(true);
+    expect(isPullProtectedRepoPath('.github-sync-anchor.json')).toBe(true);
+    expect(isPullProtectedRepoPath('VERSION.json')).toBe(false);
     expect(isPullProtectedRepoPath('components/GitHubSyncTab.tsx')).toBe(false);
   });
 
@@ -601,7 +621,9 @@ describe('computeGitHubSyncDiff custom branch & pullGitHubSyncChanges', () => {
       '{"local":true}\n',
     );
     await expect(fs.stat(path.join(dir, 'obsolete.ts'))).rejects.toThrow();
-    // Does not create VERSION.json unless repo tracks it
+    // Tracks decoupled .github-sync-anchor.json instead of creating VERSION.json
+    const updatedAnchor = await readLocalVersionAnchor(dir);
+    expect(updatedAnchor?.commitHash).toBe(REMOTE_SHA);
     await expect(fs.stat(path.join(dir, 'VERSION.json'))).rejects.toThrow();
   });
 

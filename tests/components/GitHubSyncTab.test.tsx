@@ -161,6 +161,7 @@ function makeDiff3Way(
 describe('GitHubSyncTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -795,5 +796,189 @@ describe('GitHubSyncTab', () => {
     await user.click(screen.getByRole('button', { name: 'Rodar Build Next.js' }));
     await user.click(await screen.findByRole('button', { name: /Cancelar/i }));
     expect(await screen.findByText(/Cancelado/)).toBeInTheDocument();
+  });
+
+  it('persists sync direction, separates preserved env & CRLF entries, shows merged-PR banner, and revalidates diff after pull', async () => {
+    const user = userEvent.setup();
+    let pulled = false;
+
+    const initialDiff = makeDiff3Way({
+      added: [],
+      deleted: [],
+      modified: [
+        {
+          path: 'app/remote-feature.ts',
+          status: 'modified',
+          relation: 'remote-only',
+          sizeBytes: 400,
+          localSha1: '1'.repeat(40),
+          remoteSha1: '2'.repeat(40),
+        },
+        {
+          path: 'app/eol-only.ts',
+          status: 'modified',
+          relation: 'local-only',
+          eolOnlyDiff: true,
+          sizeBytes: 180,
+          localSha1: '3'.repeat(40),
+          remoteSha1: '4'.repeat(40),
+        },
+        {
+          path: 'app/my-local-edit.ts',
+          status: 'modified',
+          relation: 'local-only',
+          sizeBytes: 220,
+          localSha1: '5'.repeat(40),
+          remoteSha1: '6'.repeat(40),
+        },
+        {
+          path: 'firebase-applet-config.json',
+          status: 'modified',
+          relation: 'local-only',
+          sizeBytes: 310,
+          localSha1: '7'.repeat(40),
+          remoteSha1: '8'.repeat(40),
+          policy: {
+            id: 'protect-local-firebase-config',
+            action: 'protect-pull',
+            label: 'Config local preservada',
+            envOnlyDiff: true,
+          },
+        },
+      ],
+      entries: undefined,
+    });
+    initialDiff.entries = [...initialDiff.modified].sort((a, b) => a.path.localeCompare(b.path));
+
+    const postPullDiff = makeDiff3Way({
+      added: [],
+      deleted: [],
+      modified: [
+        {
+          path: 'app/my-local-edit.ts',
+          status: 'modified',
+          relation: 'local-only',
+          sizeBytes: 220,
+          localSha1: '5'.repeat(40),
+          remoteSha1: '6'.repeat(40),
+        },
+        {
+          path: 'firebase-applet-config.json',
+          status: 'modified',
+          relation: 'local-only',
+          sizeBytes: 310,
+          localSha1: '7'.repeat(40),
+          remoteSha1: '8'.repeat(40),
+          policy: {
+            id: 'protect-local-firebase-config',
+            action: 'protect-pull',
+            label: 'Config local preservada',
+            envOnlyDiff: true,
+          },
+        },
+      ],
+      entries: undefined,
+    });
+    postPullDiff.entries = [...postPullDiff.modified];
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(
+          JSON.stringify(
+            makeStatus({
+              lastPrStatus: {
+                number: 42,
+                branchName: 'sync/prev',
+                url: 'https://github.com/PCPedroso/tibia-hunt-lab/pull/42',
+                state: 'merged',
+                mergedAtIso: '2026-12-16T09:00:00Z',
+                mergeCommitSha: HEAD_SHA,
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/diff') {
+        return new Response(
+          JSON.stringify(pulled ? postPullDiff : initialDiff),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/pull' && init?.method === 'POST') {
+        pulled = true;
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            branch: 'main',
+            commitSha: HEAD_SHA,
+            shortCommitSha: '1111111',
+            counts: { created: 0, updated: 1, deleted: 0 },
+            appliedPaths: ['app/remote-feature.ts'],
+            backupId: 'pull-20261217T090000Z-xyz',
+            requiresInstall: false,
+            requiresRestart: true,
+            hasFirebaseRulesChanges: false,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { unmount } = render(<GitHubSyncTab currentUser={makeUser()} />);
+
+    expect(
+      await screen.findByText(/Pull Request #42 foi mergeado em main/i),
+    ).toBeInTheDocument();
+
+    // Clicking "Verificar alinhamento" switches to Pull and runs diff preserving pull direction
+    await user.click(screen.getByRole('button', { name: /Verificar alinhamento/i }));
+    await screen.findByText('app/remote-feature.ts');
+
+    const findCb = (part: string) =>
+      screen
+        .getAllByRole('checkbox')
+        .find((cb) => cb.closest('label')?.textContent?.includes(part)) as HTMLInputElement;
+
+    // Preserved env file isolated into its own section, actionable counter excludes it (1/3 selecionados)
+    expect(screen.getByText('Arquivos de ambiente preservados (1)')).toBeInTheDocument();
+    expect(screen.getByText('Somente EOL (CRLF/LF)')).toBeInTheDocument();
+    expect(findCb('app/eol-only.ts').checked).toBe(false);
+    expect(findCb('app/remote-feature.ts').checked).toBe(true);
+    expect(findCb('firebase-applet-config.json').disabled).toBe(true);
+    expect(screen.getByText(/Container de desenvolvimento \(HMR desativado\)/i)).toBeInTheDocument();
+
+    // Re-running Comparar retains 'pull' direction
+    await user.click(screen.getByRole('button', { name: /Comparar com main/i }));
+    await screen.findByText('app/remote-feature.ts');
+    expect(screen.getByText(/Resumo do pull \(main\)/i)).toBeInTheDocument();
+
+    // Execute Pull and check post-Pull automatic diff revalidation + Ctrl+Shift+R + export buttons
+    await user.click(
+      screen.getByRole('checkbox', { name: /Confirmo que revisei os 1 arquivo\(s\)/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /Baixar para o Workspace \(1 arquivo\(s\)\)/i }),
+    );
+
+    expect(
+      await screen.findByText(/Workspace atualizado a partir de main!/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/alteração\(ões\) remota\(s\) pendente\(s\) para baixar/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/reinicie o servidor de desenvolvimento e faça um hard reload/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Baixar resumo \(\.json\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copiar caminhos/i })).toBeInTheDocument();
+    expect(screen.queryByText('app/remote-feature.ts')).not.toBeInTheDocument();
+    expect(screen.getByText('app/my-local-edit.ts')).toBeInTheDocument();
+
+    // Direction persists across remount in sessionStorage
+    unmount();
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
+    expect(await screen.findByText(/Resumo do pull \(main\)/i)).toBeInTheDocument();
   });
 });

@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Anchor,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   Eye,
@@ -22,6 +23,7 @@ import {
   Search,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Unlock,
 } from 'lucide-react';
 import { generateGitHubSyncSuggestion } from '../core/suggestion';
@@ -79,7 +81,6 @@ const FIREBASE_CHECKLIST_FILES = new Set([
 const DEFAULT_PULL_PROTECTED_FILES = new Set([
   'firebase-applet-config.json',
   'firebase_applet_config.xml',
-  'version.json',
 ]);
 
 const DEPENDENCY_MANIFEST_FILES = new Set([
@@ -122,10 +123,12 @@ function computeSafeDefaultSelection(
   const isThreeWay = diff.diffMode === '3-way';
 
   for (const entry of entries) {
+    if (isPullProtectedEntry(entry)) continue;
+    if (entry.eolOnlyDiff) continue;
+    if (entry.policy?.envOnlyDiff) continue;
     if (direction === 'push') {
       if (isForeignLock(entry, actorEmail)) continue;
       if (entry.policy?.action === 'manual-review') continue;
-      if (entry.policy?.envOnlyDiff) continue;
       if (isThreeWay) {
         if (entry.relation === 'local-only') {
           selected.add(entry.path);
@@ -137,8 +140,6 @@ function computeSafeDefaultSelection(
         }
       }
     } else {
-      if (isPullProtectedEntry(entry)) continue;
-      if (entry.policy?.envOnlyDiff) continue;
       if (isThreeWay) {
         if (entry.relation === 'remote-only' || entry.relation === 'auto-mergeable') {
           selected.add(entry.path);
@@ -212,7 +213,18 @@ export function GitHubSyncPanel({
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
 
-  const [direction, setDirection] = useState<SyncDirection>('push');
+  const directionStorageKey = `gs:sync-direction:${apiBaseUrl}`;
+  const [direction, setDirection] = useState<SyncDirection>(() => {
+    if (typeof window === 'undefined') return 'push';
+    try {
+      const saved = window.sessionStorage.getItem(`gs:sync-direction:${apiBaseUrl}`);
+      if (saved === 'push' || saved === 'pull') return saved;
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return 'push';
+  });
+  const directionRef = useRef<SyncDirection>(direction);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
@@ -235,6 +247,7 @@ export function GitHubSyncPanel({
   // Pull form state
   const [confirmPull, setConfirmPull] = useState(false);
   const [initializeAnchor, setInitializeAnchor] = useState(true);
+  const [copiedPullPaths, setCopiedPullPaths] = useState(false);
 
   // Submit & result states
   const [submitting, setSubmitting] = useState(false);
@@ -267,6 +280,10 @@ export function GitHubSyncPanel({
   const [validationResults, setValidationResults] = useState<
     Record<string, ValidationCheckResult>
   >({});
+
+  useEffect(() => {
+    directionRef.current = direction;
+  }, [direction]);
 
   const fetchStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -378,14 +395,21 @@ export function GitHubSyncPanel({
 
   const effectiveTargetBranch = (branchInput.trim() || status?.baseBranch || 'main').trim();
 
-  async function handleCompare() {
+  async function runDiffComparison(options: {
+    preserveBanners?: boolean;
+    overrideDirection?: SyncDirection;
+    silentError?: boolean;
+  } = {}) {
+    const activeDirection = options.overrideDirection ?? directionRef.current;
     setSubView('compare');
     setDiffLoading(true);
     setDiffError(null);
-    setSubmitError(null);
-    setPublishResult(null);
-    setPullResult(null);
-    setRollbackResult(null);
+    if (!options.preserveBanners) {
+      setSubmitError(null);
+      setPublishResult(null);
+      setPullResult(null);
+      setRollbackResult(null);
+    }
     try {
       const headers = await getAuthHeaders();
       const customBranch = branchInput.trim();
@@ -399,11 +423,14 @@ export function GitHubSyncPanel({
         | (SyncDiffResponse & { error?: string })
         | null;
       if (!res.ok || !payload?.ok) {
-        setDiffError(payload?.error ?? `Falha ao comparar arquivos (HTTP ${res.status}).`);
+        if (!options.silentError) {
+          setDiffError(payload?.error ?? `Falha ao comparar arquivos (HTTP ${res.status}).`);
+        }
         return;
       }
       setDiff(payload);
-      setDirection('push');
+      setDirection(activeDirection);
+      directionRef.current = activeDirection;
       setFilter('all');
       setSearchQuery('');
       setConflictResolutions({});
@@ -411,7 +438,9 @@ export function GitHubSyncPanel({
       setConfirmPull(false);
       setIgnoreForeignLocks(false);
       setAnchorStrategy('base');
-      setSelectedPaths(computeSafeDefaultSelection(payload, 'push', currentActorEmail));
+      setSelectedPaths(
+        computeSafeDefaultSelection(payload, activeDirection, currentActorEmail),
+      );
       setCommitMessage(payload.suggestion.commitMessage);
       setPrTitle(payload.suggestion.prTitle);
       setPrTitleManuallyEdited(false);
@@ -423,15 +452,27 @@ export function GitHubSyncPanel({
       }
       if (payload.locksStatus) setLocksStatus(payload.locksStatus);
     } catch (err) {
-      setDiffError(err instanceof Error ? err.message : 'Erro de rede ao comparar.');
+      if (!options.silentError) {
+        setDiffError(err instanceof Error ? err.message : 'Erro de rede ao comparar.');
+      }
     } finally {
       setDiffLoading(false);
     }
   }
 
+  async function handleCompare() {
+    await runDiffComparison({ preserveBanners: false });
+  }
+
   function handleDirectionChange(next: SyncDirection) {
     if (next === direction) return;
+    directionRef.current = next;
     setDirection(next);
+    try {
+      window.sessionStorage.setItem(directionStorageKey, next);
+    } catch {
+      // Ignore storage failures
+    }
     setFilter('all');
     setSubmitError(null);
     setConfirmDirectPush(false);
@@ -451,14 +492,22 @@ export function GitHubSyncPanel({
   }
 
   const allEntries = useMemo(() => (diff ? getAllEntries(diff) : []), [diff]);
+  const preservedEnvEntries = useMemo(
+    () => allEntries.filter((e) => isPullProtectedEntry(e)),
+    [allEntries],
+  );
+  const actionableEntries = useMemo(
+    () => allEntries.filter((e) => !isPullProtectedEntry(e)),
+    [allEntries],
+  );
   const isThreeWay = diff?.diffMode === '3-way';
 
   const visibleEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allEntries.filter((entry) => {
+    return actionableEntries.filter((entry) => {
       if (q && !entry.path.toLowerCase().includes(q)) return false;
       if (filter === 'all') return true;
-      if (filter === 'policy') return Boolean(entry.policy || isPullProtectedEntry(entry));
+      if (filter === 'policy') return Boolean(entry.policy || entry.eolOnlyDiff);
       if (
         filter === 'local-only' ||
         filter === 'remote-only' ||
@@ -469,7 +518,40 @@ export function GitHubSyncPanel({
       }
       return entry.status === filter;
     });
-  }, [allEntries, filter, searchQuery]);
+  }, [actionableEntries, filter, searchQuery]);
+
+  const visiblePreservedEnvEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return preservedEnvEntries;
+    return preservedEnvEntries.filter((entry) =>
+      entry.path.toLowerCase().includes(q),
+    );
+  }, [preservedEnvEntries, searchQuery]);
+
+  const postPullCounters = useMemo(() => {
+    if (!diff) return null;
+    let remotePending = 0;
+    let localPending = 0;
+    for (const entry of actionableEntries) {
+      if (entry.eolOnlyDiff || entry.policy?.envOnlyDiff) continue;
+      if (isThreeWay) {
+        if (
+          entry.relation === 'remote-only' ||
+          entry.relation === 'auto-mergeable' ||
+          entry.relation === 'conflict'
+        ) {
+          remotePending += 1;
+        }
+        if (entry.relation === 'local-only') {
+          localPending += 1;
+        }
+      } else {
+        if (entry.status === 'deleted') remotePending += 1;
+        if (entry.status === 'added') localPending += 1;
+      }
+    }
+    return { remotePending, localPending };
+  }, [diff, actionableEntries, isThreeWay]);
 
   const selectedEntries = useMemo(
     () => allEntries.filter((e) => selectedPaths.has(e.path)),
@@ -735,15 +817,63 @@ export function GitHubSyncPanel({
         return;
       }
       setPullResult(payload);
-      setDiff(null);
+      setCopiedPullPaths(false);
       setSelectedPaths(new Set());
       setConfirmPull(false);
       setBackupsLoadedOnce(false);
       await fetchStatus();
+      await runDiffComparison({
+        preserveBanners: true,
+        overrideDirection: 'pull',
+        silentError: true,
+      });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao baixar alterações.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function handleDownloadPullManifest(res: SyncPullResponse) {
+    try {
+      const report = {
+        exportedAtIso: new Date().toISOString(),
+        branch: res.branch,
+        commitSha: res.commitSha,
+        shortCommitSha: res.shortCommitSha,
+        backupId: res.backupId ?? null,
+        counts: res.counts,
+        requiresInstall: res.requiresInstall,
+        requiresRestart: res.requiresRestart,
+        hasFirebaseRulesChanges: res.hasFirebaseRulesChanges,
+        appliedPaths: res.appliedPaths,
+        mergedPaths: res.mergedPaths ?? [],
+        skippedConflicts: res.skippedConflicts ?? [],
+        policyNotesByPath: res.policyNotesByPath ?? {},
+      };
+      const blob = new Blob([`${JSON.stringify(report, null, 2)}\n`], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `pull-${res.shortCommitSha || 'sync'}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore client download errors in restricted environments
+    }
+  }
+
+  async function handleCopyPullPaths(paths: string[]) {
+    try {
+      await navigator.clipboard.writeText(paths.join('\n'));
+      setCopiedPullPaths(true);
+      setTimeout(() => setCopiedPullPaths(false), 2000);
+    } catch {
+      // Clipboard API may be unavailable in headless tests
     }
   }
 
@@ -841,27 +971,55 @@ export function GitHubSyncPanel({
 
   const filterOptions: Array<{ key: FilterKey; label: string; count: number }> = useMemo(() => {
     if (!diff) return [];
-    const policyCount = allEntries.filter(
-      (e) => Boolean(e.policy) || isPullProtectedEntry(e),
+    const policyCount = actionableEntries.filter(
+      (e) => Boolean(e.policy) || Boolean(e.eolOnlyDiff),
     ).length;
-    if (isThreeWay && diff.counts3Way) {
+    if (isThreeWay) {
       return [
-        { key: 'all', label: 'Todos', count: allEntries.length },
-        { key: 'local-only', label: 'Só local', count: diff.counts3Way.localOnly },
-        { key: 'remote-only', label: 'Só remoto', count: diff.counts3Way.remoteOnly },
-        { key: 'auto-mergeable', label: 'Mescláveis', count: diff.counts3Way.autoMergeable },
-        { key: 'conflict', label: 'Conflitos', count: diff.counts3Way.conflict },
+        { key: 'all', label: 'Todos', count: actionableEntries.length },
+        {
+          key: 'local-only',
+          label: 'Só local',
+          count: actionableEntries.filter((e) => e.relation === 'local-only').length,
+        },
+        {
+          key: 'remote-only',
+          label: 'Só remoto',
+          count: actionableEntries.filter((e) => e.relation === 'remote-only').length,
+        },
+        {
+          key: 'auto-mergeable',
+          label: 'Mescláveis',
+          count: actionableEntries.filter((e) => e.relation === 'auto-mergeable').length,
+        },
+        {
+          key: 'conflict',
+          label: 'Conflitos',
+          count: actionableEntries.filter((e) => e.relation === 'conflict').length,
+        },
         { key: 'policy', label: 'Políticas', count: policyCount },
       ];
     }
     return [
-      { key: 'all', label: 'Todos', count: allEntries.length },
-      { key: 'added', label: 'Adicionados', count: diff.added.length },
-      { key: 'modified', label: 'Modificados', count: diff.modified.length },
-      { key: 'deleted', label: 'Removidos', count: diff.deleted.length },
+      { key: 'all', label: 'Todos', count: actionableEntries.length },
+      {
+        key: 'added',
+        label: 'Adicionados',
+        count: actionableEntries.filter((e) => e.status === 'added').length,
+      },
+      {
+        key: 'modified',
+        label: 'Modificados',
+        count: actionableEntries.filter((e) => e.status === 'modified').length,
+      },
+      {
+        key: 'deleted',
+        label: 'Removidos',
+        count: actionableEntries.filter((e) => e.status === 'deleted').length,
+      },
       { key: 'policy', label: 'Políticas', count: policyCount },
     ];
-  }, [diff, allEntries, isThreeWay]);
+  }, [diff, actionableEntries, isThreeWay]);
 
   const backupsCount = backupsLoadedOnce ? backups.length : (status?.backupsCount ?? 0);
   const locksCount = locksLoadedOnce ? locks.length : (status?.activeLocksCount ?? 0);
@@ -1103,7 +1261,7 @@ export function GitHubSyncPanel({
             <Anchor className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-info,#60a5fa)]" />
             <div>
               <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
-                Âncora 3-way (VERSION.json) ausente
+                Âncora 3-way (.github-sync-anchor.json) ausente
               </p>
               <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
                 Sem ela, o comparador opera em modo 2-way e não distingue edições suas das alterações de outros devs. Se este workspace acabou de ser sincronizado, adote o HEAD atual como base.
@@ -1138,6 +1296,33 @@ export function GitHubSyncPanel({
               </button>
             </div>
           )}
+        </div>
+      ) : null}
+
+      {/* Merged PR anchor reminder */}
+      {status?.lastPrStatus?.state === 'merged' && status.environment === 'development' ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <GitPullRequest className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+            <div>
+              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                Pull Request #{status.lastPrStatus.number} foi mergeado em {status.baseBranch}
+              </p>
+              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                Compare e faça Pull para alinhar a âncora local ao commit de merge sem divergências antigas.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              handleDirectionChange('pull');
+              void runDiffComparison({ preserveBanners: true, overrideDirection: 'pull' });
+            }}
+            className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+          >
+            Verificar alinhamento
+          </button>
         </div>
       ) : null}
 
@@ -1197,17 +1382,39 @@ export function GitHubSyncPanel({
                 Workspace atualizado a partir de {pullResult.branch}!
               </p>
             </div>
-            {pullResult.backupId ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleQuickUndoPull(pullResult.backupId!)}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)] disabled:opacity-50"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Desfazer (restaurar backup)
-              </button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {pullResult.appliedPaths.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPullManifest(pullResult)}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                  >
+                    <Download className="h-3 w-3" />
+                    Baixar resumo (.json)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPullPaths(pullResult.appliedPaths)}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {copiedPullPaths ? 'Caminhos copiados!' : 'Copiar caminhos'}
+                  </button>
+                </>
+              ) : null}
+              {pullResult.backupId ? (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleQuickUndoPull(pullResult.backupId!)}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)] disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Desfazer (restaurar backup)
+                </button>
+              ) : null}
+            </div>
           </div>
           <p className="text-[var(--gs-muted,#9ca3af)]">
             <span className="font-mono">{pullResult.shortCommitSha}</span>
@@ -1219,14 +1426,26 @@ export function GitHubSyncPanel({
               {pullResult.counts.skipped ? `, ${pullResult.counts.skipped} ignorado(s)` : ''}
             </span>
           </p>
+          {postPullCounters ? (
+            <p className="text-[var(--gs-text,#f1f3f9)]">
+              <span className="font-mono tabular-nums font-medium">
+                {postPullCounters.remotePending}
+              </span>{' '}
+              alteração(ões) remota(s) pendente(s) para baixar{' · '}
+              <span className="font-mono tabular-nums font-medium">
+                {postPullCounters.localPending}
+              </span>{' '}
+              alteração(ões) local(is) aguardando envio (Push/PR).
+            </p>
+          ) : null}
           {pullResult.requiresInstall ? (
             <p className="text-[var(--gs-warn,#fbbf24)]">
               Dependências alteradas: execute <span className="font-mono">npm install</span> se necessário.
             </p>
           ) : null}
           {pullResult.requiresRestart ? (
-            <p className="text-[var(--gs-muted,#9ca3af)]">
-              Arquivos de código ou configuração mudaram: reinicie o servidor de desenvolvimento se notar estado antigo.
+            <p className="text-[var(--gs-warn,#fbbf24)]">
+              Arquivos de código ou configuração mudaram (HMR desativado): reinicie o servidor de desenvolvimento e faça um hard reload (<span className="font-mono">Ctrl+Shift+R</span> / <span className="font-mono">Cmd+Shift+R</span>).
             </p>
           ) : null}
           {pullResult.hasFirebaseRulesChanges ? (
@@ -1382,16 +1601,46 @@ export function GitHubSyncPanel({
                 </div>
               ) : null}
 
-              {allEntries.length === 0 ? (
-                <div className="rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-surface,#131620)] px-4 py-10 text-center">
-                  <CheckCircle2 className="mx-auto h-6 w-6 text-[var(--gs-ok,#34d399)]" />
-                  <p className="mt-2 text-sm font-medium">
-                    Workspace totalmente alinhado com {diff.baseBranch}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[var(--gs-muted,#9ca3af)]">
-                    <span className="font-mono tabular-nums">{diff.unchangedCount}</span> arquivo(s) verificado(s) no commit{' '}
-                    <span className="font-mono">{diff.baseCommit.shortSha}</span>.
-                  </p>
+              {actionableEntries.length === 0 ? (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-surface,#131620)] px-4 py-10 text-center">
+                    <CheckCircle2 className="mx-auto h-6 w-6 text-[var(--gs-ok,#34d399)]" />
+                    <p className="mt-2 text-sm font-medium">
+                      Workspace totalmente alinhado com {diff.baseBranch}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--gs-muted,#9ca3af)]">
+                      <span className="font-mono tabular-nums">{diff.unchangedCount}</span> arquivo(s) verificado(s) no commit{' '}
+                      <span className="font-mono">{diff.baseCommit.shortSha}</span>.
+                    </p>
+                  </div>
+                  {preservedEnvEntries.length > 0 ? (
+                    <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
+                      <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[var(--gs-text,#f1f3f9)]">
+                        <ShieldCheck className="h-4 w-4 text-[var(--gs-warn,#fbbf24)]" />
+                        <span>
+                          Arquivos de ambiente preservados ({preservedEnvEntries.length})
+                        </span>
+                      </div>
+                      <div className="divide-y divide-[var(--gs-border,#1f2430)] border-t border-[var(--gs-border,#1f2430)]">
+                        {preservedEnvEntries.map((entry) => (
+                          <div key={entry.path} className="flex items-center justify-between gap-2 py-2 text-xs">
+                            <span className="truncate font-mono text-[var(--gs-text,#f1f3f9)]">{entry.path}</span>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="font-medium text-[var(--gs-warn,#fbbf24)]">Protegido</span>
+                              <button
+                                type="button"
+                                onClick={() => setInspectPath(entry.path)}
+                                aria-label={`Ver diff de ${entry.path}`}
+                                className="rounded border border-[var(--gs-border,#1f2430)] p-1 text-[var(--gs-muted,#9ca3af)] hover:bg-[var(--gs-surface-high,#1a1e2b)] hover:text-[var(--gs-text,#f1f3f9)]"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -1429,7 +1678,7 @@ export function GitHubSyncPanel({
                         <span className="font-mono">{isThreeWay ? '3-way' : '2-way'}</span>
                         {' · '}
                         <span className="font-mono tabular-nums">{selectedCount}</span>/
-                        <span className="font-mono tabular-nums">{allEntries.length}</span> selecionado(s)
+                        <span className="font-mono tabular-nums">{actionableEntries.length}</span> selecionado(s)
                       </p>
                     </div>
 
@@ -1485,7 +1734,7 @@ export function GitHubSyncPanel({
                       </div>
                     </div>
 
-                    {/* Entries list */}
+                    {/* Actionable entries list */}
                     <div className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]">
                       {visibleEntries.length === 0 ? (
                         <p className="py-8 text-center text-xs text-[var(--gs-muted,#9ca3af)]">
@@ -1529,6 +1778,14 @@ export function GitHubSyncPanel({
                                     <span className="font-mono tabular-nums">
                                       {formatBytesCompact(entry.sizeBytes)}
                                     </span>
+                                    {entry.eolOnlyDiff ? (
+                                      <>
+                                        {' · '}
+                                        <span className="font-medium text-[var(--gs-warn,#fbbf24)]">
+                                          Somente EOL (CRLF/LF)
+                                        </span>
+                                      </>
+                                    ) : null}
                                     {protectedPull ? (
                                       <>
                                         {' · '}
@@ -1651,6 +1908,67 @@ export function GitHubSyncPanel({
                         })
                       )}
                     </div>
+
+                    {/* Dedicated preserved environment files section (outside main actionable counters) */}
+                    {visiblePreservedEnvEntries.length > 0 ? (
+                      <div className="rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-3">
+                        <div className="flex items-center gap-2 text-xs font-medium text-[var(--gs-text,#f1f3f9)]">
+                          <ShieldCheck className="h-3.5 w-3.5 text-[var(--gs-warn,#fbbf24)]" />
+                          <span>
+                            Arquivos de ambiente preservados ({visiblePreservedEnvEntries.length})
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[var(--gs-muted,#9ca3af)]">
+                          Mantidos separados das pendências comuns para preservar as credenciais deste ambiente.
+                        </p>
+                        <div className="mt-2 divide-y divide-[var(--gs-border,#1f2430)] border-t border-[var(--gs-border,#1f2430)]">
+                          {visiblePreservedEnvEntries.map((entry) => {
+                            const protectedPull = direction === 'pull' && isPullProtectedEntry(entry);
+                            const checked = selectedPaths.has(entry.path);
+                            return (
+                              <div key={entry.path} className="flex items-center justify-between gap-2 py-2">
+                                <label
+                                  className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+                                    protectedPull ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={protectedPull}
+                                    onChange={() => togglePath(entry)}
+                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--gs-accent,#d4a24c)]"
+                                  />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-mono text-xs text-[var(--gs-text,#f1f3f9)]">
+                                      {entry.path}
+                                    </span>
+                                    <span className="mt-0.5 block text-[11px] text-[var(--gs-muted,#9ca3af)]">
+                                      <span className="font-mono tabular-nums">
+                                        {formatBytesCompact(entry.sizeBytes)}
+                                      </span>
+                                      {' · '}
+                                      <span className="font-medium text-[var(--gs-warn,#fbbf24)]">
+                                        Protegido
+                                      </span>
+                                    </span>
+                                  </span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectPath(entry.path)}
+                                  aria-label={`Ver diff de ${entry.path}`}
+                                  title="Ver diff linha a linha"
+                                  className="rounded border border-[var(--gs-border,#1f2430)] p-1 text-[var(--gs-muted,#9ca3af)] transition-colors duration-150 hover:bg-[var(--gs-surface-high,#1a1e2b)] hover:text-[var(--gs-text,#f1f3f9)]"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
 
                   {/* Right: action form */}
@@ -1955,9 +2273,20 @@ export function GitHubSyncPanel({
                               className="h-3.5 w-3.5 accent-[var(--gs-accent,#d4a24c)]"
                             />
                             <span>
-                              Inicializar âncora <span className="font-mono">VERSION.json</span> após baixar
+                              Inicializar âncora <span className="font-mono">.github-sync-anchor.json</span> após baixar
                             </span>
                           </label>
+                        ) : null}
+
+                        {status?.environment === 'development' ? (
+                          <div className="rounded-md border border-[var(--gs-warn,#fbbf24)]/35 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] p-2.5 text-[11px] text-[var(--gs-text,#f1f3f9)]">
+                            <p className="font-medium text-[var(--gs-warn,#fbbf24)]">
+                              Container de desenvolvimento (HMR desativado)
+                            </p>
+                            <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                              Alterações aplicadas via API gravam no disco do container (podem exigir reinício do servidor + <span className="font-mono">Ctrl+Shift+R</span> e podem ser revertidas se o container reiniciar antes de um snapshot da IDE).
+                            </p>
+                          </div>
                         ) : null}
 
                         <label className="flex items-start gap-2 rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-2.5 text-xs">

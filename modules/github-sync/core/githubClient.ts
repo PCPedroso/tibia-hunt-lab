@@ -506,6 +506,54 @@ export async function fetchOpenPullRequests(
   }));
 }
 
+export interface PullRequestDetailSummary {
+  number: number;
+  state: 'open' | 'closed';
+  merged: boolean;
+  mergedAtIso: string | null;
+  mergeCommitSha: string | null;
+  title: string;
+  htmlUrl: string;
+}
+
+export async function fetchPullRequestByNumber(
+  config: SyncRuntimeConfig,
+  prNumber: number,
+  fetchImpl: typeof fetch,
+): Promise<PullRequestDetailSummary | null> {
+  try {
+    const pr = await githubApiRequest<{
+      number: number;
+      state: 'open' | 'closed';
+      merged?: boolean;
+      merged_at?: string | null;
+      merge_commit_sha?: string | null;
+      title?: string;
+      html_url?: string;
+    }>(
+      `/repos/${config.owner}/${config.repo}/pulls/${encodeURIComponent(String(prNumber))}`,
+      {
+        method: 'GET',
+        token: config.token || undefined,
+        fetchImpl,
+      },
+    );
+    return {
+      number: pr.number,
+      state: pr.state === 'closed' ? 'closed' : 'open',
+      merged: Boolean(pr.merged || pr.merged_at),
+      mergedAtIso: pr.merged_at ?? null,
+      mergeCommitSha: pr.merge_commit_sha ?? null,
+      title: pr.title ?? '',
+      htmlUrl:
+        pr.html_url ??
+        `https://github.com/${config.repoFullName}/pull/${pr.number}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface PrOverlapCacheEntry {
   expiresAt: number;
   overlapsByPath: Map<string, PrFileOverlap[]>;

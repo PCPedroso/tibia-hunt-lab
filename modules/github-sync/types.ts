@@ -114,6 +114,7 @@ export interface DiffEntry {
   localOp?: SideOperation;
   remoteOp?: SideOperation;
   isBinary?: boolean;
+  eolOnlyDiff?: boolean;
   autoMergeSummary?: AutoMergeSummary;
   conflictReason?: ConflictReason;
   policy?: AppliedFilePolicy;
@@ -269,6 +270,16 @@ export interface SyncStatusResponse {
   backupsCount?: number;
   activeLocksCount?: number;
   locksStatus?: 'ok' | 'unavailable' | 'no-token';
+  lastPrStatus?: LastPrStatusSummary | null;
+}
+
+export interface LastPrStatusSummary {
+  number: number;
+  branchName: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+  mergedAtIso?: string | null;
+  mergeCommitSha?: string | null;
 }
 
 export interface SyncDiffResponse {
@@ -333,6 +344,7 @@ export interface FileDiffResponse {
   isBinary: boolean;
   tooLarge: boolean;
   sizeBytes: number;
+  eolOnlyDiff?: boolean;
   relation: ThreeWayRelation;
   conflictReason?: ConflictReason;
   hasBase: boolean;
