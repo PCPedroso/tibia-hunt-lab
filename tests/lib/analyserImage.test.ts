@@ -161,6 +161,112 @@ describe('readAnalyserCapture — capturas reais', () => {
     expect(c.impact?.damageTotal).toBe(11_821);
     expect(c.impact?.types).toHaveLength(5);
   });
+
+  it('Koreno 20 (coluna interna da direita, Hunt recolhido e ordem Loot → Supply → Impact)', () => {
+    const c = read('koreno-20-right.png');
+    expect(c.ok).toBe(true);
+    expect(c.issues).toEqual([]);
+    expect(c.panelsFound).toEqual({ hunt: false, loot: true, supply: true, impact: true, input: false });
+    expect(c.hunt).toBeUndefined();
+    expect(c.supply).toMatchObject({ goldValue: 204, perHour: 376, possiblyTruncated: false });
+    expect(counts(c)).toEqual([4, 4, 1, 6, 1, 1]);
+    expect(c.loot).toMatchObject({ goldValue: 522, perHour: 972, possiblyTruncated: false });
+    expect(c.loot?.items.map((i) => i.count)).toEqual([3, 2, 2, 412, 3, 1, 6, 3, 17]);
+    expect(c.impact).toMatchObject({
+      damageTotal: 1_418,
+      maxDps: 35,
+      allTimeHighDps: 22,
+      healingTotal: 142,
+      maxHps: 284,
+      allTimeHighHps: 142,
+    });
+    expect(typeRows(c)).toEqual([
+      ['Physical', 910, 64.2],
+      ['Energy', 508, 35.8],
+    ]);
+  });
+
+  it('Osordep 235 (esquerda, ordem Hunt → Supply → Impact → Loot, tooltip e slot 3.3 com sprite claro)', () => {
+    const c = read('osordep-235-left.png');
+    expect(c.ok).toBe(true);
+    expect(c.issues).toEqual([]);
+    expect(c.panelsFound).toEqual({ hunt: true, loot: true, supply: true, impact: true, input: false });
+    expect(c.hunt).toEqual({
+      sessionMinutes: 36,
+      rawXpGain: 848_000,
+      xpGain: 17_943_000,
+      rawXpPerHour: 1_396_814,
+      xpPerHour: 29_555_000,
+      loot: 246_050,
+      supplies: 139_092,
+      balance: 106_958,
+      roundedFields: ['xpGain', 'xpPerHour'],
+    });
+    expect(c.supply).toMatchObject({ goldValue: 139_092, perHour: 232_571, possiblyTruncated: false });
+    expect(counts(c)).toEqual([911, 184, 789, 7, 3]);
+    expect(c.loot).toMatchObject({ goldValue: 246_050, perHour: 410_273, possiblyTruncated: false });
+    expect(c.loot?.items.map((i) => i.count)).toEqual([15, 202, 1_213, 23, 113, 127, 28, 22, 15, 10, 4, 1]);
+    expect(c.impact).toMatchObject({
+      damageTotal: 1_198_303,
+      maxDps: 1_728,
+      allTimeHighDps: 710,
+      healingTotal: 287_113,
+      maxHps: 499,
+      allTimeHighHps: 843,
+    });
+    expect(typeRows(c)).toEqual([
+      ['Physical', 777_175, 64.9],
+      ['Holy', 376_607, 31.4],
+      ['Fire', 44_521, 3.7],
+    ]);
+  });
+
+  it('lê painéis divididos entre esquerda e direita mesmo quando barra vizinha alinha no mesmo y', () => {
+    const rightSrc = loadFixture('koreno-20-right.png'); // Hunt recolhido (198..218), Loot (218..392), Supply (392..531), Impact (531..768)
+    const width = 900;
+    const height = rightSrc.height;
+    const data = new Uint8ClampedArray(width * height * 4).fill(70);
+
+    const blit = (dx: number, dy: number, sx0: number, sx1: number, sy0: number, sy1: number) => {
+      for (let y = sy0; y < sy1 && dy + (y - sy0) < height; y++) {
+        for (let x = sx0; x < sx1 && dx + (x - sx0) < width; x++) {
+          const si = (y * rightSrc.width + x) * 4;
+          const di = ((dy + (y - sy0)) * width + (dx + (x - sx0))) * 4;
+          data[di] = rightSrc.data[si] as number;
+          data[di + 1] = rightSrc.data[si + 1] as number;
+          data[di + 2] = rightSrc.data[si + 2] as number;
+          data[di + 3] = 255;
+        }
+      }
+    };
+
+    // Coloca Supply Analyser completo na coluna da esquerda (x=0) e Hunt recolhido + Loot + Impact na direita (x=500).
+    // Força barras cinzas contínuas em colunas vizinhas alinhadas exatamente nos mesmos y (topo do Supply e topo do Loot).
+    blit(0, 20, 0, 190, 392, 531);
+    blit(500, 198, 0, rightSrc.width, 198, 392);
+    blit(500, 531, 0, rightSrc.width, 531, 768);
+    for (const [yBase, xFrom, xTo] of [
+      [20, 184, 360],
+      [218, 684, 870],
+    ] as const) {
+      for (const rowY of [yBase, yBase + 1]) {
+        for (let x = xFrom; x < xTo; x++) {
+          const i = (rowY * width + x) * 4;
+          data[i] = 118;
+          data[i + 1] = 118;
+          data[i + 2] = 118;
+        }
+      }
+    }
+
+    const c = readAnalyserCapture({ width, height, data });
+    expect(c.ok).toBe(true);
+    expect(c.issues).toEqual([]);
+    expect(c.panelsFound).toEqual({ hunt: false, loot: true, supply: true, impact: true, input: false });
+    expect(c.loot?.goldValue).toBe(522);
+    expect(c.supply?.goldValue).toBe(204);
+    expect(c.impact?.damageTotal).toBe(1_418);
+  });
 });
 
 describe('readAnalyserCapture — falhas explícitas (nunca chutar)', () => {

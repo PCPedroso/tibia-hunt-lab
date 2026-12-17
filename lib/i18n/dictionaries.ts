@@ -828,7 +828,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       colRealNormalized: 'Real (Normalizado)',
       colHuntSim: 'Sim. Hunt',
       colCombatSim: 'Sim. Combate',
-      modalNewTitle: 'Importar Relatório do Hunt Analyser',
+      modalNewTitle: 'Importar Relatório de Hunt',
       modalEditExtraTitle: 'Supply & Impact Analyser (Dados Extras)',
       step1Title: '1. Relatório Base do Hunt Analyser (JSON ou TXT)',
       step1Hint:
@@ -2235,7 +2235,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       colRealNormalized: 'Real (Normalized)',
       colHuntSim: 'Hunt Sim',
       colCombatSim: 'Combat Sim',
-      modalNewTitle: 'Import Hunt Analyser Report',
+      modalNewTitle: 'Import Hunt Report',
       modalEditExtraTitle: 'Supply & Impact Analyser (Extra Data)',
       step1Title: '1. Base Hunt Analyser Report (JSON or TXT)',
       step1Hint:
@@ -3645,7 +3645,7 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       colRealNormalized: 'Real (Normalizado)',
       colHuntSim: 'Sim. Hunt',
       colCombatSim: 'Sim. Combate',
-      modalNewTitle: 'Importar Reporte de Hunt Analyser',
+      modalNewTitle: 'Importar Reporte de Hunt',
       modalEditExtraTitle: 'Supply & Impact Analyser (Datos Extras)',
       step1Title: '1. Reporte Base de Hunt Analyser (JSON o TXT)',
       step1Hint:

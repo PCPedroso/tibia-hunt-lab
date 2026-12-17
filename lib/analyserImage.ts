@@ -155,7 +155,7 @@ function makeReader(img: PixelImage) {
     const i = (y * width + x) * 4;
     return Math.max(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
   };
-  return { width, height, inside, rgb, maxCh };
+  return { width, height, data, inside, rgb, maxCh };
 }
 
 type Reader = ReturnType<typeof makeReader>;
@@ -172,11 +172,6 @@ function isIconPixel(p: Rgb): boolean {
 
 // ───────────────────────────── painéis (barras de título) ─────────────────────────────
 
-interface Bar {
-  y: number;
-  e: number;
-}
-
 interface PanelRef {
   kind: AnalyserPanelKind;
   yb: number;
@@ -186,70 +181,175 @@ interface PanelRef {
   bottom: number;
 }
 
-function findBars(rd: Reader): Bar[] {
-  const { width, height } = rd;
-  const cand = (x: number, y: number) => {
-    const p = rd.rgb(x, y);
-    const mx = Math.max(p.r, p.g, p.b);
-    const mn = Math.min(p.r, p.g, p.b);
-    return mx >= 100 && mx <= 135 && mx - mn <= 4;
-  };
-  const bars: Bar[] = [];
-  for (let y = 0; y < height - 1; y++) {
-    let x = 0;
-    while (x < width) {
-      if (cand(x, y) && cand(x, y + 1)) {
-        const start = x;
-        while (x < width && cand(x, y) && cand(x, y + 1)) x++;
-        const len = x - start;
-        if (len >= 150 && len <= 400) bars.push({ y, e: x });
-      } else {
-        x++;
-      }
-    }
-  }
-  // Dedupe (mesma barra detectada em linhas vizinhas).
-  return bars.filter((b, i) => !bars.some((o, j) => j < i && o.e === b.e && Math.abs(o.y - b.y) <= 1));
-}
-
 const TITLE_KINDS = Object.keys(TITLE_TEMPLATES) as AnalyserPanelKind[];
+const TITLE_WIN_W = TITLE_WIN_LEFT - TITLE_WIN_RIGHT;
+const TITLE_OFFSET_X = PANEL_WIDTH - TITLE_WIN_LEFT; // x0 - left = 10
 
-function matchTitle(rd: Reader, bar: Bar): AnalyserPanelKind | null {
-  const x0 = bar.e - TITLE_WIN_LEFT;
-  const winW = TITLE_WIN_LEFT - TITLE_WIN_RIGHT;
-  if (x0 < 0 || bar.y + TITLE_WIN_TOP + TITLE_WIN_ROWS > rd.height) return null;
-  let best: AnalyserPanelKind | null = null;
-  let bestDiff = Infinity;
-  for (const kind of TITLE_KINDS) {
-    const tpl = TITLE_TEMPLATES[kind];
-    let diff = 0;
-    for (let ty = 0; ty < TITLE_WIN_ROWS && diff <= TITLE_MAX_DIFF; ty++) {
-      const row = tpl[ty] ?? '';
-      for (let tx = 0; tx < winW; tx++) {
-        const p = rd.rgb(x0 + tx, bar.y + TITLE_WIN_TOP + ty);
-        const on = p.r === 144 && p.g === 144 && p.b === 144;
-        if (on !== (row[tx] === '#')) diff++;
-      }
-    }
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = kind;
-    }
-  }
-  return bestDiff <= TITLE_MAX_DIFF ? best : null;
+interface CompiledTitleTemplate {
+  kind: AnalyserPanelKind;
+  tpl: string[];
+  anchor1: [number, number];
+  anchor2: [number, number];
 }
 
-function locatePanels(rd: Reader): PanelRef[] {
-  const bars = findBars(rd);
-  const panels: PanelRef[] = [];
-  for (const bar of bars) {
-    const kind = matchTitle(rd, bar);
-    if (!kind) continue;
-    const below = bars.filter((o) => o.y >= bar.y + 4 && Math.abs(o.e - bar.e) <= 2).map((o) => o.y);
-    const bottom = below.length ? Math.min(...below) : rd.height;
-    panels.push({ kind, yb: bar.y, e: bar.e, left: bar.e - PANEL_WIDTH, top: bar.y + 16, bottom });
+const COMPILED_TITLES: CompiledTitleTemplate[] = TITLE_KINDS.map((kind) => {
+  const tpl = TITLE_TEMPLATES[kind];
+  const pts: Array<[number, number]> = [];
+  for (let ty = 0; ty < TITLE_WIN_ROWS; ty++) {
+    const row = tpl[ty] ?? '';
+    for (let tx = 0; tx < TITLE_WIN_W; tx++) {
+      if (row[tx] === '#') pts.push([tx, ty]);
+    }
   }
-  return panels.sort((a, b) => a.yb - b.yb);
+  const anchor1 = pts[0] ?? [0, 0];
+  const anchor2 = pts[Math.floor((pts.length * 2) / 3)] ?? anchor1;
+  return { kind, tpl, anchor1, anchor2 };
+});
+
+function isHeaderBarGray(rd: Reader, x: number, y: number): boolean {
+  const p = rd.rgb(x, y);
+  const mx = Math.max(p.r, p.g, p.b);
+  const mn = Math.min(p.r, p.g, p.b);
+  return mx >= 100 && mx <= 135 && mx - mn <= 4;
+}
+
+/** Verifica se a barra de título traz o botão "+" (painel recolhido) no canto direito. */
+function hasExpandPlusButton(rd: Reader, left: number, yb: number): boolean {
+  if (yb + 11 >= rd.height || left + 156 >= rd.width) return false;
+  let stemPixels = 0;
+  for (const dy of [5, 6, 10, 11]) {
+    const y = yb + dy;
+    if (y < 0) continue;
+    for (let dx = 150; dx <= 156; dx++) {
+      if (rd.maxCh(left + dx, y) >= 180) {
+        stemPixels++;
+        break;
+      }
+    }
+  }
+  return stemPixels >= 2;
+}
+
+function hasColumnHeaderAt(rd: Reader, left: number, e: number, y: number): boolean {
+  if (y < 0 || y + 1 >= rd.height) return false;
+  const xStart = Math.max(0, left + 18);
+  const xEnd = Math.min(rd.width, e - 4);
+  const span = xEnd - xStart;
+  if (span < 120) return false;
+  const required = Math.min(130, span - 16);
+  for (const rowY of [y, y + 1]) {
+    let cnt = 0;
+    for (let x = xStart; x < xEnd; x++) {
+      if (isHeaderBarGray(rd, x, rowY)) cnt++;
+    }
+    if (cnt < required) return false;
+  }
+  return true;
+}
+
+/**
+ * Procura a borda superior do próximo container empilhado NA MESMA COLUNA ([left+18 .. e-4]).
+ * Ignora colunas vizinhas mesmo quando barras de título ficam alinhadas no mesmo y.
+ */
+function findColumnNextHeaderY(rd: Reader, left: number, e: number, startY: number, limitY: number): number {
+  const xStart = Math.max(0, left + 18);
+  const xEnd = Math.min(rd.width, e - 4);
+  const span = xEnd - xStart;
+  if (span < 120) return limitY;
+  const required = Math.min(130, span - 16);
+  const rowHasBar = (y: number): boolean => {
+    let cnt = 0;
+    for (let x = xStart; x < xEnd; x++) {
+      if (isHeaderBarGray(rd, x, y)) cnt++;
+    }
+    return cnt >= required;
+  };
+  let prev = rowHasBar(startY);
+  for (let y = startY; y < limitY - 1; y++) {
+    const next = rowHasBar(y + 1);
+    if (prev && next) return y;
+    prev = next;
+  }
+  return limitY;
+}
+
+interface RawTitleHit {
+  kind: AnalyserPanelKind;
+  x0: number;
+  y0: number;
+  diff: number;
+}
+
+/**
+ * Localiza painéis Analyser em qualquer coluna/posição da imagem (esquerda, direita,
+ * múltiplas colunas ou flutuantes) e em qualquer ordem vertical, ignorando painéis recolhidos.
+ */
+function locatePanels(rd: Reader): PanelRef[] {
+  const { width, height, data } = rd;
+  const hits: RawTitleHit[] = [];
+
+  for (let y0 = 0; y0 <= height - TITLE_WIN_ROWS; y0++) {
+    for (let x0 = TITLE_OFFSET_X; x0 <= width - (PANEL_WIDTH - TITLE_OFFSET_X); x0++) {
+      for (const compiled of COMPILED_TITLES) {
+        const i1 = ((y0 + compiled.anchor1[1]) * width + (x0 + compiled.anchor1[0])) * 4;
+        if (data[i1] !== 144 || data[i1 + 1] !== 144 || data[i1 + 2] !== 144) continue;
+        const i2 = ((y0 + compiled.anchor2[1]) * width + (x0 + compiled.anchor2[0])) * 4;
+        if (data[i2] !== 144 || data[i2 + 1] !== 144 || data[i2 + 2] !== 144) continue;
+
+        let diff = 0;
+        for (let ty = 0; ty < TITLE_WIN_ROWS && diff <= TITLE_MAX_DIFF; ty++) {
+          const row = compiled.tpl[ty] ?? '';
+          const rowOffset = (y0 + ty) * width + x0;
+          for (let tx = 0; tx < TITLE_WIN_W; tx++) {
+            const idx = (rowOffset + tx) * 4;
+            const on = data[idx] === 144 && data[idx + 1] === 144 && data[idx + 2] === 144;
+            if (on !== (row[tx] === '#')) diff++;
+          }
+        }
+        if (diff <= TITLE_MAX_DIFF) {
+          hits.push({ kind: compiled.kind, x0, y0, diff });
+        }
+      }
+    }
+  }
+
+  // Deduplica hits vizinhos do mesmo painel mantendo o menor diff.
+  hits.sort((a, b) => a.diff - b.diff || a.y0 - b.y0 || a.x0 - b.x0);
+  const uniqueHits: RawTitleHit[] = [];
+  for (const h of hits) {
+    const dup = uniqueHits.some(
+      (u) => u.kind === h.kind && Math.abs(u.x0 - h.x0) <= 3 && Math.abs(u.y0 - h.y0) <= 3,
+    );
+    if (!dup) uniqueHits.push(h);
+  }
+
+  const validHits = uniqueHits.filter((h) => {
+    const left = h.x0 - TITLE_OFFSET_X;
+    const e = left + PANEL_WIDTH;
+    const yb = h.y0 - 2;
+    return hasColumnHeaderAt(rd, left, e, yb);
+  });
+
+  const panels: PanelRef[] = [];
+  for (const h of validHits) {
+    const left = h.x0 - TITLE_OFFSET_X;
+    const e = left + PANEL_WIDTH;
+    const yb = h.y0 - 2;
+    const top = yb + 16;
+
+    if (hasExpandPlusButton(rd, left, yb)) continue;
+
+    const sameColumnOtherY = validHits
+      .filter((o) => o !== h && Math.abs(o.x0 - h.x0) <= 6 && o.y0 - 2 >= yb + 4)
+      .map((o) => o.y0 - 2);
+    const maxBottom = sameColumnOtherY.length ? Math.min(...sameColumnOtherY) : height;
+    const bottom = findColumnNextHeaderY(rd, left, e, Math.max(0, yb + 14), maxBottom);
+
+    if (bottom - top <= 6) continue;
+    panels.push({ kind: h.kind, yb, e, left, top, bottom });
+  }
+
+  return panels.sort((a, b) => a.yb - b.yb || a.left - b.left);
 }
 
 // ───────────────────────────── glifos e números ─────────────────────────────
@@ -531,11 +631,31 @@ function classifyDamageIcon(
 
 // ───────────────────────────── grade de itens (Supply) ─────────────────────────────
 
-const isCountInk = (rd: Reader, x: number, y: number) => {
+const isExactCountInk = (rd: Reader, x: number, y: number) => {
+  if (!rd.inside(x, y)) return false;
+  const p = rd.rgb(x, y);
+  return p.r >= 190 && p.r <= 192 && Math.abs(p.r - p.g) <= 1 && Math.abs(p.r - p.b) <= 1;
+};
+
+const isWideCountInk = (rd: Reader, x: number, y: number) => {
   if (!rd.inside(x, y)) return false;
   const p = rd.rgb(x, y);
   return p.r >= 186 && p.r <= 196 && Math.abs(p.r - p.g) <= 2 && Math.abs(p.r - p.b) <= 2;
 };
+
+function decodeCountSlotGlyphs(glyphs: RawGlyph[]): { text: string; bad: boolean; parsed: ParsedValue | null } {
+  let text = '';
+  let bad = false;
+  for (const g of glyphs) {
+    const ch = decodeGlyph(g.bits);
+    if (ch === null || !/[0-9k]/.test(ch)) {
+      bad = true;
+      text += '?';
+    } else text += ch;
+  }
+  const parsed = bad || glyphs.length === 0 ? null : parseAnalyserValueText(text);
+  return { text, bad: bad || !parsed, parsed };
+}
 
 function cropSprite(rd: Reader, xRight: number, y0: number): SpriteImage {
   const data = new Uint8ClampedArray(SPRITE_SIZE * SPRITE_SIZE * 4);
@@ -594,9 +714,26 @@ function readItemGrid(
     }
     for (let col = 0; col < SLOTS_PER_ROW; col++) {
       const xr = p.left + SLOT_PITCH * (col + 1);
-      const glyphs = segmentGlyphs(rd, xr - 34, xr + 1, bandTop - 1, bandTop + COUNT_BAND_ROWS + 1, (x, y) =>
-        isCountInk(rd, x, y),
+      // Tenta primeiro o cinza exato da fonte (191±1) para evitar que sprites claros adjacentes contaminem o dígito.
+      let glyphs = segmentGlyphs(rd, xr - 34, xr + 1, bandTop - 1, bandTop + COUNT_BAND_ROWS + 1, (x, y) =>
+        isExactCountInk(rd, x, y),
       ).filter((g) => g.bits.length >= 5);
+      let decoded = decodeCountSlotGlyphs(glyphs);
+      if (glyphs.length === 0 || !decoded.parsed) {
+        const wideGlyphs = segmentGlyphs(
+          rd,
+          xr - 34,
+          xr + 1,
+          bandTop - 1,
+          bandTop + COUNT_BAND_ROWS + 1,
+          (x, y) => isWideCountInk(rd, x, y),
+        ).filter((g) => g.bits.length >= 5);
+        const wideDecoded = decodeCountSlotGlyphs(wideGlyphs);
+        if (wideDecoded.parsed || (glyphs.length === 0 && wideGlyphs.length > 0)) {
+          glyphs = wideGlyphs;
+          decoded = wideDecoded;
+        }
+      }
       const sprite = cropSprite(rd, xr, spriteTop);
       if (glyphs.length === 0) {
         if (countSpritePixels(rd, xr, spriteTop, spriteTop + 22) >= 30) {
@@ -618,31 +755,21 @@ function readItemGrid(
         }
         continue;
       }
-      let text = '';
-      let bad = false;
-      for (const g of glyphs) {
-        const ch = decodeGlyph(g.bits);
-        if (ch === null || !/[0-9k]/.test(ch)) {
-          bad = true;
-          text += '?';
-        } else text += ch;
-      }
-      const parsed = bad ? null : parseAnalyserValueText(text);
-      if (!parsed) {
+      if (!decoded.parsed) {
         issues.push({
           code: `${panel}.count_unreadable`,
           severity: unreadableSeverity,
           panel,
-          message: `Contador ilegível no slot ${row + 1}.${col + 1} ("${text}").`,
+          message: `Contador ilegível no slot ${row + 1}.${col + 1} ("${decoded.text}").`,
         });
       }
       items.push({
         index: items.length,
         row,
         col,
-        count: parsed ? parsed.value : null,
-        countText: text,
-        countRounded: parsed?.rounded ?? false,
+        count: decoded.parsed ? decoded.parsed.value : null,
+        countText: decoded.text,
+        countRounded: decoded.parsed?.rounded ?? false,
         sprite,
       });
     }

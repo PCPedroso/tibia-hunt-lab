@@ -210,6 +210,7 @@ describe('RealReportsHub', () => {
 
     await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Importar Relatório de Hunt' })).toBeInTheDocument();
 
     const huntInput = screen.getByLabelText('Ou cole aqui o texto / JSON do Hunt Analyser');
     fireEvent.change(huntInput, { target: { value: 'invalid report text' } });
