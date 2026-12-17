@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { AlertTriangle, CheckCircle2, Upload } from 'lucide-react';
+import { ImportFolderBar } from '@/components/ImportFolderBar';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import {
   buildAnalyserExtra,
@@ -242,6 +243,10 @@ export function AnalyserImageImport({
 
   return (
     <div className="flex flex-col gap-3">
+      <ImportFolderBar
+        kind="images"
+        onSelectFile={(file) => void readBlob(file, file.name)}
+      />
       <div
         role="button"
         tabIndex={0}

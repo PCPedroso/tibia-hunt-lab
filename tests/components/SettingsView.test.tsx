@@ -152,4 +152,32 @@ describe('SettingsView', () => {
     expect(window.localStorage.getItem('thl-equipment-loadouts-v1')).toBeNull();
     expect(screen.getByText('Cache limpo com sucesso.')).toBeInTheDocument();
   });
+
+  it('configures default import folders with RubinOT 2.0 shortcuts and prevents identical folders', async () => {
+    const user = userEvent.setup();
+    renderSettings('free');
+
+    const rubinotButtons = screen.getAllByRole('button', { name: 'Padrão RubinOT 2.0' });
+    await user.click(rubinotButtons[0]);
+    await user.click(rubinotButtons[1]);
+
+    expect(readUserSettingsFromStorage().defaultImageImportFolder).toBe(
+      'C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots',
+    );
+    expect(readUserSettingsFromStorage().defaultHuntSessionImportFolder).toBe(
+      'C:\\Program Files (x86)\\RubinOT 2.0\\bin',
+    );
+
+    const imageInput = screen.getByLabelText(/Pasta padrão de Imagens/i);
+    await user.clear(imageInput);
+    await user.type(imageInput, 'C:\\Program Files (x86)\\RubinOT 2.0\\bin');
+    await user.click(screen.getByRole('button', { name: 'Salvar caminho' }));
+
+    expect(
+      await screen.findByText(/As pastas de Imagens e Hunting_Session não podem ser iguais/i),
+    ).toBeInTheDocument();
+    expect(readUserSettingsFromStorage().defaultImageImportFolder).toBe(
+      'C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots',
+    );
+  });
 });

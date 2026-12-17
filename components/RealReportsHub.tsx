@@ -35,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnalyserImageImport } from '@/components/AnalyserImageImport';
+import { ImportFolderBar } from '@/components/ImportFolderBar';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import { useI18n } from '@/lib/i18n/context';
 import {
@@ -3776,6 +3777,14 @@ function ImportReportModal({
                   </select>
                 </label>
               </div>
+
+              {/* Default folder & explicit override for Hunting_Session */}
+              <ImportFolderBar
+                kind="huntSession"
+                onSelectFile={(file) => {
+                  void file.text().then((text) => tryParseHuntText(text));
+                }}
+              />
 
               {/* Dropzone */}
               <div
