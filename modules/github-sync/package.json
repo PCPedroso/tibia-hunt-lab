@@ -1,0 +1,30 @@
+{
+  "name": "@pcpedroso/github-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-contained 3-way GitHub sync module (Node.js core, Next.js adapter, agnostic React UI) with no .git dependency.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./index.ts",
+    "./types": "./types.ts",
+    "./core": "./core/index.ts",
+    "./next": "./next/index.ts",
+    "./react": "./react/index.ts"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=0.400.0",
+    "next": ">=14.0.0",
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "lucide-react": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}

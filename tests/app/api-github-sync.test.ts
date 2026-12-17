@@ -1,355 +1,245 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mocks = vi.hoisted(() => ({
-  verifyAdminRequest: vi.fn(),
-  getGitHubSyncStatus: vi.fn(),
-  computeGitHubSyncDiff: vi.fn(),
-  publishGitHubSyncChanges: vi.fn(),
-  pullGitHubSyncChanges: vi.fn(),
-}));
-
-vi.mock('@/lib/server/firebaseAdminAuth', async () => {
-  const actual = await vi.importActual<
-    typeof import('@/lib/server/firebaseAdminAuth')
-  >('@/lib/server/firebaseAdminAuth');
-  return {
-    ...actual,
-    verifyAdminRequest: mocks.verifyAdminRequest,
-  };
-});
-
-vi.mock('@/lib/server/githubSync', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/server/githubSync')>(
-    '@/lib/server/githubSync',
-  );
-  return {
-    ...actual,
-    getGitHubSyncStatus: mocks.getGitHubSyncStatus,
-    computeGitHubSyncDiff: mocks.computeGitHubSyncDiff,
-    publishGitHubSyncChanges: mocks.publishGitHubSyncChanges,
-    pullGitHubSyncChanges: mocks.pullGitHubSyncChanges,
-  };
-});
-
+import { createNextGitHubSyncHandlers } from '@/modules/github-sync/next';
+import type { SyncEngine } from '@/modules/github-sync/core';
+import type { SyncActor } from '@/modules/github-sync/types';
+import { SyncHttpError } from '@/modules/github-sync/types';
 import { AdminAuthError } from '@/lib/server/firebaseAdminAuth';
-import { GitHubSyncHttpError } from '@/lib/server/githubSync';
-import { GET as GET_STATUS } from '@/app/api/github-sync/status/route';
-import { GET as GET_DIFF } from '@/app/api/github-sync/diff/route';
-import { POST as POST_PUBLISH } from '@/app/api/github-sync/publish/route';
-import { POST as POST_PULL } from '@/app/api/github-sync/pull/route';
 
-describe('API /api/github-sync/*', () => {
+function makeMockEngine(): Record<keyof Omit<SyncEngine, 'projectConfig'>, ReturnType<typeof vi.fn>> {
+  return {
+    getStatus: vi.fn(),
+    computeDiff: vi.fn(),
+    computeFileDiff: vi.fn(),
+    publish: vi.fn(),
+    pull: vi.fn(),
+    adoptAnchor: vi.fn(),
+    listBackups: vi.fn(),
+    rollback: vi.fn(),
+    listLocks: vi.fn(),
+    acquireLocks: vi.fn(),
+    releaseLocks: vi.fn(),
+    renewLocks: vi.fn(),
+    runValidations: vi.fn(),
+    startValidations: vi.fn(),
+    getValidationStatus: vi.fn(),
+    cancelValidations: vi.fn(),
+  };
+}
+
+describe('API /api/github-sync/* (Next.js adapter)', () => {
+  let verifyActor: ReturnType<typeof vi.fn<(req: NextRequest) => Promise<SyncActor>>>;
+  let engine: ReturnType<typeof makeMockEngine>;
+  let handlers: ReturnType<typeof createNextGitHubSyncHandlers>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.verifyAdminRequest.mockResolvedValue({
-      uid: 'root-1',
+    verifyActor = vi.fn<(req: NextRequest) => Promise<SyncActor>>().mockResolvedValue({
+      id: 'root-1',
       email: 'pclpedroso@gmail.com',
       isRoot: true,
     });
+    engine = makeMockEngine();
+    handlers = createNextGitHubSyncHandlers({
+      verifyActor,
+      engine: { projectConfig: {}, ...engine } as unknown as SyncEngine,
+    });
   });
 
-  it('returns 401 and 403 when admin verification rejects the caller', async () => {
-    mocks.verifyAdminRequest.mockRejectedValueOnce(
-      new AdminAuthError(401, 'Autenticação necessária.'),
-    );
-    const res401 = await GET_STATUS(
-      new NextRequest('http://localhost:3000/api/github-sync/status'),
-    );
-    expect(res401.status).toBe(401);
+  it('returns 401/403 with Cache-Control: no-store when actor verification rejects', async () => {
+    verifyActor.mockRejectedValueOnce(new AdminAuthError(401, 'Autenticação necessária.'));
+    const r401 = await handlers.GET_STATUS(new NextRequest('http://localhost:3000/api/github-sync/status'));
+    expect(r401.status).toBe(401);
+    expect(r401.headers.get('cache-control')).toBe('no-store');
 
-    mocks.verifyAdminRequest.mockRejectedValueOnce(
-      new AdminAuthError(403, 'Acesso restrito a administradores.'),
-    );
-    const res403 = await GET_DIFF(
-      new NextRequest('http://localhost:3000/api/github-sync/diff'),
-    );
-    expect(res403.status).toBe(403);
+    verifyActor.mockRejectedValueOnce(new AdminAuthError(403, 'Acesso restrito.'));
+    const r403 = await handlers.GET_BACKUPS(new NextRequest('http://localhost:3000/api/github-sync/backups'));
+    expect(r403.status).toBe(403);
 
-    mocks.verifyAdminRequest.mockRejectedValueOnce(
-      new AdminAuthError(403, 'Acesso restrito a administradores.'),
+    verifyActor.mockRejectedValueOnce(new AdminAuthError(403, 'Acesso restrito.'));
+    const rValGet = await handlers.GET_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate', { method: 'GET' }),
     );
-    const resPub403 = await POST_PUBLISH(
-      new NextRequest('http://localhost:3000/api/github-sync/publish', {
+    expect(rValGet.status).toBe(403);
+    expect(rValGet.headers.get('cache-control')).toBe('no-store');
+
+    verifyActor.mockRejectedValueOnce(new AdminAuthError(403, 'Acesso restrito.'));
+    const rVal = await handlers.POST_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify({ checkIds: ['lint'] }),
       }),
     );
-    expect(resPub403.status).toBe(403);
+    expect(rVal.status).toBe(403);
+
+    verifyActor.mockRejectedValueOnce(new AdminAuthError(403, 'Acesso restrito.'));
+    const rValDel = await handlers.DELETE_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate', { method: 'DELETE' }),
+    );
+    expect(rValDel.status).toBe(403);
   });
 
-  it('serves status and diff responses for verified admins', async () => {
-    mocks.getGitHubSyncStatus.mockResolvedValue({
-      ok: true,
-      environment: 'development',
-      availableInThisEnv: true,
-      directPushAllowed: false,
-      repoFullName: 'PCPedroso/tibia-hunt-lab',
-      baseBranch: 'main',
-      tokenConfigured: true,
-      connectionOk: true,
-      connectionError: null,
-      remoteHead: null,
-      localVersion: null,
-      openPullRequests: [],
-      ignoredRulesSummary: [],
-      configError: null,
-    });
-
-    const resStatus = await GET_STATUS(
-      new NextRequest('http://localhost:3000/api/github-sync/status', {
-        headers: { Authorization: 'Bearer token' },
-      }),
-    );
-    expect(resStatus.status).toBe(200);
-    expect(resStatus.headers.get('cache-control')).toBe('no-store');
-    expect((await resStatus.json()).repoFullName).toBe('PCPedroso/tibia-hunt-lab');
-
-    mocks.computeGitHubSyncDiff.mockResolvedValue({
-      ok: true,
-      repoFullName: 'PCPedroso/tibia-hunt-lab',
-      baseBranch: 'main',
-      baseCommit: {
-        sha: 'a'.repeat(40),
-        shortSha: 'aaaaaaa',
-        message: 'init',
-        authorName: 'Pedro',
-        dateIso: '2026-12-16T00:00:00Z',
-        htmlUrl: 'https://github.com/PCPedroso/tibia-hunt-lab/commit/aaa',
-      },
-      added: [],
-      modified: [],
-      deleted: [],
-      unchangedCount: 10,
-      skippedOversized: [],
-      openPullRequests: [],
-      ignoredRules: [],
-      suggestion: {
-        commitMessage: 'chore(app): update 0 files',
-        prTitle: 'chore(app): update 0 files',
-        prDescription: '',
-        branchName: 'sync/app-2026-12-16-0000',
-        commitType: 'chore',
-        detectedScopes: [],
-        impactedAreas: [],
-        fromChangelog: false,
-        hasFirebaseChanges: false,
-      },
-    });
-
-    const resDiff = await GET_DIFF(
-      new NextRequest('http://localhost:3000/api/github-sync/diff', {
-        headers: { Authorization: 'Bearer token' },
-      }),
-    );
-    expect(resDiff.status).toBe(200);
-    expect((await resDiff.json()).unchangedCount).toBe(10);
-  });
-
-  it('rejects POST /api/github-sync/publish payloads exceeding 64 KB with 413 and malformed JSON with 400', async () => {
-    const oversizedBody = JSON.stringify({
-      mode: 'pr',
-      commitMessage: 'feat(ui): oversized',
-      prDescription: 'x'.repeat(70 * 1024),
-      selectedPaths: ['app/page.tsx'],
-    });
-
-    const res413 = await POST_PUBLISH(
-      new NextRequest('http://localhost:3000/api/github-sync/publish', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: oversizedBody,
-      }),
-    );
-    expect(res413.status).toBe(413);
-    expect(mocks.publishGitHubSyncChanges).not.toHaveBeenCalled();
-
-    const res400 = await POST_PUBLISH(
-      new NextRequest('http://localhost:3000/api/github-sync/publish', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: '{invalid json',
-      }),
-    );
-    expect(res400.status).toBe(400);
-    expect(mocks.publishGitHubSyncChanges).not.toHaveBeenCalled();
-  });
-
-  it('forwards valid publish request with verified actorEmail and translates GitHubSyncHttpError', async () => {
-    mocks.publishGitHubSyncChanges.mockResolvedValueOnce({
-      ok: true,
-      mode: 'pr',
-      prNumber: 7,
-      prUrl: 'https://github.com/PCPedroso/tibia-hunt-lab/pull/7',
-      branchName: 'sync/ui-test',
-      commitSha: 'f'.repeat(40),
-      shortCommitSha: 'fffffff',
-      counts: { added: 1, modified: 0, deleted: 0 },
-    });
-
-    const resOk = await POST_PUBLISH(
-      new NextRequest('http://localhost:3000/api/github-sync/publish', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          mode: 'pr',
-          commitMessage: 'feat(ui): new feature',
-          prTitle: 'feat(ui): new feature',
-          branchName: 'sync/ui-test',
-          selectedPaths: ['components/GitHubSyncTab.tsx'],
+  it('enforces 64 KiB payload limit (413) and malformed JSON rejection (400)', async () => {
+    const oversized = JSON.stringify({ pad: 'x'.repeat(70 * 1024) });
+    for (const handler of [handlers.POST_PUBLISH, handlers.POST_PULL, handlers.POST_ROLLBACK, handlers.POST_LOCKS]) {
+      const r413 = await handler(
+        new NextRequest('http://localhost:3000/api/github-sync/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: oversized,
         }),
+      );
+      expect(r413.status).toBe(413);
+      expect(r413.headers.get('cache-control')).toBe('no-store');
+
+      const r400 = await handler(
+        new NextRequest('http://localhost:3000/api/github-sync/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{invalid',
+        }),
+      );
+      expect(r400.status).toBe(400);
+    }
+    expect(engine.publish).not.toHaveBeenCalled();
+    expect(engine.pull).not.toHaveBeenCalled();
+  });
+
+  it('forwards GET status, diff (with branch), file-diff, backups, and locks with no-store', async () => {
+    engine.getStatus.mockResolvedValue({ ok: true, repoFullName: 'o/r' });
+    const rs = await handlers.GET_STATUS(new NextRequest('http://localhost:3000/api/github-sync/status'));
+    expect(rs.status).toBe(200);
+    expect(rs.headers.get('cache-control')).toBe('no-store');
+
+    engine.computeDiff.mockResolvedValue({ ok: true, baseBranch: 'feat/x' });
+    const rd = await handlers.GET_DIFF(
+      new NextRequest('http://localhost:3000/api/github-sync/diff?branch=feat%2Fx'),
+    );
+    expect(rd.status).toBe(200);
+    expect(engine.computeDiff).toHaveBeenCalledWith({ branch: 'feat/x' });
+
+    const rfdMissing = await handlers.GET_FILE_DIFF(
+      new NextRequest('http://localhost:3000/api/github-sync/file-diff'),
+    );
+    expect(rfdMissing.status).toBe(400);
+
+    engine.computeFileDiff.mockResolvedValue({ ok: true, path: 'a.ts' });
+    const rfd = await handlers.GET_FILE_DIFF(
+      new NextRequest('http://localhost:3000/api/github-sync/file-diff?path=a.ts&branch=main'),
+    );
+    expect(rfd.status).toBe(200);
+    expect(engine.computeFileDiff).toHaveBeenCalledWith({ path: 'a.ts', branch: 'main' }, {});
+
+    engine.listBackups.mockResolvedValue({ ok: true, backups: [] });
+    expect((await handlers.GET_BACKUPS(new NextRequest('http://localhost:3000/api/github-sync/backups'))).status).toBe(200);
+
+    engine.listLocks.mockResolvedValue({ ok: true, status: 'ok', locks: [] });
+    expect((await handlers.GET_LOCKS(new NextRequest('http://localhost:3000/api/github-sync/locks'))).status).toBe(200);
+  });
+
+  it('forwards mutating requests with verified actorEmail and maps SyncHttpError / unexpected 500', async () => {
+    engine.publish.mockResolvedValueOnce({ ok: true, mode: 'pr', prNumber: 7 });
+    const rPub = await handlers.POST_PUBLISH(
+      new NextRequest('http://localhost:3000/api/github-sync/publish', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'pr', commitMessage: 'feat: x', selectedPaths: ['a.ts'] }),
       }),
     );
-    expect(resOk.status).toBe(200);
-    expect(mocks.publishGitHubSyncChanges).toHaveBeenCalledWith(
+    expect(rPub.status).toBe(200);
+    expect(engine.publish).toHaveBeenCalledWith(
       expect.objectContaining({ mode: 'pr' }),
       { actorEmail: 'pclpedroso@gmail.com' },
     );
 
-    mocks.publishGitHubSyncChanges.mockRejectedValueOnce(
-      new GitHubSyncHttpError(409, 'Conflito na branch base.'),
-    );
-    const res409 = await POST_PUBLISH(
-      new NextRequest('http://localhost:3000/api/github-sync/publish', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          mode: 'direct',
-          commitMessage: 'fix(ui): conflict test',
-          selectedPaths: ['components/GitHubSyncTab.tsx'],
-          expectedBaseCommitSha: 'a'.repeat(40),
-          confirmDirectPush: true,
-        }),
-      }),
-    );
-    expect(res409.status).toBe(409);
-  });
+    engine.adoptAnchor.mockResolvedValueOnce({ ok: true, anchor: { shortHash: '1111111' } });
+    expect(
+      (
+        await handlers.POST_ANCHOR(
+          new NextRequest('http://localhost:3000/api/github-sync/anchor', {
+            method: 'POST',
+            body: JSON.stringify({ confirmAdopt: true }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
 
-  it('forwards optional branch query parameter on GET /api/github-sync/diff', async () => {
-    mocks.computeGitHubSyncDiff.mockResolvedValueOnce({
+    engine.acquireLocks.mockResolvedValueOnce({ ok: true, acquired: [], conflicts: [], locks: [] });
+    engine.releaseLocks.mockResolvedValueOnce({ ok: true, released: [], denied: [], locks: [] });
+    engine.renewLocks.mockResolvedValueOnce({ ok: true, renewed: [], locks: [] });
+    engine.startValidations.mockResolvedValueOnce({
       ok: true,
-      repoFullName: 'PCPedroso/tibia-hunt-lab',
-      baseBranch: 'feat/test',
-      baseCommit: {
-        sha: 'a'.repeat(40),
-        shortSha: 'aaaaaaa',
-        message: 'feat',
-        authorName: 'Pedro',
-        dateIso: '2026-12-16T00:00:00Z',
-        htmlUrl: 'https://github.com/PCPedroso/tibia-hunt-lab/commit/aaa',
-      },
-      added: [],
-      modified: [],
-      deleted: [],
-      unchangedCount: 5,
-      skippedOversized: [],
-      openPullRequests: [],
-      ignoredRules: [],
-      suggestion: {
-        commitMessage: 'chore(app): update 0 files',
-        prTitle: 'chore(app): update 0 files',
-        prDescription: '',
-        branchName: 'sync/app-2026-12-16-0000',
-        commitType: 'chore',
-        detectedScopes: [],
-        impactedAreas: [],
-        fromChangelog: false,
-        hasFirebaseChanges: false,
-      },
+      run: { runId: 'r1', status: 'running', checkIds: ['lint'], results: [], currentCheckId: 'lint', startedAtIso: '', finishedAtIso: null, workspaceFingerprint: null },
     });
+    engine.getValidationStatus.mockResolvedValueOnce({ ok: true, run: null });
+    engine.cancelValidations.mockResolvedValueOnce({ ok: true, run: null });
 
-    const resBranch = await GET_DIFF(
-      new NextRequest('http://localhost:3000/api/github-sync/diff?branch=feat%2Ftest', {
-        headers: { Authorization: 'Bearer token' },
+    expect(
+      (
+        await handlers.POST_LOCKS(
+          new NextRequest('http://localhost:3000/api/github-sync/locks', {
+            method: 'POST',
+            body: JSON.stringify({ paths: ['a.ts'] }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await handlers.DELETE_LOCKS(
+          new NextRequest('http://localhost:3000/api/github-sync/locks', {
+            method: 'DELETE',
+            body: JSON.stringify({ paths: ['a.ts'] }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await handlers.PATCH_LOCKS(
+          new NextRequest('http://localhost:3000/api/github-sync/locks', {
+            method: 'PATCH',
+            body: JSON.stringify({ paths: ['a.ts'], ttlMinutes: 60 }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const rPostVal = await handlers.POST_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate', {
+        method: 'POST',
+        body: JSON.stringify({ checkIds: ['lint'] }),
       }),
     );
-    expect(resBranch.status).toBe(200);
-    expect(mocks.computeGitHubSyncDiff).toHaveBeenCalledWith({ branch: 'feat/test' });
-  });
+    expect(rPostVal.status).toBe(202);
+    expect(rPostVal.headers.get('cache-control')).toBe('no-store');
 
-  it('validates auth, 64 KB limit, JSON syntax, and pull execution on POST /api/github-sync/pull', async () => {
-    mocks.verifyAdminRequest.mockRejectedValueOnce(
-      new AdminAuthError(403, 'Acesso restrito a administradores.'),
+    const rGetVal = await handlers.GET_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate'),
     );
-    const res403 = await POST_PULL(
+    expect(rGetVal.status).toBe(200);
+    expect(rGetVal.headers.get('cache-control')).toBe('no-store');
+
+    const rDelVal = await handlers.DELETE_VALIDATE(
+      new NextRequest('http://localhost:3000/api/github-sync/validate', { method: 'DELETE' }),
+    );
+    expect(rDelVal.status).toBe(200);
+    expect(rDelVal.headers.get('cache-control')).toBe('no-store');
+
+    engine.pull.mockRejectedValueOnce(new SyncHttpError(409, 'Branch avançou', 'REMOTE_COMMIT_MISMATCH'));
+    const r409 = await handlers.POST_PULL(
       new NextRequest('http://localhost:3000/api/github-sync/pull', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify({ confirmPull: true, selectedPaths: ['a.ts'], expectedRemoteCommitSha: 'a'.repeat(40) }),
       }),
     );
-    expect(res403.status).toBe(403);
+    expect(r409.status).toBe(409);
+    expect(await r409.json()).toMatchObject({ ok: false, code: 'REMOTE_COMMIT_MISMATCH' });
 
-    const res413 = await POST_PULL(
-      new NextRequest('http://localhost:3000/api/github-sync/pull', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ pad: 'x'.repeat(70 * 1024) }),
-      }),
-    );
-    expect(res413.status).toBe(413);
-    expect(mocks.pullGitHubSyncChanges).not.toHaveBeenCalled();
-
-    const res400 = await POST_PULL(
-      new NextRequest('http://localhost:3000/api/github-sync/pull', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: '{invalid json',
-      }),
-    );
-    expect(res400.status).toBe(400);
-
-    mocks.pullGitHubSyncChanges.mockResolvedValueOnce({
-      ok: true,
-      branch: 'main',
-      commitSha: 'a'.repeat(40),
-      shortCommitSha: 'aaaaaaa',
-      counts: { created: 1, updated: 0, deleted: 0 },
-      appliedPaths: ['components/Foo.tsx'],
-      requiresInstall: false,
-      requiresRestart: true,
-      hasFirebaseRulesChanges: false,
-    });
-
-    const resOk = await POST_PULL(
-      new NextRequest('http://localhost:3000/api/github-sync/pull', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          branch: 'main',
-          selectedPaths: ['components/Foo.tsx'],
-          expectedRemoteCommitSha: 'a'.repeat(40),
-          confirmPull: true,
-        }),
-      }),
-    );
-    expect(resOk.status).toBe(200);
-    expect(mocks.pullGitHubSyncChanges).toHaveBeenCalledWith(
-      expect.objectContaining({ branch: 'main', confirmPull: true }),
-      { actorEmail: 'pclpedroso@gmail.com' },
-    );
-    expect(resOk.headers.get('cache-control')).toBe('no-store');
+    engine.getStatus.mockRejectedValueOnce(new Error('secret internal stack'));
+    const r500 = await handlers.GET_STATUS(new NextRequest('http://localhost:3000/api/github-sync/status'));
+    expect(r500.status).toBe(500);
+    const body500 = await r500.json();
+    expect(body500.error).not.toContain('secret internal stack');
   });
 });
-

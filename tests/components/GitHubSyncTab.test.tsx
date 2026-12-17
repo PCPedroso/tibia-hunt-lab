@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'firebase/auth';
 import { GitHubSyncTab } from '@/components/GitHubSyncTab';
+import { ValidationStrip } from '@/modules/github-sync/react/ValidationStrip';
 import type {
   GitHubSyncDiffResponse,
   GitHubSyncStatusResponse,
@@ -64,13 +65,53 @@ function makeStatus(
     ],
     ignoredRulesSummary: ['.env e .env.* (mantendo .env.example)'],
     configError: null,
+    backupsCount: 1,
+    activeLocksCount: 1,
+    locksStatus: 'ok',
+    validationChecks: [{ id: 'lint', label: 'ESLint', optional: false }],
     ...overrides,
   };
 }
 
-function makeDiff(
+function makeDiff3Way(
   overrides: Partial<GitHubSyncDiffResponse> = {},
 ): GitHubSyncDiffResponse {
+  const added = [
+    {
+      path: 'components/GitHubSyncTab.tsx',
+      status: 'added' as const,
+      relation: 'local-only' as const,
+      sizeBytes: 2048,
+      localSha1: 'a'.repeat(40),
+    },
+  ];
+  const modified = [
+    {
+      path: 'CHANGELOG.md',
+      status: 'modified' as const,
+      relation: 'local-only' as const,
+      sizeBytes: 1024,
+      localSha1: 'b'.repeat(40),
+      remoteSha1: 'c'.repeat(40),
+    },
+    {
+      path: 'firestore.rules',
+      status: 'modified' as const,
+      relation: 'local-only' as const,
+      sizeBytes: 512,
+      localSha1: 'd'.repeat(40),
+      remoteSha1: 'e'.repeat(40),
+    },
+  ];
+  const deleted = [
+    {
+      path: 'legacy/old.ts',
+      status: 'deleted' as const,
+      relation: 'local-only' as const,
+      sizeBytes: 256,
+      remoteSha1: 'f'.repeat(40),
+    },
+  ];
   return {
     ok: true,
     repoFullName: 'PCPedroso/tibia-hunt-lab',
@@ -83,42 +124,25 @@ function makeDiff(
       dateIso: '2026-12-16T10:00:00Z',
       htmlUrl: `https://github.com/PCPedroso/tibia-hunt-lab/commit/${HEAD_SHA}`,
     },
-    added: [
-      {
-        path: 'components/GitHubSyncTab.tsx',
-        status: 'added',
-        sizeBytes: 2048,
-        localSha1: 'a'.repeat(40),
-      },
-    ],
-    modified: [
-      {
-        path: 'CHANGELOG.md',
-        status: 'modified',
-        sizeBytes: 1024,
-        localSha1: 'b'.repeat(40),
-        remoteSha1: 'c'.repeat(40),
-      },
-      {
-        path: 'firestore.rules',
-        status: 'modified',
-        sizeBytes: 512,
-        localSha1: 'd'.repeat(40),
-        remoteSha1: 'e'.repeat(40),
-      },
-    ],
-    deleted: [
-      {
-        path: 'legacy/old.ts',
-        status: 'deleted',
-        sizeBytes: 256,
-        remoteSha1: 'f'.repeat(40),
-      },
-    ],
+    diffMode: '3-way',
+    anchorCommitSha: HEAD_SHA,
+    added,
+    modified,
+    deleted,
+    entries: [...added, ...modified, ...deleted].sort((a, b) => a.path.localeCompare(b.path)),
+    counts3Way: {
+      localOnly: 4,
+      remoteOnly: 0,
+      autoMergeable: 0,
+      conflict: 0,
+      unknown2Way: 0,
+      policySpecial: 0,
+    },
     unchangedCount: 40,
     skippedOversized: [{ path: 'public/huge.zip', sizeBytes: 5 * 1024 * 1024 }],
     openPullRequests: [],
     ignoredRules: [],
+    workspaceFingerprint: 'fp-123',
     suggestion: {
       commitMessage: 'feat(ui,firebase): update 4 files',
       prTitle: 'feat(ui,firebase): update 4 files',
@@ -143,7 +167,7 @@ describe('GitHubSyncTab', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders status cards, VERSION.json alignment badge, and retries once on transient status failure', async () => {
+  it('renders status cards, VERSION.json alignment, and retries once on transient 502', async () => {
     let statusCalls = 0;
     const fetchMock = vi.fn(async (url: string) => {
       if (url === '/api/github-sync/status') {
@@ -166,7 +190,7 @@ describe('GitHubSyncTab', () => {
     expect(screen.getByText('GITHUB_TOKEN configurado')).toBeInTheDocument();
   });
 
-  it('shows production read-only notice, PAT guide when missing token, and Remoto avançou badge', async () => {
+  it('shows production read-only notice, PAT guide when missing token, and Remoto avançou', async () => {
     const fetchMock = vi.fn(async () =>
       new Response(
         JSON.stringify(
@@ -201,16 +225,18 @@ describe('GitHubSyncTab', () => {
     ).toBeInTheDocument();
   });
 
-  it('compares diff, filters files, syncs commit/PR title, and publishes a Pull Request', async () => {
+  it('compares 3-way diff, filters files, syncs commit/PR title, and publishes a Pull Request with expectedBaseCommitSha', async () => {
     const user = userEvent.setup();
+    let capturedPublishBody: Record<string, unknown> | null = null;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/github-sync/status') {
         return new Response(JSON.stringify(makeStatus()), { status: 200 });
       }
       if (url === '/api/github-sync/diff') {
-        return new Response(JSON.stringify(makeDiff()), { status: 200 });
+        return new Response(JSON.stringify(makeDiff3Way()), { status: 200 });
       }
       if (url === '/api/github-sync/publish' && init?.method === 'POST') {
+        capturedPublishBody = JSON.parse(String(init.body)) as Record<string, unknown>;
         return new Response(
           JSON.stringify({
             ok: true,
@@ -221,6 +247,8 @@ describe('GitHubSyncTab', () => {
             commitSha: '9'.repeat(40),
             shortCommitSha: '9999999',
             counts: { added: 1, modified: 2, deleted: 1 },
+            anchoredOnBase: true,
+            anchorCommitSha: HEAD_SHA,
           }),
           { status: 200 },
         );
@@ -231,39 +259,30 @@ describe('GitHubSyncTab', () => {
 
     render(<GitHubSyncTab currentUser={makeUser()} />);
 
-    const compareBtn = await screen.findByRole('button', {
-      name: /Comparar com main/i,
-    });
-    await user.click(compareBtn);
-
-    expect(
-      await screen.findByText('components/GitHubSyncTab.tsx'),
-    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
+    expect(await screen.findByText('components/GitHubSyncTab.tsx')).toBeInTheDocument();
     expect(screen.getByText(/public\/huge\.zip/i)).toBeInTheDocument();
     expect(screen.getByText(/CHANGELOG\.md detectado:/i)).toBeInTheDocument();
     expect(screen.getByText(/Regras do Firebase selecionadas:/i)).toBeInTheDocument();
 
-    // Filter by search
     await user.type(screen.getByLabelText('Filtrar arquivos por caminho'), 'GitHubSyncTab');
-    expect(screen.getByText('components/GitHubSyncTab.tsx')).toBeInTheDocument();
     expect(screen.queryByText('legacy/old.ts')).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText('Filtrar arquivos por caminho'));
 
-    // Prefix shortcut keeps commit & PR title synced until manual edit
     await user.click(screen.getByRole('button', { name: 'fix:' }));
     const commitInput = screen.getByLabelText('Mensagem do commit') as HTMLInputElement;
     const prTitleInput = screen.getByLabelText('Título do Pull Request') as HTMLInputElement;
     expect(commitInput.value).toMatch(/^fix: /);
     expect(prTitleInput.value).toBe(commitInput.value);
 
-    // Submit PR
     await user.click(
       screen.getByRole('button', { name: /Criar Pull Request \(4 arquivo\(s\)\)/i }),
     );
-
-    expect(
-      await screen.findByText('Pull Request #99 criado com sucesso!'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Pull Request #99 criado com sucesso!')).toBeInTheDocument();
+    expect(capturedPublishBody).toMatchObject({
+      expectedBaseCommitSha: HEAD_SHA,
+      baseBranch: 'main',
+    });
   });
 
   it('requires explicit confirmation for direct push and clears stale diff on success', async () => {
@@ -273,7 +292,7 @@ describe('GitHubSyncTab', () => {
         return new Response(JSON.stringify(makeStatus()), { status: 200 });
       }
       if (url === '/api/github-sync/diff') {
-        return new Response(JSON.stringify(makeDiff()), { status: 200 });
+        return new Response(JSON.stringify(makeDiff3Way()), { status: 200 });
       }
       if (url === '/api/github-sync/publish' && init?.method === 'POST') {
         return new Response(
@@ -295,9 +314,7 @@ describe('GitHubSyncTab', () => {
 
     render(<GitHubSyncTab currentUser={makeUser()} />);
 
-    await user.click(
-      await screen.findByRole('button', { name: /Comparar com main/i }),
-    );
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
     await screen.findByText('components/GitHubSyncTab.tsx');
 
     await user.click(screen.getByRole('button', { name: /Push direto/i }));
@@ -306,60 +323,31 @@ describe('GitHubSyncTab', () => {
     }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
 
-    await user.click(
-      screen.getByRole('checkbox', {
-        name: /Confirmo que revisei os/i,
-      }),
-    );
+    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisei os/i }));
     expect(submitBtn.disabled).toBe(false);
-
     await user.click(submitBtn);
-    expect(
-      await screen.findByText('Push direto aplicado na branch main!'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText('components/GitHubSyncTab.tsx'),
-    ).not.toBeInTheDocument();
+
+    expect(await screen.findByText('Push direto aplicado na branch main!')).toBeInTheDocument();
+    expect(screen.queryByText('components/GitHubSyncTab.tsx')).not.toBeInTheDocument();
   });
 
-  it('supports comparing a custom branch and pulling changes with local-only and firebase config protections', async () => {
+  it('uses safe 2-way defaults (no destructive pre-selection) and supports custom branch pull with protections', async () => {
     const user = userEvent.setup();
     let capturedPullBody: Record<string, unknown> | null = null;
 
-    const diffWithProtected = makeDiff({
+    const diff2Way: GitHubSyncDiffResponse = makeDiff3Way({
+      diffMode: '2-way',
+      anchorCommitSha: null,
+      anchorWarning: 'Modo 2-way ativo.',
       baseBranch: 'feat/analyser-print-import',
-      added: [
-        {
-          path: 'local-only-draft.ts',
-          status: 'added',
-          sizeBytes: 120,
-          localSha1: 'a'.repeat(40),
-        },
-      ],
+      added: [{ path: 'local-only-draft.ts', status: 'added', sizeBytes: 120, localSha1: 'a'.repeat(40) }],
       modified: [
-        {
-          path: 'firebase-applet-config.json',
-          status: 'modified',
-          sizeBytes: 300,
-          localSha1: 'b'.repeat(40),
-          remoteSha1: 'c'.repeat(40),
-        },
-        {
-          path: 'package.json',
-          status: 'modified',
-          sizeBytes: 900,
-          localSha1: 'd'.repeat(40),
-          remoteSha1: 'e'.repeat(40),
-        },
+        { path: 'firebase-applet-config.json', status: 'modified', sizeBytes: 300, localSha1: 'b'.repeat(40), remoteSha1: 'c'.repeat(40) },
+        { path: 'package.json', status: 'modified', sizeBytes: 900, localSha1: 'd'.repeat(40), remoteSha1: 'e'.repeat(40) },
       ],
-      deleted: [
-        {
-          path: 'components/NewFeature.tsx',
-          status: 'deleted',
-          sizeBytes: 1500,
-          remoteSha1: 'f'.repeat(40),
-        },
-      ],
+      deleted: [{ path: 'components/NewFeature.tsx', status: 'deleted', sizeBytes: 1500, remoteSha1: 'f'.repeat(40) }],
+      entries: undefined,
+      counts3Way: undefined,
     });
 
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -367,7 +355,7 @@ describe('GitHubSyncTab', () => {
         return new Response(JSON.stringify(makeStatus()), { status: 200 });
       }
       if (url === '/api/github-sync/diff?branch=feat%2Fanalyser-print-import') {
-        return new Response(JSON.stringify(diffWithProtected), { status: 200 });
+        return new Response(JSON.stringify(diff2Way), { status: 200 });
       }
       if (url === '/api/github-sync/pull' && init?.method === 'POST') {
         capturedPullBody = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -379,6 +367,7 @@ describe('GitHubSyncTab', () => {
             shortCommitSha: '1111111',
             counts: { created: 1, updated: 1, deleted: 0 },
             appliedPaths: ['components/NewFeature.tsx', 'package.json'],
+            backupId: 'pull-20261216T120000Z-abc123',
             requiresInstall: true,
             requiresRestart: true,
             hasFirebaseRulesChanges: false,
@@ -394,73 +383,46 @@ describe('GitHubSyncTab', () => {
 
     const branchInput = await screen.findByLabelText('Branch remota para comparação');
     await user.type(branchInput, 'feat/analyser-print-import');
+    await user.click(screen.getByRole('button', { name: /Comparar com feat\/analyser-print-import/i }));
+    await screen.findByText('components/NewFeature.tsx');
 
-    const compareBtn = screen.getByRole('button', {
-      name: /Comparar com feat\/analyser-print-import/i,
-    });
-    await user.click(compareBtn);
+    const findCb = (part: string) =>
+      screen
+        .getAllByRole('checkbox')
+        .find((cb) => cb.closest('label')?.textContent?.includes(part)) as HTMLInputElement;
 
-    expect(
-      await screen.findByText('components/NewFeature.tsx'),
-    ).toBeInTheDocument();
+    // 2-way Push safe default: deleted file is NOT pre-selected
+    expect(findCb('components/NewFeature.tsx').checked).toBe(false);
 
     // Switch to Pull mode
     await user.click(screen.getByRole('button', { name: /Baixar do GitHub/i }));
 
-    // Local-only file should be unchecked by default; protected file should be disabled
-    const checkboxes = screen.getAllByRole('checkbox');
-    const findCheckboxForPath = (labelPart: string) =>
-      checkboxes.find((cb) => cb.closest('label')?.textContent?.includes(labelPart)) as
-        | HTMLInputElement
-        | undefined;
-
-    const newFeatureCb = findCheckboxForPath('components/NewFeature.tsx');
-    const pkgCb = findCheckboxForPath('package.json');
-    const localOnlyCb = findCheckboxForPath('local-only-draft.ts');
-    const firebaseCfgCb = findCheckboxForPath('firebase-applet-config.json');
-
-    expect(newFeatureCb?.checked).toBe(true);
-    expect(pkgCb?.checked).toBe(true);
-    expect(localOnlyCb?.checked).toBe(false);
-    expect(firebaseCfgCb?.disabled).toBe(true);
-    expect(firebaseCfgCb?.checked).toBe(false);
+    // 2-way Pull safe default: only remote-missing file (NewFeature) is pre-selected; modified & local-only stay unchecked
+    expect(findCb('components/NewFeature.tsx').checked).toBe(true);
+    expect(findCb('package.json').checked).toBe(false);
+    expect(findCb('local-only-draft.ts').checked).toBe(false);
+    expect(findCb('firebase-applet-config.json').disabled).toBe(true);
     expect(screen.getByText('Protegido')).toBeInTheDocument();
+
+    // Explicitly select package.json
+    await user.click(findCb('package.json'));
     expect(screen.getByText(/Dependências selecionadas:/i)).toBeInTheDocument();
-
-    // Clicking "Marcar visíveis" keeps firebase-applet-config.json unselected
-    await user.click(screen.getByRole('button', { name: /Marcar visíveis/i }));
-    expect(firebaseCfgCb?.checked).toBe(false);
-
-    // Uncheck local-only file again so we don't delete it
-    if (localOnlyCb?.checked) {
-      await user.click(localOnlyCb);
-    }
 
     const pullBtn = screen.getByRole('button', {
       name: /Baixar para o Workspace \(2 arquivo\(s\)\)/i,
     }) as HTMLButtonElement;
     expect(pullBtn.disabled).toBe(true);
 
-    await user.click(
-      screen.getByRole('checkbox', {
-        name: /Confirmo que revisei os 2 arquivo\(s\)/i,
-      }),
-    );
+    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisei os 2 arquivo\(s\)/i }));
     expect(pullBtn.disabled).toBe(false);
-
     await user.click(pullBtn);
 
     expect(
-      await screen.findByText(
-        /Workspace atualizado a partir de feat\/analyser-print-import!/i,
-      ),
+      await screen.findByText(/Workspace atualizado a partir de feat\/analyser-print-import!/i),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Dependências alteradas/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/reinicie o servidor de desenvolvimento/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Dependências alteradas/i)).toBeInTheDocument();
+    expect(screen.getByText(/reinicie o servidor de desenvolvimento/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Desfazer \(restaurar backup\)/i })).toBeInTheDocument();
 
     expect(capturedPullBody).toEqual({
       branch: 'feat/analyser-print-import',
@@ -469,5 +431,369 @@ describe('GitHubSyncTab', () => {
       confirmPull: true,
     });
   });
-});
 
+  it('opens on-demand diff modal, adopts missing anchor, and loads backups and locks sub-tabs', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(JSON.stringify(makeStatus({ localVersion: null })), { status: 200 });
+      }
+      if (url === '/api/github-sync/anchor' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ ok: true, anchor: { commitHash: HEAD_SHA, shortHash: '1111111' } }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/diff') {
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [
+                {
+                  path: 'app/a.ts',
+                  status: 'added',
+                  relation: 'local-only',
+                  sizeBytes: 100,
+                  prOverlaps: [
+                    { number: 33, title: 'PR', authorLogin: 'ana', headRef: 'feat/a', htmlUrl: 'https://github.com/o/r/pull/33', status: 'added' },
+                  ],
+                },
+              ],
+              modified: [],
+              deleted: [],
+              entries: [
+                {
+                  path: 'app/a.ts',
+                  status: 'added',
+                  relation: 'local-only',
+                  sizeBytes: 100,
+                  prOverlaps: [
+                    { number: 33, title: 'PR', authorLogin: 'ana', headRef: 'feat/a', htmlUrl: 'https://github.com/o/r/pull/33', status: 'added' },
+                  ],
+                },
+              ],
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/github-sync/file-diff?')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            path: 'app/a.ts',
+            branch: 'main',
+            isBinary: false,
+            tooLarge: false,
+            sizeBytes: 100,
+            relation: 'local-only',
+            hasBase: false,
+            hasLocal: true,
+            hasRemote: false,
+            policyNotes: [],
+            mergeConflicts: 0,
+            views: {
+              'remote-vs-local': {
+                additions: 1,
+                deletions: 0,
+                truncated: false,
+                hunks: [
+                  {
+                    oldStart: 1,
+                    oldCount: 0,
+                    newStart: 1,
+                    newCount: 1,
+                    lines: [{ type: 'add', oldLine: null, newLine: 1, content: 'export const ok = true;' }],
+                  },
+                ],
+              },
+              'base-vs-local': null,
+              'base-vs-remote': null,
+              'merged-vs-local': null,
+              'merged-vs-remote': null,
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/backups') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            backups: [
+              {
+                id: 'pull-20261216T120000Z-abc',
+                createdAtIso: '2026-12-16T12:00:00Z',
+                actorEmail: 'pclpedroso@gmail.com',
+                branch: 'main',
+                targetCommitSha: HEAD_SHA,
+                shortCommitSha: '1111111',
+                reason: 'pull',
+                counts: { overwritten: 1, created: 0, deleted: 0 },
+                totalBytes: 512,
+                anchorCommitBefore: null,
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/locks') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            status: 'ok',
+            locks: [
+              {
+                path: 'app/a.ts',
+                owner: 'ana@dev.com',
+                reason: 'Ajuste CSS',
+                createdAtIso: '2026-12-16T10:00:00Z',
+                expiresAtIso: '2099-12-16T12:00:00Z',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+
+    // Adopt missing anchor
+    await user.click(await screen.findByRole('button', { name: /Adotar âncora atual/i }));
+    await user.click(screen.getByRole('button', { name: /Confirmar âncora/i }));
+
+    // Compare & inspect diff + PR overlap
+    await user.click(screen.getByRole('button', { name: /Comparar com main/i }));
+    expect(await screen.findByText('PR #33')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ver diff de app\/a\.ts/i }));
+    expect(await screen.findByText('export const ok = true;')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Fechar visualização de diff/i }));
+
+    // Backups tab
+    await user.click(screen.getByRole('tab', { name: /Backups/i }));
+    expect(await screen.findByText('pull-20261216T120000Z-abc')).toBeInTheDocument();
+
+    // Locks tab
+    await user.click(screen.getByRole('tab', { name: /Reservas/i }));
+    expect(await screen.findByText('ana@dev.com')).toBeInTheDocument();
+    expect(screen.getByText('Ajuste CSS')).toBeInTheDocument();
+  });
+
+  it('runs validations asynchronously with polling, recovers from transient 502, auto-expands failures, and supports cancel', async () => {
+    const user = userEvent.setup();
+    let getCount = 0;
+    let mode: 'run1' | 'run2' | 'run2-cancelled' = 'run1';
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url !== '/api/github-sync/validate') {
+        return new Response('{}', { status: 404 });
+      }
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        getCount += 1;
+        if (getCount === 1) {
+          return new Response(JSON.stringify({ ok: true, run: null }), { status: 200 });
+        }
+        if (mode === 'run1') {
+          if (getCount === 2) {
+            return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+          }
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              run: {
+                runId: 'run-1',
+                status: 'completed',
+                startedAtIso: '2026-12-17T10:00:00Z',
+                finishedAtIso: '2026-12-17T10:00:05Z',
+                workspaceFingerprint: 'fp-1',
+                checkIds: ['lint', 'typecheck'],
+                currentCheckId: null,
+                results: [
+                  {
+                    id: 'lint',
+                    label: 'ESLint',
+                    status: 'passed',
+                    exitCode: 0,
+                    durationMs: 1200,
+                    output: '',
+                    truncated: false,
+                    ranAtIso: '2026-12-17T10:00:02Z',
+                    workspaceFingerprint: 'fp-1',
+                  },
+                  {
+                    id: 'typecheck',
+                    label: 'TypeScript',
+                    status: 'failed',
+                    exitCode: 2,
+                    durationMs: 3100,
+                    output: 'app/foo.ts(4,1): error TS2322: Type string is not assignable',
+                    truncated: false,
+                    ranAtIso: '2026-12-17T10:00:05Z',
+                    workspaceFingerprint: 'fp-1',
+                  },
+                ],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (mode === 'run2-cancelled') {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              run: {
+                runId: 'run-2',
+                status: 'cancelled',
+                startedAtIso: '2026-12-17T10:01:00Z',
+                finishedAtIso: '2026-12-17T10:01:02Z',
+                workspaceFingerprint: 'fp-1',
+                checkIds: ['build'],
+                currentCheckId: null,
+                results: [
+                  {
+                    id: 'build',
+                    label: 'Build Next.js',
+                    status: 'cancelled',
+                    exitCode: null,
+                    durationMs: 2000,
+                    output: 'Execução cancelada pelo usuário.',
+                    truncated: false,
+                    ranAtIso: '2026-12-17T10:01:02Z',
+                    workspaceFingerprint: 'fp-1',
+                  },
+                ],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            run: {
+              runId: 'run-2',
+              status: 'running',
+              startedAtIso: '2026-12-17T10:01:00Z',
+              finishedAtIso: null,
+              workspaceFingerprint: 'fp-1',
+              checkIds: ['build'],
+              currentCheckId: 'build',
+              results: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (method === 'POST') {
+        const body = JSON.parse(String(init?.body)) as { checkIds: string[] };
+        if (body.checkIds.includes('build')) {
+          mode = 'run2';
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              run: {
+                runId: 'run-2',
+                status: 'running',
+                startedAtIso: '2026-12-17T10:01:00Z',
+                finishedAtIso: null,
+                workspaceFingerprint: null,
+                checkIds: ['build'],
+                currentCheckId: 'build',
+                results: [],
+              },
+            }),
+            { status: 202 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            run: {
+              runId: 'run-1',
+              status: 'running',
+              startedAtIso: '2026-12-17T10:00:00Z',
+              finishedAtIso: null,
+              workspaceFingerprint: null,
+              checkIds: ['lint', 'typecheck'],
+              currentCheckId: 'lint',
+              results: [],
+            },
+          }),
+          { status: 202 },
+        );
+      }
+
+      if (method === 'DELETE') {
+        mode = 'run2-cancelled';
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            run: {
+              runId: 'run-2',
+              status: 'cancelled',
+              startedAtIso: '2026-12-17T10:01:00Z',
+              finishedAtIso: '2026-12-17T10:01:02Z',
+              workspaceFingerprint: 'fp-1',
+              checkIds: ['build'],
+              currentCheckId: null,
+              results: [
+                {
+                  id: 'build',
+                  label: 'Build Next.js',
+                  status: 'cancelled',
+                  exitCode: null,
+                  durationMs: 2000,
+                  output: 'Execução cancelada pelo usuário.',
+                  truncated: false,
+                  ranAtIso: '2026-12-17T10:01:02Z',
+                  workspaceFingerprint: 'fp-1',
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onResultsUpdate = vi.fn();
+    render(
+      <ValidationStrip
+        checks={[
+          { id: 'lint', label: 'ESLint', description: 'Regras de lint', optional: false },
+          { id: 'typecheck', label: 'TypeScript', description: 'tsc --noEmit', optional: false },
+          { id: 'build', label: 'Build Next.js', description: 'Compilação completa', optional: true },
+        ]}
+        workspaceFingerprint="fp-1"
+        requireBeforePublish={false}
+        apiBaseUrl="/api/github-sync"
+        getAuthHeaders={async () => ({ Authorization: 'Bearer tok' })}
+        resultsById={{}}
+        onResultsUpdate={onResultsUpdate}
+        pollIntervalMs={15}
+      />,
+    );
+
+    expect(screen.getByText('Build Next.js')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Executar rápidas/i }));
+
+    expect(
+      await screen.findByText(/app\/foo\.ts\(4,1\): error TS2322/i, {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Aprovado/)).toBeInTheDocument();
+    expect(screen.getByText(/Falhou \(código 2\)/)).toBeInTheDocument();
+    expect(onResultsUpdate).toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Rodar Build Next.js' }));
+    await user.click(await screen.findByRole('button', { name: /Cancelar/i }));
+    expect(await screen.findByText(/Cancelado/)).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,145 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { CommitSummary, LocalVersionAnchor } from '../types';
+import { DEFAULT_ANCHOR_FILE_NAME } from './policies';
+
+const SHA_REGEX = /^[a-f0-9]{7,40}$/i;
+
+export async function readLocalVersionAnchor(
+  rootDir: string = process.cwd(),
+  anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
+): Promise<LocalVersionAnchor | null> {
+  try {
+    const versionPath = path.join(path.resolve(rootDir), anchorFileName);
+    const raw = await fs.readFile(versionPath, 'utf8');
+    return parseVersionAnchorJson(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function parseVersionAnchorJson(raw: string): LocalVersionAnchor | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<LocalVersionAnchor>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof parsed.commitHash !== 'string' ||
+      !SHA_REGEX.test(parsed.commitHash)
+    ) {
+      return null;
+    }
+
+    let fileBaseShas: Record<string, string | null> | undefined;
+    if (
+      parsed.fileBaseShas &&
+      typeof parsed.fileBaseShas === 'object' &&
+      !Array.isArray(parsed.fileBaseShas)
+    ) {
+      const clean: Record<string, string | null> = {};
+      for (const [k, v] of Object.entries(parsed.fileBaseShas)) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+        if (v === null) {
+          clean[k] = null;
+        } else if (typeof v === 'string' && /^[a-f0-9]{40}$/i.test(v)) {
+          clean[k] = v.toLowerCase();
+        }
+      }
+      if (Object.keys(clean).length > 0) {
+        fileBaseShas = clean;
+      }
+    }
+
+    let lastPr: LocalVersionAnchor['lastPr'];
+    if (
+      parsed.lastPr &&
+      typeof parsed.lastPr === 'object' &&
+      typeof parsed.lastPr.number === 'number' &&
+      typeof parsed.lastPr.branchName === 'string' &&
+      typeof parsed.lastPr.url === 'string'
+    ) {
+      lastPr = {
+        number: parsed.lastPr.number,
+        branchName: parsed.lastPr.branchName,
+        url: parsed.lastPr.url,
+        createdAtIso: String(parsed.lastPr.createdAtIso ?? ''),
+      };
+    }
+
+    return {
+      repository: String(parsed.repository ?? ''),
+      branch: String(parsed.branch ?? 'main'),
+      commitHash: parsed.commitHash,
+      shortHash: String(parsed.shortHash ?? parsed.commitHash.slice(0, 7)),
+      treeSha:
+        typeof parsed.treeSha === 'string' && /^[a-f0-9]{40}$/i.test(parsed.treeSha)
+          ? parsed.treeSha
+          : undefined,
+      commitDateIso: String(parsed.commitDateIso ?? ''),
+      commitMessage: String(parsed.commitMessage ?? ''),
+      syncedAtIso: String(parsed.syncedAtIso ?? ''),
+      syncSource: String(parsed.syncSource ?? 'github_pull'),
+      ...(fileBaseShas ? { fileBaseShas } : {}),
+      ...(lastPr ? { lastPr } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function readRawAnchorFile(
+  rootDir: string,
+  anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
+): Promise<string | null> {
+  try {
+    return await fs.readFile(path.join(path.resolve(rootDir), anchorFileName), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+export async function writeLocalVersionAnchor(
+  rootDir: string,
+  anchor: LocalVersionAnchor,
+  anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
+): Promise<void> {
+  const versionPath = path.join(path.resolve(rootDir), anchorFileName);
+  const payload = `${JSON.stringify(anchor, null, 2)}\n`;
+  const tmpPath = path.join(
+    path.resolve(rootDir),
+    `.gs-tmp-anchor-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`,
+  );
+  await fs.writeFile(tmpPath, payload, 'utf8');
+  try {
+    await fs.rename(tmpPath, versionPath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => undefined);
+    throw err;
+  }
+}
+
+export function buildAnchorFromCommit(params: {
+  repository: string;
+  branch: string;
+  commit: CommitSummary;
+  treeSha?: string;
+  syncSource: string;
+  fileBaseShas?: Record<string, string | null>;
+  lastPr?: LocalVersionAnchor['lastPr'];
+}): LocalVersionAnchor {
+  return {
+    repository: params.repository,
+    branch: params.branch,
+    commitHash: params.commit.sha,
+    shortHash: params.commit.shortSha,
+    ...(params.treeSha ? { treeSha: params.treeSha } : {}),
+    commitDateIso: params.commit.dateIso,
+    commitMessage: params.commit.message,
+    syncedAtIso: new Date().toISOString(),
+    syncSource: params.syncSource,
+    ...(params.fileBaseShas && Object.keys(params.fileBaseShas).length > 0
+      ? { fileBaseShas: params.fileBaseShas }
+      : {}),
+    ...(params.lastPr ? { lastPr: params.lastPr } : {}),
+  };
+}

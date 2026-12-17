@@ -1,0 +1,2004 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Anchor,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Eye,
+  FolderGit2,
+  GitBranch,
+  GitCommitHorizontal,
+  GitPullRequest,
+  History,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Send,
+  ShieldAlert,
+  Unlock,
+} from 'lucide-react';
+import { generateGitHubSyncSuggestion } from '../core/suggestion';
+import type {
+  AdoptAnchorResponse,
+  BackupsListResponse,
+  BackupSnapshotMeta,
+  ConflictResolution,
+  DiffEntry,
+  FileLockEntry,
+  LocksListResponse,
+  RollbackResponse,
+  SyncDiffResponse,
+  SyncDirection,
+  SyncMode,
+  SyncPublishResponse,
+  SyncPullResponse,
+  SyncStatusResponse,
+  ThreeWayRelation,
+  ValidationCheckResult,
+} from '../types';
+import { BackupsPanel } from './BackupsPanel';
+import { FileDiffModal, formatBytesCompact } from './FileDiffModal';
+import { LocksPanel } from './LocksPanel';
+import { ValidationStrip } from './ValidationStrip';
+
+export interface GitHubSyncPanelProps {
+  apiBaseUrl?: string;
+  getAuthHeaders: () => Promise<Record<string, string>>;
+  currentActorEmail: string;
+  title?: string;
+}
+
+type SubView = 'compare' | 'backups' | 'locks';
+type FilterKey =
+  | 'all'
+  | 'local-only'
+  | 'remote-only'
+  | 'auto-mergeable'
+  | 'conflict'
+  | 'added'
+  | 'modified'
+  | 'deleted'
+  | 'policy';
+
+const COMMIT_PREFIXES = ['feat:', 'fix:', 'refactor:', 'docs:', 'test:', 'chore:'] as const;
+
+const FIREBASE_CHECKLIST_FILES = new Set([
+  'firestore.rules',
+  'storage.rules',
+  'firestore.indexes.json',
+  'firebase-blueprint.json',
+]);
+
+const DEFAULT_PULL_PROTECTED_FILES = new Set([
+  'firebase-applet-config.json',
+  'firebase_applet_config.xml',
+  'version.json',
+]);
+
+const DEPENDENCY_MANIFEST_FILES = new Set([
+  'package.json',
+  'bun.lock',
+  'bun.lockb',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+]);
+
+function isPullProtectedEntry(entry: DiffEntry): boolean {
+  if (entry.policy?.action === 'protect-pull') return true;
+  return DEFAULT_PULL_PROTECTED_FILES.has(
+    entry.path.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase(),
+  );
+}
+
+function getAllEntries(diff: SyncDiffResponse): DiffEntry[] {
+  if (Array.isArray(diff.entries) && diff.entries.length > 0) {
+    return diff.entries;
+  }
+  return [...diff.added, ...diff.modified, ...diff.deleted].sort((a, b) =>
+    a.path.localeCompare(b.path),
+  );
+}
+
+function isForeignLock(entry: DiffEntry, actorEmail: string): boolean {
+  if (!entry.lock) return false;
+  return entry.lock.owner.trim().toLowerCase() !== actorEmail.trim().toLowerCase();
+}
+
+function computeSafeDefaultSelection(
+  diff: SyncDiffResponse,
+  direction: SyncDirection,
+  actorEmail: string,
+): Set<string> {
+  const entries = getAllEntries(diff);
+  const selected = new Set<string>();
+  const isThreeWay = diff.diffMode === '3-way';
+
+  for (const entry of entries) {
+    if (direction === 'push') {
+      if (isForeignLock(entry, actorEmail)) continue;
+      if (entry.policy?.action === 'manual-review') continue;
+      if (entry.policy?.envOnlyDiff) continue;
+      if (isThreeWay) {
+        if (entry.relation === 'local-only') {
+          selected.add(entry.path);
+        }
+      } else {
+        // Safe 2-way default: never auto-select remote deletions
+        if (entry.status === 'added' || entry.status === 'modified') {
+          selected.add(entry.path);
+        }
+      }
+    } else {
+      if (isPullProtectedEntry(entry)) continue;
+      if (entry.policy?.envOnlyDiff) continue;
+      if (isThreeWay) {
+        if (entry.relation === 'remote-only' || entry.relation === 'auto-mergeable') {
+          selected.add(entry.path);
+        }
+      } else {
+        // Safe 2-way default: only auto-select missing remote files (status === 'deleted')
+        if (entry.status === 'deleted') {
+          selected.add(entry.path);
+        }
+      }
+    }
+  }
+  return selected;
+}
+
+function relationLabel(entry: DiffEntry, isThreeWay: boolean): { text: string; tone: string } {
+  if (isThreeWay && entry.relation) {
+    const map: Record<ThreeWayRelation, { text: string; tone: string }> = {
+      'local-only': { text: 'Só local', tone: 'text-[var(--gs-ok,#34d399)]' },
+      'remote-only': { text: 'Só remoto', tone: 'text-[var(--gs-info,#60a5fa)]' },
+      'auto-mergeable': { text: 'Mesclável', tone: 'text-[var(--gs-ok,#34d399)]' },
+      conflict: { text: 'Conflito', tone: 'text-[var(--gs-danger,#f87171)]' },
+      converged: { text: 'Convergente', tone: 'text-[var(--gs-muted,#9ca3af)]' },
+      'unknown-2way': { text: '2-way', tone: 'text-[var(--gs-muted,#9ca3af)]' },
+    };
+    return map[entry.relation];
+  }
+  if (entry.status === 'added') {
+    return { text: 'Adicionado', tone: 'text-[var(--gs-ok,#34d399)]' };
+  }
+  if (entry.status === 'deleted') {
+    return { text: 'Removido', tone: 'text-[var(--gs-danger,#f87171)]' };
+  }
+  return { text: 'Modificado', tone: 'text-[var(--gs-warn,#fbbf24)]' };
+}
+
+function formatShortDate(iso: string): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return iso;
+  return new Date(ts).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function safeExternalUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '#';
+  } catch {
+    return '#';
+  }
+}
+
+export function GitHubSyncPanel({
+  apiBaseUrl = '/api/github-sync',
+  getAuthHeaders,
+  currentActorEmail,
+  title = 'GitHub & Sync Administrativo',
+}: GitHubSyncPanelProps) {
+  const [status, setStatus] = useState<SyncStatusResponse | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const [subView, setSubView] = useState<SubView>('compare');
+  const [branchInput, setBranchInput] = useState('');
+  const [showPatGuide, setShowPatGuide] = useState(false);
+
+  const [diff, setDiff] = useState<SyncDiffResponse | null>(null);
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState<string | null>(null);
+
+  const [direction, setDirection] = useState<SyncDirection>('push');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
+  const [conflictResolutions, setConflictResolutions] = useState<
+    Record<string, ConflictResolution>
+  >({});
+
+  // Push form state
+  const [mode, setMode] = useState<SyncMode>('pr');
+  const [commitMessage, setCommitMessage] = useState('');
+  const [prTitle, setPrTitle] = useState('');
+  const [prTitleManuallyEdited, setPrTitleManuallyEdited] = useState(false);
+  const [branchName, setBranchName] = useState('');
+  const [prDescription, setPrDescription] = useState('');
+  const [confirmDirectPush, setConfirmDirectPush] = useState(false);
+  const [anchorStrategy, setAnchorStrategy] = useState<'base' | 'head'>('base');
+  const [ignoreForeignLocks, setIgnoreForeignLocks] = useState(false);
+  const [releaseOwnLocks, setReleaseOwnLocks] = useState(true);
+
+  // Pull form state
+  const [confirmPull, setConfirmPull] = useState(false);
+  const [initializeAnchor, setInitializeAnchor] = useState(true);
+
+  // Submit & result states
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [publishResult, setPublishResult] = useState<SyncPublishResponse | null>(null);
+  const [pullResult, setPullResult] = useState<SyncPullResponse | null>(null);
+  const [rollbackResult, setRollbackResult] = useState<RollbackResponse | null>(null);
+
+  // Anchor adoption state
+  const [confirmingAdopt, setConfirmingAdopt] = useState(false);
+  const [adoptingAnchor, setAdoptingAnchor] = useState(false);
+
+  // Diff modal state
+  const [inspectPath, setInspectPath] = useState<string | null>(null);
+
+  // Backups & locks sub-views state
+  const [backups, setBackups] = useState<BackupSnapshotMeta[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [backupsError, setBackupsError] = useState<string | null>(null);
+  const [backupsLoadedOnce, setBackupsLoadedOnce] = useState(false);
+
+  const [locks, setLocks] = useState<FileLockEntry[]>([]);
+  const [locksStatus, setLocksStatus] = useState<'ok' | 'unavailable' | 'no-token'>('no-token');
+  const [locksLoading, setLocksLoading] = useState(false);
+  const [locksError, setLocksError] = useState<string | null>(null);
+  const [locksLoadedOnce, setLocksLoadedOnce] = useState(false);
+  const [togglingLockPath, setTogglingLockPath] = useState<string | null>(null);
+
+  // Validation results state
+  const [validationResults, setValidationResults] = useState<
+    Record<string, ValidationCheckResult>
+  >({});
+
+  const fetchStatus = useCallback(async () => {
+    setStatusLoading(true);
+    setStatusError(null);
+    const attemptOnce = async (): Promise<SyncStatusResponse> => {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/status`, {
+        headers,
+        cache: 'no-store',
+      });
+      const text = await res.text();
+      let parsed: (SyncStatusResponse & { error?: string }) | null = null;
+      try {
+        parsed = JSON.parse(text) as SyncStatusResponse & { error?: string };
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok || !parsed || parsed.ok !== true) {
+        const err = new Error(
+          parsed?.error ?? `Falha ao consultar status do GitHub (HTTP ${res.status}).`,
+        ) as Error & { status?: number };
+        err.status = res.status;
+        throw err;
+      }
+      return parsed;
+    };
+
+    try {
+      let data: SyncStatusResponse;
+      try {
+        data = await attemptOnce();
+      } catch (firstErr) {
+        const httpStatus = (firstErr as { status?: number })?.status ?? 0;
+        if (httpStatus === 0 || httpStatus >= 500) {
+          data = await attemptOnce();
+        } else {
+          throw firstErr;
+        }
+      }
+      setStatus(data);
+      if (data.locksStatus) setLocksStatus(data.locksStatus);
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : 'Erro ao consultar status do GitHub.',
+      );
+    } finally {
+      setStatusLoading(false);
+    }
+  }, [apiBaseUrl, getAuthHeaders]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!active) return;
+      await fetchStatus();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fetchStatus]);
+
+  const fetchBackups = useCallback(async () => {
+    setBackupsLoading(true);
+    setBackupsError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/backups`, { headers, cache: 'no-store' });
+      const payload = (await res.json().catch(() => null)) as
+        | (BackupsListResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setBackupsError(payload?.error ?? `Falha ao listar backups (HTTP ${res.status}).`);
+        return;
+      }
+      setBackups(payload.backups);
+      setBackupsLoadedOnce(true);
+    } catch (err) {
+      setBackupsError(err instanceof Error ? err.message : 'Erro ao listar backups.');
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [apiBaseUrl, getAuthHeaders]);
+
+  const fetchLocks = useCallback(async () => {
+    setLocksLoading(true);
+    setLocksError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/locks`, { headers, cache: 'no-store' });
+      const payload = (await res.json().catch(() => null)) as
+        | (LocksListResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setLocksStatus('unavailable');
+        setLocksError(payload?.error ?? `Falha ao listar reservas (HTTP ${res.status}).`);
+        return;
+      }
+      setLocks(payload.locks);
+      setLocksStatus(payload.status);
+      setLocksError(payload.warning ?? null);
+      setLocksLoadedOnce(true);
+    } catch (err) {
+      setLocksStatus('unavailable');
+      setLocksError(err instanceof Error ? err.message : 'Erro ao listar reservas.');
+    } finally {
+      setLocksLoading(false);
+    }
+  }, [apiBaseUrl, getAuthHeaders]);
+
+  const effectiveTargetBranch = (branchInput.trim() || status?.baseBranch || 'main').trim();
+
+  async function handleCompare() {
+    setSubView('compare');
+    setDiffLoading(true);
+    setDiffError(null);
+    setSubmitError(null);
+    setPublishResult(null);
+    setPullResult(null);
+    setRollbackResult(null);
+    try {
+      const headers = await getAuthHeaders();
+      const customBranch = branchInput.trim();
+      const defaultBranch = status?.baseBranch ?? 'main';
+      const url =
+        customBranch && customBranch !== defaultBranch
+          ? `${apiBaseUrl}/diff?branch=${encodeURIComponent(customBranch)}`
+          : `${apiBaseUrl}/diff`;
+      const res = await fetch(url, { headers, cache: 'no-store' });
+      const payload = (await res.json().catch(() => null)) as
+        | (SyncDiffResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setDiffError(payload?.error ?? `Falha ao comparar arquivos (HTTP ${res.status}).`);
+        return;
+      }
+      setDiff(payload);
+      setDirection('push');
+      setFilter('all');
+      setSearchQuery('');
+      setConflictResolutions({});
+      setConfirmDirectPush(false);
+      setConfirmPull(false);
+      setIgnoreForeignLocks(false);
+      setAnchorStrategy('base');
+      setSelectedPaths(computeSafeDefaultSelection(payload, 'push', currentActorEmail));
+      setCommitMessage(payload.suggestion.commitMessage);
+      setPrTitle(payload.suggestion.prTitle);
+      setPrTitleManuallyEdited(false);
+      setBranchName(payload.suggestion.branchName);
+      setPrDescription(payload.suggestion.prDescription);
+      if (payload.locks) {
+        setLocks(payload.locks);
+        setLocksLoadedOnce(true);
+      }
+      if (payload.locksStatus) setLocksStatus(payload.locksStatus);
+    } catch (err) {
+      setDiffError(err instanceof Error ? err.message : 'Erro de rede ao comparar.');
+    } finally {
+      setDiffLoading(false);
+    }
+  }
+
+  function handleDirectionChange(next: SyncDirection) {
+    if (next === direction) return;
+    setDirection(next);
+    setFilter('all');
+    setSubmitError(null);
+    setConfirmDirectPush(false);
+    setConfirmPull(false);
+    if (diff) {
+      setSelectedPaths(computeSafeDefaultSelection(diff, next, currentActorEmail));
+    }
+  }
+
+  function handleSubViewChange(next: SubView) {
+    setSubView(next);
+    if (next === 'backups' && !backupsLoadedOnce) {
+      void fetchBackups();
+    } else if (next === 'locks' && !locksLoadedOnce) {
+      void fetchLocks();
+    }
+  }
+
+  const allEntries = useMemo(() => (diff ? getAllEntries(diff) : []), [diff]);
+  const isThreeWay = diff?.diffMode === '3-way';
+
+  const visibleEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allEntries.filter((entry) => {
+      if (q && !entry.path.toLowerCase().includes(q)) return false;
+      if (filter === 'all') return true;
+      if (filter === 'policy') return Boolean(entry.policy || isPullProtectedEntry(entry));
+      if (
+        filter === 'local-only' ||
+        filter === 'remote-only' ||
+        filter === 'auto-mergeable' ||
+        filter === 'conflict'
+      ) {
+        return entry.relation === filter;
+      }
+      return entry.status === filter;
+    });
+  }, [allEntries, filter, searchQuery]);
+
+  const selectedEntries = useMemo(
+    () => allEntries.filter((e) => selectedPaths.has(e.path)),
+    [allEntries, selectedPaths],
+  );
+
+  const selectedCount = selectedEntries.length;
+
+  const hasFirebaseSelected = useMemo(
+    () => selectedEntries.some((e) => FIREBASE_CHECKLIST_FILES.has(e.path.toLowerCase())),
+    [selectedEntries],
+  );
+  const hasDepsSelected = useMemo(
+    () => selectedEntries.some((e) => DEPENDENCY_MANIFEST_FILES.has(e.path.toLowerCase())),
+    [selectedEntries],
+  );
+  const hasChangelogDetected = useMemo(
+    () =>
+      Boolean(diff?.suggestion.fromChangelog) ||
+      allEntries.some((e) => e.path.toLowerCase() === 'changelog.md'),
+    [diff, allEntries],
+  );
+
+  const selectedForeignLocks = useMemo(
+    () => selectedEntries.filter((e) => isForeignLock(e, currentActorEmail)),
+    [selectedEntries, currentActorEmail],
+  );
+  const selectedOwnLocks = useMemo(
+    () => selectedEntries.filter((e) => Boolean(e.lock) && !isForeignLock(e, currentActorEmail)),
+    [selectedEntries, currentActorEmail],
+  );
+
+  const pullCounters = useMemo(() => {
+    let create = 0;
+    let update = 0;
+    let merge = 0;
+    let skipConflict = 0;
+    let deleteLocal = 0;
+    for (const e of selectedEntries) {
+      if (e.status === 'deleted') create += 1;
+      else if (e.status === 'added') deleteLocal += 1;
+      else if (isThreeWay && e.relation === 'auto-mergeable') merge += 1;
+      else if (isThreeWay && e.relation === 'conflict') {
+        const res = conflictResolutions[e.path] ?? 'keep-local';
+        if (res === 'accept-remote') update += 1;
+        else skipConflict += 1;
+      } else {
+        update += 1;
+      }
+    }
+    return { create, update, merge, skipConflict, deleteLocal };
+  }, [selectedEntries, isThreeWay, conflictResolutions]);
+
+  const missingRequiredValidations = useMemo(() => {
+    if (!status?.requireValidationBeforePublish || !status.validationChecks?.length) return [];
+    const fp = diff?.workspaceFingerprint;
+    return status.validationChecks
+      .filter((c) => !c.optional)
+      .filter((c) => {
+        const res = validationResults[c.id];
+        return !res || res.status !== 'passed' || (fp && res.workspaceFingerprint !== fp);
+      })
+      .map((c) => c.label);
+  }, [status, diff, validationResults]);
+
+  function togglePath(entry: DiffEntry) {
+    if (direction === 'pull' && isPullProtectedEntry(entry)) return;
+    setSelectedPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(entry.path)) next.delete(entry.path);
+      else next.add(entry.path);
+      return next;
+    });
+  }
+
+  function handleSelectVisible() {
+    setSelectedPaths((prev) => {
+      const next = new Set(prev);
+      for (const entry of visibleEntries) {
+        if (direction === 'pull' && isPullProtectedEntry(entry)) continue;
+        next.add(entry.path);
+      }
+      return next;
+    });
+  }
+
+  function handleClearSelection() {
+    setSelectedPaths(new Set());
+  }
+
+  function handleApplyPrefix(prefix: string) {
+    const stripped = commitMessage.replace(/^[a-z]+(?:\([^)]*\))?:\s*/i, '').trim();
+    const updated = `${prefix} ${stripped}`.trim();
+    setCommitMessage(updated);
+    if (!prTitleManuallyEdited) {
+      setPrTitle(updated);
+    }
+  }
+
+  function handleRegenerateSuggestion() {
+    const files = selectedEntries.map((e) => ({ path: e.path, status: e.status }));
+    const next = generateGitHubSyncSuggestion(files);
+    setCommitMessage(next.commitMessage);
+    if (!prTitleManuallyEdited) setPrTitle(next.prTitle);
+    setBranchName(next.branchName);
+    setPrDescription(next.prDescription);
+  }
+
+  async function handleQuickToggleLock(entry: DiffEntry) {
+    if (!status?.tokenConfigured || togglingLockPath) return;
+    setTogglingLockPath(entry.path);
+    setSubmitError(null);
+    const hasOwn = Boolean(entry.lock) && !isForeignLock(entry, currentActorEmail);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/locks`, {
+        method: hasOwn ? 'DELETE' : 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          hasOwn
+            ? { paths: [entry.path], force: false }
+            : { paths: [entry.path], ttlMinutes: 120 },
+        ),
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        locks?: FileLockEntry[];
+      } | null;
+      if (!res.ok || !payload?.ok || !payload.locks) {
+        setSubmitError(payload?.error ?? 'Falha ao atualizar reserva do arquivo.');
+        return;
+      }
+      syncLocksIntoState(payload.locks);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Erro ao atualizar reserva.');
+    } finally {
+      setTogglingLockPath(null);
+    }
+  }
+
+  function syncLocksIntoState(nextLocks: FileLockEntry[]) {
+    setLocks(nextLocks);
+    setLocksStatus('ok');
+    setStatus((prev) => (prev ? { ...prev, activeLocksCount: nextLocks.length } : prev));
+    const byPath = new Map(nextLocks.map((l) => [l.path, l]));
+    setDiff((prev) => {
+      if (!prev) return prev;
+      const updateEntry = (e: DiffEntry): DiffEntry => {
+        const lock = byPath.get(e.path);
+        if (lock) return { ...e, lock };
+        if (e.lock) {
+          const copy = { ...e };
+          delete copy.lock;
+          return copy;
+        }
+        return e;
+      };
+      return {
+        ...prev,
+        added: prev.added.map(updateEntry),
+        modified: prev.modified.map(updateEntry),
+        deleted: prev.deleted.map(updateEntry),
+        entries: prev.entries ? prev.entries.map(updateEntry) : undefined,
+        locks: nextLocks,
+        locksStatus: 'ok',
+      };
+    });
+  }
+
+  async function handlePublish(e: React.FormEvent) {
+    e.preventDefault();
+    if (!diff || selectedCount === 0 || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    setPublishResult(null);
+    try {
+      const headers = await getAuthHeaders();
+      const sortedPaths = Array.from(selectedPaths).sort();
+      const body: Record<string, unknown> = {
+        mode,
+        commitMessage: commitMessage.trim(),
+        selectedPaths: sortedPaths,
+        expectedBaseCommitSha: diff.baseCommit.sha,
+        baseBranch: diff.baseBranch,
+      };
+      if (mode === 'pr') {
+        body.prTitle = prTitle.trim();
+        body.prDescription = prDescription.trim();
+        body.branchName = branchName.trim();
+        if (anchorStrategy === 'head') body.anchorStrategy = 'head';
+      } else {
+        body.confirmDirectPush = confirmDirectPush;
+        if (prDescription.trim()) body.prDescription = prDescription.trim();
+      }
+      if (ignoreForeignLocks) body.ignoreForeignLocks = true;
+      if (releaseOwnLocks && selectedOwnLocks.length > 0) body.releaseOwnLocks = true;
+      if (diff.workspaceFingerprint) body.validationFingerprint = diff.workspaceFingerprint;
+
+      const res = await fetch(`${apiBaseUrl}/publish`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | (SyncPublishResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setSubmitError(payload?.error ?? `Falha ao publicar (HTTP ${res.status}).`);
+        return;
+      }
+      setPublishResult(payload);
+      setDiff(null);
+      setSelectedPaths(new Set());
+      setConfirmDirectPush(false);
+      await fetchStatus();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao publicar.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePull(e: React.FormEvent) {
+    e.preventDefault();
+    if (!diff || selectedCount === 0 || !confirmPull || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    setPullResult(null);
+    try {
+      const headers = await getAuthHeaders();
+      const sortedPaths = Array.from(selectedPaths).sort();
+      const body: Record<string, unknown> = {
+        branch: diff.baseBranch,
+        selectedPaths: sortedPaths,
+        expectedRemoteCommitSha: diff.baseCommit.sha,
+        confirmPull: true,
+      };
+      const relevantResolutions: Record<string, ConflictResolution> = {};
+      for (const p of sortedPaths) {
+        if (conflictResolutions[p]) relevantResolutions[p] = conflictResolutions[p];
+      }
+      if (Object.keys(relevantResolutions).length > 0) {
+        body.conflictResolutions = relevantResolutions;
+      }
+      if (!status?.localVersion && initializeAnchor) {
+        body.initializeAnchor = true;
+      }
+
+      const res = await fetch(`${apiBaseUrl}/pull`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | (SyncPullResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setSubmitError(payload?.error ?? `Falha ao baixar alterações (HTTP ${res.status}).`);
+        return;
+      }
+      setPullResult(payload);
+      setDiff(null);
+      setSelectedPaths(new Set());
+      setConfirmPull(false);
+      setBackupsLoadedOnce(false);
+      await fetchStatus();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao baixar alterações.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleQuickUndoPull(snapshotId: string) {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/rollback`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ snapshotId, confirmRollback: true }),
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | (RollbackResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setSubmitError(payload?.error ?? `Falha ao desfazer pull (HTTP ${res.status}).`);
+        return;
+      }
+      setPullResult(null);
+      setRollbackResult(payload);
+      setBackupsLoadedOnce(false);
+      await fetchStatus();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao restaurar backup.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleAdoptAnchor() {
+    if (!status?.remoteHead || adoptingAnchor) return;
+    setAdoptingAnchor(true);
+    setSubmitError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${apiBaseUrl}/anchor`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branch: effectiveTargetBranch,
+          expectedRemoteCommitSha:
+            effectiveTargetBranch === status.baseBranch ? status.remoteHead.sha : undefined,
+          confirmAdopt: true,
+        }),
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | (AdoptAnchorResponse & { error?: string })
+        | null;
+      if (!res.ok || !payload?.ok) {
+        setSubmitError(payload?.error ?? `Falha ao adotar âncora (HTTP ${res.status}).`);
+        return;
+      }
+      setConfirmingAdopt(false);
+      setDiff(null);
+      await fetchStatus();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao adotar âncora.');
+    } finally {
+      setAdoptingAnchor(false);
+    }
+  }
+
+  const alignmentState = useMemo(() => {
+    if (!status?.remoteHead) return null;
+    if (!status.localVersion) return 'missing';
+    return status.localVersion.commitHash.toLowerCase() ===
+      status.remoteHead.sha.toLowerCase()
+      ? 'aligned'
+      : 'behind';
+  }, [status]);
+
+  const canPublish = Boolean(
+    status?.availableInThisEnv &&
+      status?.tokenConfigured &&
+      selectedCount > 0 &&
+      commitMessage.trim().length >= 5 &&
+      (mode === 'direct'
+        ? status.directPushAllowed && confirmDirectPush
+        : prTitle.trim().length >= 5 && branchName.trim().length >= 3) &&
+      (selectedForeignLocks.length === 0 || ignoreForeignLocks) &&
+      missingRequiredValidations.length === 0 &&
+      !submitting,
+  );
+
+  const canPull = Boolean(
+    status?.environment === 'development' &&
+      selectedCount > 0 &&
+      confirmPull &&
+      !submitting,
+  );
+
+  const filterOptions: Array<{ key: FilterKey; label: string; count: number }> = useMemo(() => {
+    if (!diff) return [];
+    const policyCount = allEntries.filter(
+      (e) => Boolean(e.policy) || isPullProtectedEntry(e),
+    ).length;
+    if (isThreeWay && diff.counts3Way) {
+      return [
+        { key: 'all', label: 'Todos', count: allEntries.length },
+        { key: 'local-only', label: 'Só local', count: diff.counts3Way.localOnly },
+        { key: 'remote-only', label: 'Só remoto', count: diff.counts3Way.remoteOnly },
+        { key: 'auto-mergeable', label: 'Mescláveis', count: diff.counts3Way.autoMergeable },
+        { key: 'conflict', label: 'Conflitos', count: diff.counts3Way.conflict },
+        { key: 'policy', label: 'Políticas', count: policyCount },
+      ];
+    }
+    return [
+      { key: 'all', label: 'Todos', count: allEntries.length },
+      { key: 'added', label: 'Adicionados', count: diff.added.length },
+      { key: 'modified', label: 'Modificados', count: diff.modified.length },
+      { key: 'deleted', label: 'Removidos', count: diff.deleted.length },
+      { key: 'policy', label: 'Políticas', count: policyCount },
+    ];
+  }, [diff, allEntries, isThreeWay]);
+
+  const backupsCount = backupsLoadedOnce ? backups.length : (status?.backupsCount ?? 0);
+  const locksCount = locksLoadedOnce ? locks.length : (status?.activeLocksCount ?? 0);
+
+  return (
+    <div className="space-y-4 text-[var(--gs-text,#f1f3f9)]">
+      {/* Header & Controls */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <FolderGit2 className="h-5 w-5 text-[var(--gs-accent,#d4a24c)]" aria-hidden="true" />
+            <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          </div>
+          <p className="mt-0.5 text-xs text-[var(--gs-muted,#9ca3af)]">
+            Sincronização 3-way com PRs ancorados, diff por linha, backups automáticos e reservas entre devs.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label
+              htmlFor="gs-target-branch"
+              className="mb-1 block text-[11px] text-[var(--gs-muted,#9ca3af)]"
+            >
+              Branch remota
+            </label>
+            <input
+              id="gs-target-branch"
+              aria-label="Branch remota para comparação"
+              type="text"
+              value={branchInput}
+              onChange={(e) => {
+                setBranchInput(e.target.value);
+                if (diff) {
+                  setDiff(null);
+                  setSelectedPaths(new Set());
+                }
+              }}
+              placeholder={status?.baseBranch ?? 'main'}
+              className="w-44 rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1.5 font-mono text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchStatus()}
+            disabled={statusLoading}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] transition-colors duration-150 hover:bg-[var(--gs-surface-high,#1a1e2b)] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${statusLoading ? 'animate-spin' : ''}`} />
+            Atualizar status
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCompare()}
+            disabled={diffLoading || !status?.connectionOk}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[var(--gs-accent,#d4a24c)] px-3 py-1.5 text-xs font-medium text-[var(--gs-on-accent,#1c1302)] transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            {diffLoading ? 'Comparando...' : `Comparar com ${effectiveTargetBranch}`}
+          </button>
+        </div>
+      </div>
+
+      {/* Status Loading / Error */}
+      {statusError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-[var(--gs-danger,#f87171)]/40 bg-[var(--gs-danger-bg,rgba(239,68,68,0.14))] px-3.5 py-2.5 text-xs text-[var(--gs-danger,#f87171)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{statusError}</span>
+        </div>
+      ) : null}
+
+      {statusLoading && !status ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 animate-pulse rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)]"
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {/* 4 Flat Summary Cards */}
+      {status ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
+              Repositório
+            </p>
+            <p className="mt-1 truncate font-mono text-sm font-medium">
+              {status.repoFullName || 'Não configurado'}
+            </p>
+            <p className="mt-1 text-xs text-[var(--gs-muted,#9ca3af)]">
+              <span className="font-mono">{status.baseBranch}</span>
+              {' · '}
+              <span
+                className={
+                  status.tokenConfigured
+                    ? 'text-[var(--gs-ok,#34d399)]'
+                    : 'text-[var(--gs-warn,#fbbf24)]'
+                }
+              >
+                {status.tokenConfigured ? 'GITHUB_TOKEN configurado' : 'GITHUB_TOKEN ausente'}
+              </span>
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
+              HEAD remoto
+            </p>
+            {status.remoteHead ? (
+              <>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <GitCommitHorizontal className="h-4 w-4 shrink-0 text-[var(--gs-muted,#9ca3af)]" />
+                  <a
+                    href={safeExternalUrl(status.remoteHead.htmlUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-sm font-medium hover:text-[var(--gs-accent,#d4a24c)]"
+                  >
+                    {status.remoteHead.shortSha}
+                  </a>
+                </div>
+                <p className="mt-1 truncate text-xs text-[var(--gs-muted,#9ca3af)]" title={status.remoteHead.message}>
+                  {status.remoteHead.message || 'Sem mensagem'}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-[var(--gs-danger,#f87171)]">
+                {status.connectionError ?? 'Indisponível'}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
+              Âncora local
+            </p>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="font-mono text-sm font-medium">
+                {status.localVersion ? status.localVersion.shortHash : 'Não definida'}
+              </span>
+              {alignmentState === 'aligned' ? (
+                <span className="text-xs font-medium text-[var(--gs-ok,#34d399)]">Alinhado</span>
+              ) : alignmentState === 'behind' ? (
+                <span className="text-xs font-medium text-[var(--gs-warn,#fbbf24)]">
+                  Remoto avançou
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1 truncate text-xs text-[var(--gs-muted,#9ca3af)]">
+              {status.localVersion
+                ? `${status.localVersion.branch} · ${formatShortDate(status.localVersion.syncedAtIso)}`
+                : 'Crie para ativar merge 3-way'}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
+              Pull Requests abertos
+            </p>
+            <p className="mt-1 font-mono text-sm font-medium tabular-nums">
+              {status.openPullRequests.length}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-[var(--gs-muted,#9ca3af)]">
+              {status.openPullRequests.length === 0 ? (
+                <span>Nenhum PR aberto</span>
+              ) : (
+                status.openPullRequests.slice(0, 4).map((pr) => (
+                  <a
+                    key={pr.number}
+                    href={safeExternalUrl(pr.htmlUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${pr.title} (${pr.authorLogin})`}
+                    className="font-mono text-[var(--gs-info,#60a5fa)] hover:underline"
+                  >
+                    #{pr.number}
+                  </a>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Production read-only banner */}
+      {status && !status.availableInThisEnv ? (
+        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--gs-warn,#fbbf24)]/40 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-3.5 py-2.5 text-xs">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-warn,#fbbf24)]" />
+          <div>
+            <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+              Modo somente leitura em produção ativo
+            </p>
+            <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+              Publicação, pull, restauração de backups e validações ficam desabilitados em ambiente de produção.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Missing token collapsible PAT guide */}
+      {status && !status.tokenConfigured ? (
+        <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)]">
+          <button
+            type="button"
+            onClick={() => setShowPatGuide((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--gs-text,#f1f3f9)]"
+          >
+            <span className="flex items-center gap-2">
+              <KeyRound className="h-3.5 w-3.5 text-[var(--gs-accent,#d4a24c)]" />
+              Como configurar o Fine-grained Personal Access Token
+            </span>
+            {showPatGuide ? (
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--gs-muted,#9ca3af)]" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 text-[var(--gs-muted,#9ca3af)]" />
+            )}
+          </button>
+          {showPatGuide ? (
+            <ol className="list-decimal space-y-1 border-t border-[var(--gs-border,#1f2430)] px-8 py-3 text-xs text-[var(--gs-muted,#9ca3af)]">
+              <li>Acesse GitHub → Settings → Developer settings → Fine-grained tokens.</li>
+              <li>Restrinja o acesso apenas ao repositório <span className="font-mono">{status.repoFullName || 'alvo'}</span>.</li>
+              <li>Conceda <span className="font-medium text-[var(--gs-text,#f1f3f9)]">Contents: Read and write</span> e <span className="font-medium text-[var(--gs-text,#f1f3f9)]">Pull requests: Read and write</span>.</li>
+              <li>Adicione a variável <span className="font-mono">GITHUB_TOKEN</span> apenas no ambiente do servidor e reinicie.</li>
+            </ol>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Missing anchor banner */}
+      {status && status.connectionOk && !status.localVersion && status.environment === 'development' ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--gs-info,#60a5fa)]/35 bg-[var(--gs-info-bg,rgba(59,130,246,0.14))] px-3.5 py-2.5 text-xs">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <Anchor className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-info,#60a5fa)]" />
+            <div>
+              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                Âncora 3-way (VERSION.json) ausente
+              </p>
+              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                Sem ela, o comparador opera em modo 2-way e não distingue edições suas das alterações de outros devs. Se este workspace acabou de ser sincronizado, adote o HEAD atual como base.
+              </p>
+            </div>
+          </div>
+          {!confirmingAdopt ? (
+            <button
+              type="button"
+              onClick={() => setConfirmingAdopt(true)}
+              className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+            >
+              Adotar âncora atual
+            </button>
+          ) : (
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={adoptingAnchor}
+                onClick={() => setConfirmingAdopt(false)}
+                className="rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={adoptingAnchor}
+                onClick={() => void handleAdoptAnchor()}
+                className="rounded bg-[var(--gs-accent,#d4a24c)] px-2.5 py-1 text-xs font-medium text-[var(--gs-on-accent,#1c1302)] disabled:opacity-50"
+              >
+                {adoptingAnchor ? 'Salvando...' : 'Confirmar âncora'}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* Result banners */}
+      {publishResult ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[var(--gs-ok,#34d399)]/40 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs"
+        >
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+            <div>
+              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                {publishResult.mode === 'pr'
+                  ? `Pull Request #${publishResult.prNumber} criado com sucesso!`
+                  : `Push direto aplicado na branch ${publishResult.branchName}!`}
+              </p>
+              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                <span className="font-mono">{publishResult.shortCommitSha}</span>
+                {' · '}
+                <span className="font-mono tabular-nums">
+                  +{publishResult.counts.added} ~{publishResult.counts.modified} -
+                  {publishResult.counts.deleted}
+                </span>
+                {publishResult.mode === 'pr' && publishResult.anchoredOnBase && publishResult.anchorCommitSha
+                  ? ` · Ancorado no commit ${publishResult.anchorCommitSha.slice(0, 7)}`
+                  : ''}
+                {publishResult.releasedLocks?.length
+                  ? ` · ${publishResult.releasedLocks.length} reserva(s) liberada(s)`
+                  : ''}
+              </p>
+            </div>
+          </div>
+          <a
+            href={safeExternalUrl(
+              publishResult.mode === 'pr' ? publishResult.prUrl : publishResult.commitUrl,
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-[var(--gs-ok,#34d399)] hover:underline"
+          >
+            Abrir no GitHub
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      ) : null}
+
+      {pullResult ? (
+        <div
+          role="status"
+          className="space-y-1.5 rounded-lg border border-[var(--gs-ok,#34d399)]/40 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                Workspace atualizado a partir de {pullResult.branch}!
+              </p>
+            </div>
+            {pullResult.backupId ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleQuickUndoPull(pullResult.backupId!)}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)] disabled:opacity-50"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Desfazer (restaurar backup)
+              </button>
+            ) : null}
+          </div>
+          <p className="text-[var(--gs-muted,#9ca3af)]">
+            <span className="font-mono">{pullResult.shortCommitSha}</span>
+            {' · '}
+            <span className="font-mono tabular-nums">
+              {pullResult.counts.created} criado(s), {pullResult.counts.updated} atualizado(s)
+              {pullResult.counts.merged ? `, ${pullResult.counts.merged} mesclado(s)` : ''}
+              {pullResult.counts.deleted ? `, ${pullResult.counts.deleted} removido(s)` : ''}
+              {pullResult.counts.skipped ? `, ${pullResult.counts.skipped} ignorado(s)` : ''}
+            </span>
+          </p>
+          {pullResult.requiresInstall ? (
+            <p className="text-[var(--gs-warn,#fbbf24)]">
+              Dependências alteradas: execute <span className="font-mono">npm install</span> se necessário.
+            </p>
+          ) : null}
+          {pullResult.requiresRestart ? (
+            <p className="text-[var(--gs-muted,#9ca3af)]">
+              Arquivos de código ou configuração mudaram: reinicie o servidor de desenvolvimento se notar estado antigo.
+            </p>
+          ) : null}
+          {pullResult.hasFirebaseRulesChanges ? (
+            <p className="text-[var(--gs-warn,#fbbf24)]">
+              Regras do Firebase alteradas: valide os testes de contrato antes de publicar as regras.
+            </p>
+          ) : null}
+          {pullResult.skippedConflicts && pullResult.skippedConflicts.length > 0 ? (
+            <p className="text-[var(--gs-warn,#fbbf24)]">
+              Conflitos mantidos localmente ({pullResult.skippedConflicts.length}):{' '}
+              <span className="font-mono">{pullResult.skippedConflicts.join(', ')}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {rollbackResult ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-[var(--gs-ok,#34d399)]/40 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+          <span>
+            Backup <span className="font-mono">{rollbackResult.restoredSnapshotId}</span> restaurado (
+            <span className="font-mono tabular-nums">{rollbackResult.restoredFilesCount}</span> restaurado(s),{' '}
+            <span className="font-mono tabular-nums">{rollbackResult.removedFilesCount}</span> removido(s)).
+          </span>
+        </div>
+      ) : null}
+
+      {/* Sub-view segmented tabs */}
+      <div
+        role="tablist"
+        aria-label="Seções de sincronização"
+        className="inline-flex rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-0.5"
+      >
+        {(
+          [
+            { key: 'compare', label: 'Comparar', icon: GitPullRequest },
+            { key: 'backups', label: `Backups (${backupsCount})`, icon: History },
+            { key: 'locks', label: `Reservas (${locksCount})`, icon: Lock },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = subView === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleSubViewChange(tab.key)}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                active
+                  ? 'bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                  : 'text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Backups Sub-view */}
+      {subView === 'backups' ? (
+        <BackupsPanel
+          backups={backups}
+          loading={backupsLoading}
+          error={backupsError}
+          canMutate={status?.environment === 'development'}
+          apiBaseUrl={apiBaseUrl}
+          getAuthHeaders={getAuthHeaders}
+          onRefresh={() => void fetchBackups()}
+          onRestored={(res) => {
+            setRollbackResult(res);
+            setDiff(null);
+            void fetchBackups();
+            void fetchStatus();
+          }}
+        />
+      ) : null}
+
+      {/* Locks Sub-view */}
+      {subView === 'locks' ? (
+        <LocksPanel
+          locks={locks}
+          status={locksStatus}
+          loading={locksLoading}
+          error={locksError}
+          currentActorEmail={currentActorEmail}
+          canMutate={Boolean(status?.tokenConfigured && status?.availableInThisEnv)}
+          apiBaseUrl={apiBaseUrl}
+          getAuthHeaders={getAuthHeaders}
+          onRefresh={() => void fetchLocks()}
+          onLocksUpdated={syncLocksIntoState}
+        />
+      ) : null}
+
+      {/* Compare Sub-view */}
+      {subView === 'compare' ? (
+        <div className="space-y-4">
+          {diffError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-[var(--gs-danger,#f87171)]/40 bg-[var(--gs-danger-bg,rgba(239,68,68,0.14))] px-3.5 py-2.5 text-xs text-[var(--gs-danger,#f87171)]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{diffError}</span>
+            </div>
+          ) : null}
+
+          {diffLoading ? (
+            <div className="space-y-2 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4" aria-busy="true">
+              <div className="h-5 w-1/3 animate-pulse rounded bg-[var(--gs-surface-high,#1a1e2b)]" />
+              <div className="h-9 animate-pulse rounded bg-[var(--gs-surface-high,#1a1e2b)]" />
+              <div className="h-9 animate-pulse rounded bg-[var(--gs-surface-high,#1a1e2b)]" />
+              <div className="h-9 animate-pulse rounded bg-[var(--gs-surface-high,#1a1e2b)]" />
+            </div>
+          ) : !diff ? (
+            <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-4 py-10 text-center">
+              <p className="text-sm font-medium text-[var(--gs-text,#f1f3f9)]">
+                Clique em &ldquo;Comparar com {effectiveTargetBranch}&rdquo; para inspecionar diferenças
+              </p>
+              <p className="mt-1 text-xs text-[var(--gs-muted,#9ca3af)]">
+                Nenhuma alteração é gravada no disco ou enviada ao GitHub sem sua confirmação explícita.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Contextual warnings */}
+              {diff.anchorWarning ? (
+                <div className="rounded-lg border border-[var(--gs-warn,#fbbf24)]/35 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-3.5 py-2 text-xs text-[var(--gs-text,#f1f3f9)]">
+                  {diff.anchorWarning} Seleção inicial conservadora: exclusões (no envio) e sobrescritas (no pull) não são marcadas automaticamente.
+                </div>
+              ) : null}
+
+              {diff.mixedBaseWarning ? (
+                <div className="rounded-lg border border-[var(--gs-info,#60a5fa)]/35 bg-[var(--gs-info-bg,rgba(59,130,246,0.14))] px-3.5 py-2 text-xs text-[var(--gs-text,#f1f3f9)]">
+                  {diff.mixedBaseWarning}
+                </div>
+              ) : null}
+
+              {diff.skippedOversized.length > 0 ? (
+                <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3.5 py-2 text-xs text-[var(--gs-muted,#9ca3af)]">
+                  Ignorados por tamanho acima de 4 MiB:{' '}
+                  <span className="font-mono text-[var(--gs-text,#f1f3f9)]">
+                    {diff.skippedOversized
+                      .map((s) => `${s.path} (${formatBytesCompact(s.sizeBytes)})`)
+                      .join(', ')}
+                  </span>
+                </div>
+              ) : null}
+
+              {allEntries.length === 0 ? (
+                <div className="rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-surface,#131620)] px-4 py-10 text-center">
+                  <CheckCircle2 className="mx-auto h-6 w-6 text-[var(--gs-ok,#34d399)]" />
+                  <p className="mt-2 text-sm font-medium">
+                    Workspace totalmente alinhado com {diff.baseBranch}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--gs-muted,#9ca3af)]">
+                    <span className="font-mono tabular-nums">{diff.unchangedCount}</span> arquivo(s) verificado(s) no commit{' '}
+                    <span className="font-mono">{diff.baseCommit.shortSha}</span>.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  {/* Left: file table */}
+                  <div className="space-y-3 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4 lg:col-span-7">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDirectionChange('push')}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                            direction === 'push'
+                              ? 'bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                              : 'text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+                          }`}
+                        >
+                          <Send className="h-3 w-3" />
+                          Enviar para o GitHub
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDirectionChange('pull')}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                            direction === 'pull'
+                              ? 'bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                              : 'text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+                          }`}
+                        >
+                          <Download className="h-3 w-3" />
+                          Baixar do GitHub
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-[var(--gs-muted,#9ca3af)]">
+                        <span className="font-mono">{isThreeWay ? '3-way' : '2-way'}</span>
+                        {' · '}
+                        <span className="font-mono tabular-nums">{selectedCount}</span>/
+                        <span className="font-mono tabular-nums">{allEntries.length}</span> selecionado(s)
+                      </p>
+                    </div>
+
+                    {/* Filter bar & search */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {filterOptions.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setFilter(opt.key)}
+                          className={`whitespace-nowrap rounded border px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                            filter === opt.key
+                              ? 'border-[var(--gs-accent,#d4a24c)] bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                              : 'border-[var(--gs-border,#1f2430)] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+                          }`}
+                        >
+                          {opt.label}{' '}
+                          <span className="font-mono tabular-nums">{opt.count}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="relative min-w-[200px] flex-1">
+                        <Search
+                          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gs-muted,#9ca3af)]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="search"
+                          aria-label="Filtrar arquivos por caminho"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Filtrar por caminho..."
+                          className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                        />
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleSelectVisible}
+                          className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                        >
+                          Marcar visíveis
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleClearSelection}
+                          className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]"
+                        >
+                          Limpar seleção
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Entries list */}
+                    <div className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]">
+                      {visibleEntries.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-[var(--gs-muted,#9ca3af)]">
+                          Nenhum arquivo corresponde ao filtro atual.
+                        </p>
+                      ) : (
+                        visibleEntries.map((entry) => {
+                          const protectedPull = direction === 'pull' && isPullProtectedEntry(entry);
+                          const checked = selectedPaths.has(entry.path);
+                          const rel = relationLabel(entry, isThreeWay);
+                          const foreignLock = isForeignLock(entry, currentActorEmail);
+                          const ownLock = Boolean(entry.lock) && !foreignLock;
+
+                          return (
+                            <div
+                              key={entry.path}
+                              className="flex min-h-[42px] items-start justify-between gap-2 py-2"
+                            >
+                              <label
+                                className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+                                  protectedPull ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={protectedPull}
+                                  onChange={() => togglePath(entry)}
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--gs-accent,#d4a24c)]"
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span
+                                    className="block truncate font-mono text-xs text-[var(--gs-text,#f1f3f9)]"
+                                    title={entry.path}
+                                  >
+                                    {entry.path}
+                                  </span>
+                                  <span className="mt-0.5 block text-[11px] text-[var(--gs-muted,#9ca3af)]">
+                                    <span className={`font-medium ${rel.tone}`}>{rel.text}</span>
+                                    {' · '}
+                                    <span className="font-mono tabular-nums">
+                                      {formatBytesCompact(entry.sizeBytes)}
+                                    </span>
+                                    {protectedPull ? (
+                                      <>
+                                        {' · '}
+                                        <span className="font-medium text-[var(--gs-warn,#fbbf24)]">
+                                          Protegido
+                                        </span>
+                                      </>
+                                    ) : entry.policy ? (
+                                      <>
+                                        {' · '}
+                                        <span className="text-[var(--gs-info,#60a5fa)]">
+                                          {entry.policy.label}
+                                        </span>
+                                      </>
+                                    ) : null}
+                                    {entry.policy?.envOnlyDiff ? (
+                                      <>
+                                        {' · '}
+                                        <span>Apenas config do ambiente</span>
+                                      </>
+                                    ) : null}
+                                    {entry.autoMergeSummary && entry.relation === 'auto-mergeable' ? (
+                                      <>
+                                        {' · '}
+                                        <span className="font-mono tabular-nums">
+                                          {entry.autoMergeSummary.localHunks} local /{' '}
+                                          {entry.autoMergeSummary.remoteHunks} remoto
+                                        </span>
+                                      </>
+                                    ) : null}
+                                    {entry.lock ? (
+                                      <>
+                                        {' · '}
+                                        <span
+                                          className={
+                                            foreignLock
+                                              ? 'text-[var(--gs-warn,#fbbf24)]'
+                                              : 'text-[var(--gs-info,#60a5fa)]'
+                                          }
+                                        >
+                                          {ownLock
+                                            ? 'Reservado por você'
+                                            : `Reservado por ${entry.lock.owner}`}
+                                        </span>
+                                      </>
+                                    ) : null}
+                                  </span>
+                                  {entry.prOverlaps && entry.prOverlaps.length > 0 ? (
+                                    <span className="mt-0.5 block text-[11px] text-[var(--gs-warn,#fbbf24)]">
+                                      Sobreposição:{' '}
+                                      {entry.prOverlaps.map((pr, idx) => (
+                                        <span key={pr.number}>
+                                          {idx > 0 ? ', ' : ''}
+                                          <a
+                                            href={safeExternalUrl(pr.htmlUrl)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="font-mono underline"
+                                          >
+                                            PR #{pr.number}
+                                          </a>
+                                        </span>
+                                      ))}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              </label>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                {direction === 'pull' && isThreeWay && entry.relation === 'conflict' && checked ? (
+                                  <select
+                                    aria-label={`Resolução para ${entry.path}`}
+                                    value={conflictResolutions[entry.path] ?? 'keep-local'}
+                                    onChange={(e) =>
+                                      setConflictResolutions((prev) => ({
+                                        ...prev,
+                                        [entry.path]: e.target.value as ConflictResolution,
+                                      }))
+                                    }
+                                    className="rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-1.5 py-0.5 text-[11px] text-[var(--gs-text,#f1f3f9)]"
+                                  >
+                                    <option value="keep-local">Manter local</option>
+                                    <option value="accept-remote">Aceitar remoto</option>
+                                    <option value="skip-for-pr">Resolver via PR</option>
+                                  </select>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectPath(entry.path)}
+                                  aria-label={`Ver diff de ${entry.path}`}
+                                  title="Ver diff linha a linha"
+                                  className="rounded border border-[var(--gs-border,#1f2430)] p-1 text-[var(--gs-muted,#9ca3af)] transition-colors duration-150 hover:bg-[var(--gs-surface-high,#1a1e2b)] hover:text-[var(--gs-text,#f1f3f9)]"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                {status?.tokenConfigured && !foreignLock ? (
+                                  <button
+                                    type="button"
+                                    disabled={togglingLockPath === entry.path}
+                                    onClick={() => void handleQuickToggleLock(entry)}
+                                    aria-label={
+                                      ownLock
+                                        ? `Liberar reserva de ${entry.path}`
+                                        : `Reservar ${entry.path}`
+                                    }
+                                    title={ownLock ? 'Liberar sua reserva' : 'Reservar por 2h'}
+                                    className="rounded border border-[var(--gs-border,#1f2430)] p-1 text-[var(--gs-muted,#9ca3af)] transition-colors duration-150 hover:bg-[var(--gs-surface-high,#1a1e2b)] hover:text-[var(--gs-text,#f1f3f9)] disabled:opacity-40"
+                                  >
+                                    {ownLock ? (
+                                      <Unlock className="h-3.5 w-3.5 text-[var(--gs-info,#60a5fa)]" />
+                                    ) : (
+                                      <Lock className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: action form */}
+                  <div className="space-y-3 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4 lg:col-span-5">
+                    {submitError ? (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-md border border-[var(--gs-danger,#f87171)]/40 bg-[var(--gs-danger-bg,rgba(239,68,68,0.14))] px-3 py-2 text-xs text-[var(--gs-danger,#f87171)]"
+                      >
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{submitError}</span>
+                      </div>
+                    ) : null}
+
+                    {/* Contextual alerts */}
+                    {direction === 'push' && hasChangelogDetected ? (
+                      <p className="text-xs text-[var(--gs-info,#60a5fa)]">
+                        <span className="font-medium">CHANGELOG.md detectado:</span> mensagem e descrição pré-preenchidas a partir da seção pendente.
+                      </p>
+                    ) : null}
+                    {hasFirebaseSelected ? (
+                      <p className="text-xs text-[var(--gs-warn,#fbbf24)]">
+                        <span className="font-medium">Regras do Firebase selecionadas:</span> revise as permissões antes de aplicar.
+                      </p>
+                    ) : null}
+                    {hasDepsSelected ? (
+                      <p className="text-xs text-[var(--gs-warn,#fbbf24)]">
+                        <span className="font-medium">Dependências selecionadas:</span> confira a política de preservação de chaves em <span className="font-mono">package.json</span>.
+                      </p>
+                    ) : null}
+
+                    {direction === 'push' ? (
+                      <form onSubmit={handlePublish} className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="inline-flex rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setMode('pr')}
+                              className={`whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                                mode === 'pr'
+                                  ? 'bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                                  : 'text-[var(--gs-muted,#9ca3af)]'
+                              }`}
+                            >
+                              Pull Request
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!status?.directPushAllowed}
+                              onClick={() => setMode('direct')}
+                              className={`whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+                                mode === 'direct'
+                                  ? 'bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                                  : 'text-[var(--gs-muted,#9ca3af)]'
+                              }`}
+                            >
+                              Push direto
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleRegenerateSuggestion}
+                            className="whitespace-nowrap text-[11px] text-[var(--gs-accent,#d4a24c)] hover:underline"
+                          >
+                            Resugerir texto
+                          </button>
+                        </div>
+
+                        {mode === 'pr' && isThreeWay && diff.anchorCommitSha && !diff.mixedBaseWarning ? (
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--gs-muted,#9ca3af)]">
+                            <span>
+                              {anchorStrategy === 'base'
+                                ? `PR ancorado na base ${diff.anchorCommitSha.slice(0, 7)} (detecta conflitos no GitHub)`
+                                : `PR baseado no HEAD ${diff.baseCommit.shortSha}`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAnchorStrategy((s) => (s === 'base' ? 'head' : 'base'))
+                              }
+                              className="shrink-0 text-[var(--gs-info,#60a5fa)] hover:underline"
+                            >
+                              {anchorStrategy === 'base' ? 'Usar HEAD' : 'Usar âncora'}
+                            </button>
+                          </div>
+                        ) : null}
+
+                        <div>
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                            <label
+                              htmlFor="gs-commit-message"
+                              className="text-xs font-medium text-[var(--gs-text,#f1f3f9)]"
+                            >
+                              Mensagem do commit
+                            </label>
+                            <div className="flex flex-wrap gap-1">
+                              {COMMIT_PREFIXES.map((prefix) => (
+                                <button
+                                  key={prefix}
+                                  type="button"
+                                  onClick={() => handleApplyPrefix(prefix)}
+                                  className="rounded border border-[var(--gs-border,#1f2430)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]"
+                                >
+                                  {prefix}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <input
+                            id="gs-commit-message"
+                            type="text"
+                            maxLength={160}
+                            value={commitMessage}
+                            onChange={(e) => {
+                              setCommitMessage(e.target.value);
+                              if (!prTitleManuallyEdited) setPrTitle(e.target.value);
+                            }}
+                            className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-2.5 py-1.5 text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                          />
+                        </div>
+
+                        {mode === 'pr' ? (
+                          <>
+                            <div>
+                              <label
+                                htmlFor="gs-pr-title"
+                                className="mb-1 block text-xs font-medium text-[var(--gs-text,#f1f3f9)]"
+                              >
+                                Título do Pull Request
+                              </label>
+                              <input
+                                id="gs-pr-title"
+                                type="text"
+                                maxLength={160}
+                                value={prTitle}
+                                onChange={(e) => {
+                                  setPrTitle(e.target.value);
+                                  setPrTitleManuallyEdited(true);
+                                }}
+                                className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-2.5 py-1.5 text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="gs-branch-name"
+                                className="mb-1 block text-xs font-medium text-[var(--gs-text,#f1f3f9)]"
+                              >
+                                Nome da nova branch
+                              </label>
+                              <input
+                                id="gs-branch-name"
+                                type="text"
+                                maxLength={80}
+                                value={branchName}
+                                onChange={(e) => setBranchName(e.target.value)}
+                                className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-2.5 py-1.5 font-mono text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                              />
+                            </div>
+                          </>
+                        ) : null}
+
+                        <div>
+                          <label
+                            htmlFor="gs-pr-description"
+                            className="mb-1 block text-xs font-medium text-[var(--gs-text,#f1f3f9)]"
+                          >
+                            Descrição adicional
+                          </label>
+                          <textarea
+                            id="gs-pr-description"
+                            rows={4}
+                            maxLength={4000}
+                            value={prDescription}
+                            onChange={(e) => setPrDescription(e.target.value)}
+                            className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-2.5 py-1.5 font-mono text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                          />
+                        </div>
+
+                        {status?.environment === 'development' &&
+                        status.validationChecks &&
+                        status.validationChecks.length > 0 ? (
+                          <ValidationStrip
+                            checks={status.validationChecks}
+                            workspaceFingerprint={diff.workspaceFingerprint}
+                            requireBeforePublish={Boolean(status.requireValidationBeforePublish)}
+                            apiBaseUrl={apiBaseUrl}
+                            getAuthHeaders={getAuthHeaders}
+                            resultsById={validationResults}
+                            onResultsUpdate={(results) =>
+                              setValidationResults((prev) => {
+                                const next = { ...prev };
+                                for (const r of results) next[r.id] = r;
+                                return next;
+                              })
+                            }
+                          />
+                        ) : null}
+
+                        {selectedForeignLocks.length > 0 ? (
+                          <label className="flex items-start gap-2 rounded-md border border-[var(--gs-warn,#fbbf24)]/40 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] p-2.5 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={ignoreForeignLocks}
+                              onChange={(e) => setIgnoreForeignLocks(e.target.checked)}
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--gs-accent,#d4a24c)]"
+                            />
+                            <span>
+                              {selectedForeignLocks.length} arquivo(s) selecionado(s) estão reservados por outro dev. Confirmo que desejo ignorar essas reservas nesta publicação.
+                            </span>
+                          </label>
+                        ) : null}
+
+                        {selectedOwnLocks.length > 0 ? (
+                          <label className="flex items-center gap-2 text-xs text-[var(--gs-muted,#9ca3af)]">
+                            <input
+                              type="checkbox"
+                              checked={releaseOwnLocks}
+                              onChange={(e) => setReleaseOwnLocks(e.target.checked)}
+                              className="h-3.5 w-3.5 accent-[var(--gs-accent,#d4a24c)]"
+                            />
+                            <span>
+                              Liberar minhas {selectedOwnLocks.length} reserva(s) após publicar
+                            </span>
+                          </label>
+                        ) : null}
+
+                        {mode === 'direct' ? (
+                          <label className="flex items-start gap-2 rounded-md border border-[var(--gs-danger,#f87171)]/40 bg-[var(--gs-danger-bg,rgba(239,68,68,0.14))] p-2.5 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={confirmDirectPush}
+                              onChange={(e) => setConfirmDirectPush(e.target.checked)}
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--gs-danger,#f87171)]"
+                            />
+                            <span>
+                              Confirmo que revisei os {selectedCount} arquivo(s) e desejo aplicar push direto na branch{' '}
+                              <span className="font-mono">{diff.baseBranch}</span>.
+                            </span>
+                          </label>
+                        ) : null}
+
+                        <button
+                          type="submit"
+                          disabled={!canPublish}
+                          className={`inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${
+                            mode === 'direct'
+                              ? 'bg-[var(--gs-danger,#f87171)] text-white'
+                              : 'bg-[var(--gs-accent,#d4a24c)] text-[var(--gs-on-accent,#1c1302)]'
+                          }`}
+                        >
+                          {submitting
+                            ? 'Enviando...'
+                            : mode === 'pr'
+                              ? `Criar Pull Request (${selectedCount} arquivo(s))`
+                              : `Executar Push Direto (${selectedCount} arquivo(s))`}
+                        </button>
+                      </form>
+                    ) : (
+                      <form onSubmit={handlePull} className="space-y-3">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
+                          Resumo do pull ({diff.baseBranch})
+                        </h3>
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-[var(--gs-border,#1f2430)] py-3 text-xs sm:grid-cols-3">
+                          <div>
+                            <dt className="text-[var(--gs-muted,#9ca3af)]">Criar</dt>
+                            <dd className="font-mono text-sm font-medium text-[var(--gs-ok,#34d399)] tabular-nums">
+                              {pullCounters.create}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[var(--gs-muted,#9ca3af)]">Atualizar</dt>
+                            <dd className="font-mono text-sm font-medium text-[var(--gs-warn,#fbbf24)] tabular-nums">
+                              {pullCounters.update}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[var(--gs-muted,#9ca3af)]">Mesclar</dt>
+                            <dd className="font-mono text-sm font-medium text-[var(--gs-info,#60a5fa)] tabular-nums">
+                              {pullCounters.merge}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[var(--gs-muted,#9ca3af)]">Ignorar conflito</dt>
+                            <dd className="font-mono text-sm font-medium tabular-nums">
+                              {pullCounters.skipConflict}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[var(--gs-muted,#9ca3af)]">Apagar local</dt>
+                            <dd className="font-mono text-sm font-medium text-[var(--gs-danger,#f87171)] tabular-nums">
+                              {pullCounters.deleteLocal}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {!status?.localVersion ? (
+                          <label className="flex items-center gap-2 text-xs text-[var(--gs-muted,#9ca3af)]">
+                            <input
+                              type="checkbox"
+                              checked={initializeAnchor}
+                              onChange={(e) => setInitializeAnchor(e.target.checked)}
+                              className="h-3.5 w-3.5 accent-[var(--gs-accent,#d4a24c)]"
+                            />
+                            <span>
+                              Inicializar âncora <span className="font-mono">VERSION.json</span> após baixar
+                            </span>
+                          </label>
+                        ) : null}
+
+                        <label className="flex items-start gap-2 rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-2.5 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={confirmPull}
+                            onChange={(e) => setConfirmPull(e.target.checked)}
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--gs-accent,#d4a24c)]"
+                          />
+                          <span>
+                            Confirmo que revisei os {selectedCount} arquivo(s) selecionados. Um backup automático será criado em <span className="font-mono">.sync-backups/</span> antes de gravar no disco.
+                          </span>
+                        </label>
+
+                        <button
+                          type="submit"
+                          disabled={!canPull}
+                          className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[var(--gs-accent,#d4a24c)] px-3.5 py-2 text-xs font-semibold text-[var(--gs-on-accent,#1c1302)] transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          {submitting
+                            ? 'Aplicando...'
+                            : `Baixar para o Workspace (${selectedCount} arquivo(s))`}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      <FileDiffModal
+        open={Boolean(inspectPath)}
+        filePath={inspectPath}
+        branch={diff?.baseBranch ?? effectiveTargetBranch}
+        apiBaseUrl={apiBaseUrl}
+        getAuthHeaders={getAuthHeaders}
+        onClose={() => setInspectPath(null)}
+      />
+    </div>
+  );
+}
