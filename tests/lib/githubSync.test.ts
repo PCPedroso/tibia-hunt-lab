@@ -756,3 +756,81 @@ describe('computeGitHubSyncDiff custom branch & pullGitHubSyncChanges', () => {
   });
 });
 
+describe('formatAuthorHandle & fetchLatestFileCommit', () => {
+  it('formats emails before @, prefers login for GitHub noreply addresses, and handles fallbacks', async () => {
+    const { formatAuthorHandle, fetchLatestFileCommit } = await import(
+      '@/modules/github-sync/core/githubClient'
+    );
+
+    expect(
+      formatAuthorHandle({ email: 'pclpedroso@gmail.com', login: 'PCPedroso', name: 'Pedro' }),
+    ).toBe('pclpedroso');
+    expect(
+      formatAuthorHandle({
+        email: '123456+PCPedroso@users.noreply.github.com',
+        login: 'PCPedroso',
+        name: 'Pedro',
+      }),
+    ).toBe('PCPedroso');
+    expect(
+      formatAuthorHandle({
+        email: '123456+devhandle@users.noreply.github.com',
+        login: null,
+        name: 'Dev',
+      }),
+    ).toBe('devhandle');
+    expect(formatAuthorHandle({ login: '@octocat' })).toBe('octocat');
+    expect(formatAuthorHandle({ name: 'Local Author' })).toBe('Local Author');
+    expect(formatAuthorHandle({})).toBeNull();
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify([
+          {
+            sha: 'abcdef1234567890',
+            html_url: 'https://github.com/PCPedroso/tibia-hunt-lab/commit/abcdef1',
+            author: { login: 'PCPedroso' },
+            commit: {
+              message: 'feat(reports): adjust sprite thumbnail\n\ndetails',
+              author: {
+                name: 'Pedro',
+                email: 'pclpedroso@gmail.com',
+                date: '2026-12-18T10:00:00Z',
+              },
+            },
+          },
+        ]),
+        { status: 200 },
+      ),
+    );
+
+    const author = await fetchLatestFileCommit(
+      {
+        environment: 'development',
+        availableInThisEnv: true,
+        directPushAllowed: true,
+        repoFullName: 'PCPedroso/tibia-hunt-lab',
+        owner: 'PCPedroso',
+        repo: 'tibia-hunt-lab',
+        baseBranch: 'main',
+        token: 'tok',
+        tokenConfigured: true,
+        configError: null,
+      },
+      'main',
+      'components/AnalyserImageImport.tsx',
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(author).toEqual({
+      handle: 'pclpedroso',
+      commitSha: 'abcdef1234567890',
+      shortSha: 'abcdef1',
+      dateIso: '2026-12-18T10:00:00Z',
+      message: 'feat(reports): adjust sprite thumbnail',
+      htmlUrl: 'https://github.com/PCPedroso/tibia-hunt-lab/commit/abcdef1',
+    });
+  });
+});
+
+

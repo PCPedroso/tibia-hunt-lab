@@ -18,7 +18,6 @@ import {
   inspectPngFingerprint,
   parseNativeCaptureFilename,
   readAnalyserCapture,
-  SPRITE_COMPARE_ROWS,
   SPRITE_SIZE,
   type AnalyserCapture,
   type AnalyserIssue,
@@ -76,6 +75,8 @@ const PANEL_LABELS: Record<AnalyserPanelKind, string> = {
 
 function SpriteThumb({ sprite }: { sprite: SpriteImage }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const width = sprite.width || SPRITE_SIZE;
+  const height = sprite.height || SPRITE_SIZE;
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || typeof ImageData === 'undefined') return;
@@ -86,18 +87,24 @@ function SpriteThumb({ sprite }: { sprite: SpriteImage }) {
       ctx = null;
     }
     if (!ctx) return;
-    const img = ctx.createImageData(SPRITE_SIZE, SPRITE_COMPARE_ROWS);
-    img.data.set(sprite.data.subarray(0, SPRITE_SIZE * SPRITE_COMPARE_ROWS * 4));
+    const expected = width * height * 4;
+    if (sprite.data.length < expected) return;
+    const img = ctx.createImageData(width, height);
+    img.data.set(sprite.data.subarray(0, expected));
     ctx.putImageData(img, 0, 0);
-  }, [sprite]);
+  }, [sprite, width, height]);
   return (
-    <canvas
-      ref={ref}
-      width={SPRITE_SIZE}
-      height={SPRITE_COMPARE_ROWS}
+    <div
       aria-hidden="true"
-      className="w-16 h-11 shrink-0 rounded border border-[var(--thl-border)] bg-[var(--thl-bg)] [image-rendering:pixelated]"
-    />
+      className="w-10 h-10 p-1 shrink-0 flex items-center justify-center rounded border border-[var(--thl-border)] bg-[var(--thl-bg)] overflow-hidden"
+    >
+      <canvas
+        ref={ref}
+        width={width}
+        height={height}
+        className="w-full h-full object-contain [image-rendering:pixelated]"
+      />
+    </div>
   );
 }
 

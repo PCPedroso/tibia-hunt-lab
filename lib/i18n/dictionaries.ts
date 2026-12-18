@@ -749,14 +749,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pageSubtitle:
         'Importe sessões do Hunt Analyser, complemente com Supply/Impact Analyser (texto ou campos manuais) e compare com suas simulações salvas.',
       importBtn: 'Importar Relatório',
-      loadDemoBtn: 'Carregar Exemplo (Stonerefiner)',
       searchPlaceholder: 'Buscar relatório por nome ou criatura...',
       filterAllVoc: 'Todas vocações',
       emptyTitle: 'Nenhum relatório real importado ainda',
       emptyBody:
         'Importe um JSON ou texto copiado do Hunt Analyser para normalizar sessões curtas pela duração exata e comparar DPS, elementos e lucro com suas simulações.',
       emptyCta: 'Importar Primeiro Relatório',
-      emptyDemoCta: 'Testar com Sessão de Exemplo',
       sessionCountText: '{count} relatórios salvos',
       shortSessionBannerTitle: 'Sessão curta ({duration}) · Taxas normalizadas por hora real',
       shortSessionBannerBody:
@@ -774,6 +772,8 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabMonstersLoot: 'Criaturas & Loot',
       tabCompare: 'Comparar Simulações',
       editExtraBtn: 'Editar Analyser Extra',
+      renameReportBtn: 'Renomear relatório',
+      renameReportInputLabel: 'Novo nome do relatório',
       deleteReportBtn: 'Excluir relatório',
       applyToHuntBtn: 'Aplicar números reais no Avaliador de Hunt',
       appliedToHuntToast: 'Métricas reais enviadas ao Avaliador de Hunt.',
@@ -1054,6 +1054,59 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       sideCompareElementsTitle: 'Mix Elemental Comparado (%)',
       sideCompareNoElements:
         'Adicione dados do Impact Analyser em pelo menos um dos relatórios para comparar elementos.',
+      chartCompareBtn: 'Relatório Gráfico',
+      chartCompareCloseBtn: 'Fechar Gráfico',
+      chartCompareTitle: 'Relatório Gráfico Comparativo de Hunts',
+      chartCompareSubtitle:
+        'Visualize onde os gastos de supplies pesaram, compare receita vs. waste por hora e avalie se a mudança entregou mais XP/h e lucro.',
+      chartCompareSelectLabel: 'Selecione os relatórios salvos para comparar',
+      chartCompareSelectCount: '{count} selecionado(s)',
+      chartCompareQuickLast2: 'Últimos 2',
+      chartCompareQuickLast3: 'Últimos 3',
+      chartCompareQuickAll: 'Todos',
+      chartCompareSetBaseline: 'Definir base',
+      chartCompareBaselineTag: 'Base',
+      chartCompareNeedTwoTitle: 'Selecione pelo menos 2 relatórios salvos',
+      chartCompareNeedTwoBody:
+        'Marque dois ou mais relatórios na lista acima para comparar gastos com supplies, saldo/h e retorno em XP.',
+      chartCompareViewAll: 'Todas as Visões',
+      chartCompareViewEconomy: 'Economia (/h)',
+      chartCompareViewSupplies: 'Supplies',
+      chartCompareViewEfficiency: 'XP & Eficiência',
+      chartCompareInsightDriverTitle: 'Maior Impacto nos Supplies',
+      chartCompareInsightDriverFallback: 'Sem detalhamento item a item',
+      chartCompareInsightDriverBody:
+        '+{delta}/h em {item} ({fromVal}/h → {toVal}/h) entre a hunt mais barata e a mais cara.',
+      chartCompareInsightBestBalanceTitle: 'Melhor Saldo Líquido / h',
+      chartCompareInsightLowestCostXpTitle: 'Menor Custo por 1kk XP',
+      chartCompareInsightTradeoffTitle: 'Retorno do Gasto Extra',
+      chartCompareEconomyTitle: 'Economia por Hora · Loot vs. Supplies vs. Saldo',
+      chartCompareEconomySub:
+        'Todas as sessões normalizadas para 60 minutos na mesma escala de gp/h.',
+      chartCompareLootLabel: 'Loot / h',
+      chartCompareSuppliesLabel: 'Supplies / h',
+      chartCompareBalanceLabel: 'Saldo / h',
+      chartCompareSuppliesTitle: 'Composição dos Supplies por Categoria',
+      chartCompareSuppliesSub:
+        'Barras empilhadas mostrando o peso de Munição (arrows/bolts), Poções, Runas e Outros no gasto/h.',
+      chartCompareScaleGp: 'Escala em gp/h',
+      chartCompareScalePct: 'Proporção 100%',
+      chartCompareCatAmmo: 'Munição',
+      chartCompareCatPotions: 'Poções',
+      chartCompareCatRunes: 'Runas',
+      chartCompareCatOther: 'Comida / Outros',
+      chartCompareNoItemizedNote:
+        'Este relatório não possui print ou lista manual do Supply Analyser (exibindo apenas o gasto total/h).',
+      chartCompareItemsMatrixTitle: 'Raio-X Item a Item (ordenado pela maior diferença de custo/h)',
+      chartCompareItemsMatrixSub:
+        'Mostra exatamente qual munição, poção ou runa puxou o gasto para cima entre os relatórios selecionados.',
+      chartCompareEfficiencyTitle: 'Custo-Benefício · XP/h, Custo/1kk XP e DPS Real',
+      chartCompareEfficiencySub:
+        'Confira se o aumento de custo em supplies se traduziu em mais experiência e dano médio.',
+      chartCompareMetricXpHour: 'XP / h (Real)',
+      chartCompareMetricCost1kkXp: 'Custo / 1kk XP',
+      chartCompareMetricDpsReal: 'DPS Médio Real',
+      chartCompareLegendVsBase: 'vs. base',
       bestiaryLoadingLabel: 'Consultando bestiário no cache / TibiaWiki...',
       bestiaryCardTitle: 'Bestiário & Auditoria da Hunt (Cache)',
       bestiaryCacheBadge: 'Cache local · Sem uso de cota no Firestore',
@@ -1084,6 +1137,49 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       advisorApplyCombatBtn: 'Aplicar matriz e rotação no Dano & Rotação',
       advisorAppliedCombatToast:
         'Matriz da hunt e rotação sugerida aplicadas no Dano & Rotação.',
+      importHelpBtn: 'Como obter JSON e Print',
+      importHelpBtnCompact: 'Ajuda',
+      importHelpTitle: 'Como exportar o JSON e capturar o Print do jogo',
+      importHelpSubtitle:
+        'Siga estes passos no cliente do jogo para extrair o máximo de precisão nas suas análises de hunt e personagem.',
+      importHelpStep1Title: '1. Exporte o Hunt Analyser (.json)',
+      importHelpStep1Body:
+        'Ao encerrar sua hunt, clique no menu do Hunt Analyser e escolha "Export to Json" assim que sair dela. Quanto mais rápido fizer isso após terminar, mais precisos serão os dados coletados.',
+      importHelpStep2Title: '2. Configure o atalho "Take Screenshot"',
+      importHelpStep2Body:
+        'Para que as análises fiquem ainda mais completas, é possível importar outros painéis via imagem. Como eles não possuem opção de exportação em texto, utilize a função "Take Screenshot" definindo uma tecla de atalho nas configurações de Hotkey do próprio jogo (Options → General Hotkeys → Misc.: Take Screenshot). Não é possível usar outro tipo de print, pois o app lê os pixels exatos do PNG original salvo pelo cliente.',
+      importHelpStep3Title: '3. Mantenha os painéis abertos e visíveis',
+      importHelpStep3Body:
+        'Deixe os painéis expandidos e sem barra de rolagem cortando os itens antes de apertar o atalho de print, para que a aplicação consiga ler todas as informações.',
+      importHelpPanelsLabel: 'Painéis compatíveis com leitura automática',
+      importHelpPanelsList:
+        'Skills · Loot Analyser · Supply Analyser · Impact Analyser · Input Analyser',
+      importHelpScreenshotCaption:
+        'Exemplo no cliente: Options → General Hotkeys → pesquise por "take scree" → configure a tecla em "Misc.: Take Screenshot".',
+      importHelpScreenshotAlt:
+        'Tela de Options do jogo mostrando General Hotkeys e o filtro Take Screenshot configurado em Misc.',
+      importHelpCloseBtn: 'Entendi',
+      importTourBtn: 'Guia da tela',
+      importTourSkipBtn: 'Pular guia',
+      importTourPrevBtn: 'Anterior',
+      importTourNextBtn: 'Próximo',
+      importTourDoneBtn: 'Concluir',
+      importTourOpenHelpBtn: 'Abrir ajuda JSON e Print',
+      importTourStepHelpTitle: 'Ajuda: como gerar o JSON e o Print',
+      importTourStepHelpBody:
+        'Comece por aqui se ainda não exportou os dados do jogo. Este guia mostra como usar "Export to Json" e configurar o atalho "Take Screenshot" nas Options.',
+      importTourStepMetaTitle: 'Nome e vocação do relatório',
+      importTourStepMetaBody:
+        'Dê um nome fácil de identificar (ex.: "Glooth Bandit · Diamond Arrow") e escolha a vocação para facilitar filtros e comparações futuras.',
+      importTourStepFileTitle: 'Pasta padrão e arquivo da hunt',
+      importTourStepFileBody:
+        'Use o atalho da pasta padrão configurada ou clique/arraste o arquivo .json/.txt do Hunt Analyser (você também pode colar o texto logo abaixo).',
+      importTourStepBuildTitle: 'Vincular build para comparação',
+      importTourStepBuildBody:
+        'Escolha qual simulação de Dano & Rotação estava usando nessa hunt para comparar DPS real, eficiência e elementos com o esperado.',
+      importTourStepExtraTitle: 'Enriquecer com print ou campos manuais',
+      importTourStepExtraBody:
+        'Opcional, mas recomendado: envie o PNG nativo do jogo para ler Supply, Impact, Loot e Input Analyser automaticamente — ou preencha os campos manualmente.',
     },
     admin: {
       badgeProtected: 'Área Restrita · Admins Verificados',
@@ -2228,14 +2324,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pageSubtitle:
         'Import Hunt Analyser sessions, enrich with Supply/Impact Analyser (text or manual fields), and compare with your saved simulations.',
       importBtn: 'Import Report',
-      loadDemoBtn: 'Load Sample (Stonerefiner)',
       searchPlaceholder: 'Search report by title or monster...',
       filterAllVoc: 'All vocations',
       emptyTitle: 'No real hunt reports imported yet',
       emptyBody:
         'Import a Hunt Analyser JSON export or clipboard text to normalize short sessions by exact duration and compare DPS, elements, and profit against simulations.',
       emptyCta: 'Import First Report',
-      emptyDemoCta: 'Try Sample Session',
       sessionCountText: '{count} saved reports',
       shortSessionBannerTitle: 'Short session ({duration}) · Rates normalized per exact hour',
       shortSessionBannerBody:
@@ -2253,6 +2347,8 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabMonstersLoot: 'Monsters & Loot',
       tabCompare: 'Compare Simulations',
       editExtraBtn: 'Edit Extra Analyser',
+      renameReportBtn: 'Rename report',
+      renameReportInputLabel: 'New report name',
       deleteReportBtn: 'Delete report',
       applyToHuntBtn: 'Apply real numbers to Hunt Evaluator',
       appliedToHuntToast: 'Real metrics applied to Hunt Evaluator.',
@@ -2533,6 +2629,59 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       sideCompareElementsTitle: 'Elemental Mix Comparison (%)',
       sideCompareNoElements:
         'Add Impact Analyser data to at least one report to compare elements.',
+      chartCompareBtn: 'Visual Chart Report',
+      chartCompareCloseBtn: 'Close Chart',
+      chartCompareTitle: 'Visual Hunt Comparison Report',
+      chartCompareSubtitle:
+        'See exactly which supply category or ammo drove costs up, compare hourly revenue vs. waste, and check XP/h return.',
+      chartCompareSelectLabel: 'Select saved reports to compare',
+      chartCompareSelectCount: '{count} selected',
+      chartCompareQuickLast2: 'Last 2',
+      chartCompareQuickLast3: 'Last 3',
+      chartCompareQuickAll: 'All',
+      chartCompareSetBaseline: 'Set baseline',
+      chartCompareBaselineTag: 'Baseline',
+      chartCompareNeedTwoTitle: 'Select at least 2 saved reports',
+      chartCompareNeedTwoBody:
+        'Check two or more reports above to compare supply cost breakdown, net profit/h, and XP efficiency.',
+      chartCompareViewAll: 'All Views',
+      chartCompareViewEconomy: 'Economy (/h)',
+      chartCompareViewSupplies: 'Supplies',
+      chartCompareViewEfficiency: 'XP & Efficiency',
+      chartCompareInsightDriverTitle: 'Top Supply Cost Driver',
+      chartCompareInsightDriverFallback: 'No itemized supply list',
+      chartCompareInsightDriverBody:
+        '+{delta}/h from {item} ({fromVal}/h → {toVal}/h) between lowest and highest supply runs.',
+      chartCompareInsightBestBalanceTitle: 'Best Net Profit / h',
+      chartCompareInsightLowestCostXpTitle: 'Lowest Cost per 1kk XP',
+      chartCompareInsightTradeoffTitle: 'Extra Spend Trade-off',
+      chartCompareEconomyTitle: 'Hourly Economics · Loot vs. Supplies vs. Net Balance',
+      chartCompareEconomySub:
+        'Every session normalized to 60 minutes on the same gp/h scale.',
+      chartCompareLootLabel: 'Loot / h',
+      chartCompareSuppliesLabel: 'Supplies / h',
+      chartCompareBalanceLabel: 'Balance / h',
+      chartCompareSuppliesTitle: 'Supply Cost Breakdown by Category',
+      chartCompareSuppliesSub:
+        'Stacked bars showing the exact share of Ammo (arrows/bolts), Potions, Runes, and Food/Other per hour.',
+      chartCompareScaleGp: 'Scale in gp/h',
+      chartCompareScalePct: '100% Share',
+      chartCompareCatAmmo: 'Ammo',
+      chartCompareCatPotions: 'Potions',
+      chartCompareCatRunes: 'Runes',
+      chartCompareCatOther: 'Food / Other',
+      chartCompareNoItemizedNote:
+        'This report has no Supply Analyser screenshot or manual supply list (showing total supplies/h only).',
+      chartCompareItemsMatrixTitle: 'Item-by-Item X-Ray (sorted by highest gp/h delta)',
+      chartCompareItemsMatrixSub:
+        'Pinpoints which arrow, potion, or rune caused the cost jump across your selected runs.',
+      chartCompareEfficiencyTitle: 'Cost-Benefit · XP/h, Cost/1kk XP & Real DPS',
+      chartCompareEfficiencySub:
+        'Check whether spending more on supplies actually delivered higher XP/h and sustained damage.',
+      chartCompareMetricXpHour: 'XP / h (Real)',
+      chartCompareMetricCost1kkXp: 'Cost / 1kk XP',
+      chartCompareMetricDpsReal: 'Real Avg DPS',
+      chartCompareLegendVsBase: 'vs. base',
       bestiaryLoadingLabel: 'Loading bestiary from cache / TibiaWiki...',
       bestiaryCardTitle: 'Hunt Bestiary & Audit (Cached)',
       bestiaryCacheBadge: 'Local cache · Zero Firestore storage',
@@ -2563,6 +2712,49 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       advisorApplyCombatBtn: 'Apply matrix & rotation to Damage & Rotation',
       advisorAppliedCombatToast:
         'Hunt matrix and suggested rotation applied to Damage & Rotation.',
+      importHelpBtn: 'How to get JSON & Print',
+      importHelpBtnCompact: 'Help',
+      importHelpTitle: 'How to export JSON and capture the game Screenshot',
+      importHelpSubtitle:
+        'Follow these steps inside the game client for maximum accuracy across hunt and character analytics.',
+      importHelpStep1Title: '1. Export Hunt Analyser (.json)',
+      importHelpStep1Body:
+        'As soon as you finish your hunt and leave the spawn, open the Hunt Analyser menu and click "Export to Json". The sooner you export after ending the hunt, the more accurate your hourly metrics will be.',
+      importHelpStep2Title: '2. Bind a "Take Screenshot" hotkey',
+      importHelpStep2Body:
+        'To enrich your analysis further, other panels can be read from an image. Since they have no text/JSON export option, use the game client\'s built-in "Take Screenshot" action by assigning a key under Options → General Hotkeys → Misc.: Take Screenshot. Other screenshot tools will not work because the reader expects the unmodified native PNG pixels saved by the client.',
+      importHelpStep3Title: '3. Keep panels open and unobstructed',
+      importHelpStep3Body:
+        'Keep the panels expanded with no scrollbars cutting off items before pressing your screenshot key so the reader can extract every value.',
+      importHelpPanelsLabel: 'Panels supported by automatic capture',
+      importHelpPanelsList:
+        'Skills · Loot Analyser · Supply Analyser · Impact Analyser · Input Analyser',
+      importHelpScreenshotCaption:
+        'In-game path: Options → General Hotkeys → search "take scree" → assign a key to "Misc.: Take Screenshot".',
+      importHelpScreenshotAlt:
+        'Game Options window showing General Hotkeys and the Take Screenshot binding under Misc.',
+      importHelpCloseBtn: 'Got it',
+      importTourBtn: 'Screen guide',
+      importTourSkipBtn: 'Skip guide',
+      importTourPrevBtn: 'Back',
+      importTourNextBtn: 'Next',
+      importTourDoneBtn: 'Finish',
+      importTourOpenHelpBtn: 'Open JSON & Print help',
+      importTourStepHelpTitle: 'Help: how to get JSON & Print',
+      importTourStepHelpBody:
+        'Start here if you have not exported your game files yet. This guide shows how to use "Export to Json" and bind "Take Screenshot" in Options.',
+      importTourStepMetaTitle: 'Report name and vocation',
+      importTourStepMetaBody:
+        'Give your session a recognizable label (e.g., "Glooth Bandit · Diamond Arrow") and select the vocation for quick filtering and comparisons.',
+      importTourStepFileTitle: 'Default folder and hunt file',
+      importTourStepFileBody:
+        'Pick from your configured default folder or click/drop the Hunt Analyser .json/.txt file (you can also paste raw text below).',
+      importTourStepBuildTitle: 'Link a combat build',
+      importTourStepBuildBody:
+        'Select the Damage & Rotation simulation you ran during this hunt to compare real DPS, efficiency, and elements against expectations.',
+      importTourStepExtraTitle: 'Enrich with screenshot or manual fields',
+      importTourStepExtraBody:
+        'Optional but recommended: upload a native game PNG to extract Supply, Impact, Loot, and Input Analyser automatically — or enter values manually.',
     },
     admin: {
       badgeProtected: 'Restricted · Verified Admins Only',
@@ -3710,14 +3902,12 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pageSubtitle:
         'Importa sesiones del Hunt Analyser, complementa con Supply/Impact Analyser (texto o campos manuales) y compara contra tus simulaciones guardadas.',
       importBtn: 'Importar Reporte',
-      loadDemoBtn: 'Cargar Ejemplo (Stonerefiner)',
       searchPlaceholder: 'Buscar reporte por nombre o criatura...',
       filterAllVoc: 'Todas las vocaciones',
       emptyTitle: 'Aún no hay reportes reales importados',
       emptyBody:
         'Importa un JSON o texto copiado del Hunt Analyser para normalizar sesiones cortas por duración exacta y comparar DPS, elementos y ganancia contra tus simulaciones.',
       emptyCta: 'Importar Primer Reporte',
-      emptyDemoCta: 'Probar con Sesión de Ejemplo',
       sessionCountText: '{count} reportes guardados',
       shortSessionBannerTitle: 'Sesión corta ({duration}) · Tasas normalizadas por hora real',
       shortSessionBannerBody:
@@ -3735,6 +3925,8 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       tabMonstersLoot: 'Criaturas y Loot',
       tabCompare: 'Comparar Simulaciones',
       editExtraBtn: 'Editar Analyser Extra',
+      renameReportBtn: 'Renombrar reporte',
+      renameReportInputLabel: 'Nuevo nombre del reporte',
       deleteReportBtn: 'Eliminar reporte',
       applyToHuntBtn: 'Aplicar cifras reales al Evaluador de Hunt',
       appliedToHuntToast: 'Métricas reales enviadas al Evaluador de Hunt.',
@@ -4015,6 +4207,59 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       sideCompareElementsTitle: 'Mix Elemental Comparado (%)',
       sideCompareNoElements:
         'Agrega datos de Impact Analyser en al menos uno de los reportes para comparar elementos.',
+      chartCompareBtn: 'Reporte Gráfico',
+      chartCompareCloseBtn: 'Cerrar Gráfico',
+      chartCompareTitle: 'Reporte Gráfico Comparativo de Hunts',
+      chartCompareSubtitle:
+        'Visualiza qué categoría o munición disparó el gasto de supplies, compara ingresos vs. waste por hora y evalúa el retorno en XP/h.',
+      chartCompareSelectLabel: 'Selecciona los reportes guardados para comparar',
+      chartCompareSelectCount: '{count} seleccionado(s)',
+      chartCompareQuickLast2: 'Últimos 2',
+      chartCompareQuickLast3: 'Últimos 3',
+      chartCompareQuickAll: 'Todos',
+      chartCompareSetBaseline: 'Fijar base',
+      chartCompareBaselineTag: 'Base',
+      chartCompareNeedTwoTitle: 'Selecciona al menos 2 reportes guardados',
+      chartCompareNeedTwoBody:
+        'Marca dos o más reportes arriba para comparar el desglose de supplies, ganancia neta/h y eficiencia de XP.',
+      chartCompareViewAll: 'Todas las Vistas',
+      chartCompareViewEconomy: 'Economía (/h)',
+      chartCompareViewSupplies: 'Supplies',
+      chartCompareViewEfficiency: 'XP y Eficiencia',
+      chartCompareInsightDriverTitle: 'Mayor Impacto en Supplies',
+      chartCompareInsightDriverFallback: 'Sin desglose ítem por ítem',
+      chartCompareInsightDriverBody:
+        '+{delta}/h en {item} ({fromVal}/h → {toVal}/h) entre la hunt más barata y la más cara.',
+      chartCompareInsightBestBalanceTitle: 'Mejor Ganancia Neta / h',
+      chartCompareInsightLowestCostXpTitle: 'Menor Costo por 1kk XP',
+      chartCompareInsightTradeoffTitle: 'Retorno del Gasto Extra',
+      chartCompareEconomyTitle: 'Economía por Hora · Loot vs. Supplies vs. Saldo',
+      chartCompareEconomySub:
+        'Todas las sesiones normalizadas a 60 minutos en la misma escala de gp/h.',
+      chartCompareLootLabel: 'Loot / h',
+      chartCompareSuppliesLabel: 'Supplies / h',
+      chartCompareBalanceLabel: 'Saldo / h',
+      chartCompareSuppliesTitle: 'Composición de Supplies por Categoría',
+      chartCompareSuppliesSub:
+        'Barras apiladas con el peso de Munición (arrows/bolts), Pociones, Runas y Otros por hora.',
+      chartCompareScaleGp: 'Escala en gp/h',
+      chartCompareScalePct: 'Proporción 100%',
+      chartCompareCatAmmo: 'Munición',
+      chartCompareCatPotions: 'Pociones',
+      chartCompareCatRunes: 'Runas',
+      chartCompareCatOther: 'Comida / Otros',
+      chartCompareNoItemizedNote:
+        'Este reporte no tiene captura o lista manual de Supply Analyser (solo muestra el gasto total/h).',
+      chartCompareItemsMatrixTitle: 'Radiografía Ítem por Ítem (ordenado por mayor diferencia de costo/h)',
+      chartCompareItemsMatrixSub:
+        'Muestra exactamente qué munición, poción o runa elevó el gasto entre los reportes seleccionados.',
+      chartCompareEfficiencyTitle: 'Costo-Beneficio · XP/h, Costo/1kk XP y DPS Real',
+      chartCompareEfficiencySub:
+        'Comprueba si el mayor gasto en supplies se tradujo en más experiencia y daño medio.',
+      chartCompareMetricXpHour: 'XP / h (Real)',
+      chartCompareMetricCost1kkXp: 'Costo / 1kk XP',
+      chartCompareMetricDpsReal: 'DPS Medio Real',
+      chartCompareLegendVsBase: 'vs. base',
       bestiaryLoadingLabel: 'Consultando bestiario en caché / TibiaWiki...',
       bestiaryCardTitle: 'Bestiario y Auditoría de Hunt (Caché)',
       bestiaryCacheBadge: 'Caché local · Sin uso de cuota en Firestore',
@@ -4045,6 +4290,49 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       advisorApplyCombatBtn: 'Aplicar matriz y rotación en Daño y Rotación',
       advisorAppliedCombatToast:
         'Matriz de la hunt y rotación sugerida aplicadas en Daño y Rotación.',
+      importHelpBtn: 'Cómo obtener JSON y Print',
+      importHelpBtnCompact: 'Ayuda',
+      importHelpTitle: 'Cómo exportar el JSON y capturar el Print del juego',
+      importHelpSubtitle:
+        'Sigue estos pasos en el cliente del juego para lograr la máxima precisión en tus análisis de hunt y personaje.',
+      importHelpStep1Title: '1. Exporta el Hunt Analyser (.json)',
+      importHelpStep1Body:
+        'Al terminar tu hunt, abre el menú del Hunt Analyser y selecciona "Export to Json" apenas salgas de la zona. Cuanto antes lo hagas al finalizar, más precisos serán los datos recolectados.',
+      importHelpStep2Title: '2. Configura un atajo para "Take Screenshot"',
+      importHelpStep2Body:
+        'Para análisis aún más completos, puedes leer otros paneles por imagen. Como no tienen opción de exportar texto/JSON, usa la función "Take Screenshot" asignando una tecla en las opciones de Hotkey del propio juego (Options → General Hotkeys → Misc.: Take Screenshot). No es posible usar otra captura porque el lector analiza los píxeles exactos del PNG nativo del cliente.',
+      importHelpStep3Title: '3. Mantén los paneles abiertos y visibles',
+      importHelpStep3Body:
+        'Deja los paneles abiertos y sin barras de desplazamiento cortando ítems antes de tomar la captura para que la aplicación lea toda la información.',
+      importHelpPanelsLabel: 'Paneles compatibles con lectura automática',
+      importHelpPanelsList:
+        'Skills · Loot Analyser · Supply Analyser · Impact Analyser · Input Analyser',
+      importHelpScreenshotCaption:
+        'Ejemplo en el cliente: Options → General Hotkeys → busca "take scree" → asigna una tecla en "Misc.: Take Screenshot".',
+      importHelpScreenshotAlt:
+        'Ventana Options del juego mostrando General Hotkeys y el atajo Take Screenshot en Misc.',
+      importHelpCloseBtn: 'Entendido',
+      importTourBtn: 'Guía de pantalla',
+      importTourSkipBtn: 'Omitir guía',
+      importTourPrevBtn: 'Anterior',
+      importTourNextBtn: 'Siguiente',
+      importTourDoneBtn: 'Finalizar',
+      importTourOpenHelpBtn: 'Abrir ayuda JSON y Print',
+      importTourStepHelpTitle: 'Ayuda: cómo obtener JSON y Print',
+      importTourStepHelpBody:
+        'Empieza aquí si aún no exportaste los datos del juego. Esta guía muestra cómo usar "Export to Json" y configurar el atajo "Take Screenshot" en Options.',
+      importTourStepMetaTitle: 'Nombre y vocación del reporte',
+      importTourStepMetaBody:
+        'Asigna un nombre fácil de identificar (ej.: "Glooth Bandit · Diamond Arrow") y elige la vocación para filtrar y comparar después.',
+      importTourStepFileTitle: 'Carpeta predeterminada y archivo',
+      importTourStepFileBody:
+        'Usa la carpeta predeterminada configurada o selecciona/arrastra el archivo .json/.txt del Hunt Analyser (también puedes pegar el texto abajo).',
+      importTourStepBuildTitle: 'Vincular build de comparación',
+      importTourStepBuildBody:
+        'Elige qué simulación de Daño y Rotación usaste en esta hunt para comparar DPS real, eficiencia y elementos frente a lo esperado.',
+      importTourStepExtraTitle: 'Enriquecer con print o campos manuales',
+      importTourStepExtraBody:
+        'Opcional pero recomendado: sube el PNG nativo del juego para leer Supply, Impact, Loot e Input Analyser automáticamente — o completa los campos a mano.',
     },
     admin: {
       badgeProtected: 'Área Restringida · Admins Verificados',

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Compass,
   Copy,
   Download,
   ExternalLink,
@@ -49,6 +50,12 @@ import { BackupsPanel } from './BackupsPanel';
 import { FileDiffModal, formatBytesCompact } from './FileDiffModal';
 import { LocksPanel } from './LocksPanel';
 import { ValidationStrip } from './ValidationStrip';
+import {
+  GitHubSyncTour,
+  type GitHubSyncTourStep,
+  hasSeenGitHubSyncTour,
+  markGitHubSyncTourSeen,
+} from './GitHubSyncTour';
 
 export interface GitHubSyncPanelProps {
   apiBaseUrl?: string;
@@ -208,6 +215,7 @@ export function GitHubSyncPanel({
   const [subView, setSubView] = useState<SubView>('compare');
   const [branchInput, setBranchInput] = useState('');
   const [showPatGuide, setShowPatGuide] = useState(false);
+  const [tourOpen, setTourOpen] = useState(() => !hasSeenGitHubSyncTour());
 
   const [diff, setDiff] = useState<SyncDiffResponse | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -1023,6 +1031,191 @@ export function GitHubSyncPanel({
 
   const backupsCount = backupsLoadedOnce ? backups.length : (status?.backupsCount ?? 0);
   const locksCount = locksLoadedOnce ? locks.length : (status?.activeLocksCount ?? 0);
+  const hasDiffGrid = Boolean(diff) && actionableEntries.length > 0;
+
+  const tourSteps = useMemo<GitHubSyncTourStep[]>(() => {
+    const coreSteps: GitHubSyncTourStep[] = [
+      {
+        targetId: 'gs-tour-branch-actions',
+        title: 'Branch remota e controles principais',
+        body: 'Aqui você escolhe a branch do GitHub e consulta o estado atual sem alterar nenhum arquivo no disco ou no repositório.',
+        items: [
+          {
+            label: 'Branch remota',
+            description: `Define qual branch comparar (padrão: ${status?.baseBranch ?? 'main'}).`,
+          },
+          {
+            label: 'Atualizar status',
+            description: 'Recarrega HEAD remoto, status do token e PRs abertos.',
+          },
+          {
+            label: `Comparar com ${effectiveTargetBranch}`,
+            description: 'Calcula as diferenças entre o workspace e o GitHub antes de qualquer ação.',
+          },
+          {
+            label: 'Guia da tela',
+            description: 'Reabre este passo a passo sempre que precisar.',
+          },
+        ],
+      },
+      {
+        targetId: 'gs-tour-status-cards',
+        title: 'Resumo de conexão e alinhamento',
+        body: 'Estes 4 cards mostram rapidamente se sua cópia local está sincronizada com o GitHub.',
+        items: [
+          {
+            label: 'Repositório',
+            description: 'Nome do repo, branch base e se o seu GITHUB_TOKEN está configurado.',
+          },
+          {
+            label: 'HEAD remoto',
+            description: 'Último commit publicado no GitHub (link direto para o commit).',
+          },
+          {
+            label: 'Âncora local',
+            description: 'Commit base salvo localmente ("Alinhado" ou "Remoto avançou") que habilita o merge 3-way.',
+          },
+          {
+            label: 'Pull Requests abertos',
+            description: 'PRs em andamento para evitar que dois devs editem os mesmos arquivos.',
+          },
+        ],
+      },
+      {
+        targetId: 'gs-tour-tabs',
+        title: 'Seções: Comparar, Backups e Reservas',
+        body: 'Alterne entre as três áreas da ferramenta de sincronização.',
+        items: [
+          {
+            label: 'Comparar',
+            description: 'Revisão de arquivos, escolha entre Push/Pull e resolução de conflitos.',
+          },
+          {
+            label: 'Backups',
+            description: 'Cópias automáticas criadas em .sync-backups/ antes de cada Pull para restaurar se necessário.',
+          },
+          {
+            label: 'Reservas',
+            description: 'Travas (locks) entre devs indicando quem está mexendo em cada arquivo.',
+          },
+        ],
+        hint: hasDiffGrid
+          ? undefined
+          : `Dica: clique em "Comparar com ${effectiveTargetBranch}" e depois em "Guia da tela" para ver mais 4 passos sobre Push/Pull, filtros, lista e envio.`,
+      },
+    ];
+
+    if (!hasDiffGrid) {
+      return coreSteps;
+    }
+
+    return [
+      ...coreSteps,
+      {
+        targetId: 'gs-tour-direction',
+        title: 'Direção: Enviar ou Baixar',
+        body: 'Escolha se deseja publicar suas alterações locais ou trazer atualizações do GitHub.',
+        items: [
+          {
+            label: 'Enviar para o GitHub',
+            description: 'Seleciona seus arquivos locais para abrir Pull Request ou fazer Push direto.',
+          },
+          {
+            label: 'Baixar do GitHub',
+            description: 'Atualiza o workspace com o código remoto criando backup automático antes de gravar.',
+          },
+          {
+            label: '3-way / 2-way',
+            description: '3-way usa a âncora local para distinguir mudanças suas e do remoto; 2-way compara direto com o HEAD.',
+          },
+        ],
+      },
+      {
+        targetId: 'gs-tour-filters',
+        title: 'Filtros, busca e seleção rápida',
+        body: 'Use os filtros acima da lista para focar no tipo de alteração que deseja revisar.',
+        items: [
+          {
+            label: 'Só local / Só remoto',
+            description: 'Alterados apenas na sua máquina ou apenas no GitHub.',
+          },
+          {
+            label: 'Mescláveis',
+            description: 'Os dois lados mudaram em trechos diferentes (merge automático seguro).',
+          },
+          {
+            label: 'Conflitos',
+            description: 'Os dois lados mexeram nas mesmas linhas — exigem escolha explícita.',
+          },
+          {
+            label: 'Políticas',
+            description: 'Arquivos com regras especiais (ex.: package.json ou configuração de ambiente).',
+          },
+        ],
+        hint: 'Use "Marcar visíveis" e "Limpar seleção" para agilizar a seleção após filtrar.',
+      },
+      {
+        targetId: 'gs-tour-file-list',
+        title: 'Lista de arquivos e ações por linha',
+        body: 'Cada linha mostra o status, o tamanho e botões para inspecionar ou reservar o arquivo.',
+        items: [
+          {
+            label: 'Checkbox',
+            description: 'Define se o arquivo entra no envio ou download (arquivos protegidos ficam bloqueados no Pull).',
+          },
+          {
+            label: '@autor (modo Pull)',
+            description: 'Quem fez o último commit remoto naquele arquivo (passe o mouse para ver SHA e mensagem).',
+          },
+          {
+            label: 'Olho (Ver diff)',
+            description: 'Abre a comparação linha a linha entre local, âncora e remoto.',
+          },
+          {
+            label: 'Cadeado (Reservar)',
+            description: 'Reserva ou libera o arquivo para avisar os demais devs.',
+          },
+          {
+            label: 'Seletor de conflito',
+            description: 'Em conflitos marcados no Pull, escolha Manter local, Aceitar remoto ou Resolver via PR.',
+          },
+        ],
+      },
+      {
+        targetId: 'gs-tour-action-form',
+        title: 'Painel de confirmação e envio',
+        body: 'Antes de executar qualquer alteração, revise e confirme tudo aqui.',
+        items: [
+          {
+            label: 'Pull Request / Push direto',
+            description: 'No envio, PR é o caminho mais seguro; Push direto exige confirmação extra.',
+          },
+          {
+            label: 'Usar âncora / Usar HEAD',
+            description: 'Define se o PR nasce ancorado na sua base local (detecta conflitos no GitHub) ou no HEAD atual.',
+          },
+          {
+            label: 'Prefixos e Resugerir texto',
+            description: 'Atalhos (feat:, fix:, chore:...) e geração automática de mensagem de commit/PR.',
+          },
+          {
+            label: 'Confirmação no Pull',
+            description: 'Garante que você revisou os arquivos antes de criar o backup e gravar no disco.',
+          },
+        ],
+      },
+    ];
+  }, [effectiveTargetBranch, hasDiffGrid, status?.baseBranch]);
+
+  const handleOpenTour = useCallback(() => {
+    setSubView('compare');
+    setTourOpen(true);
+  }, []);
+
+  const handleCloseTour = useCallback(() => {
+    markGitHubSyncTourSeen();
+    setTourOpen(false);
+  }, []);
 
   return (
     <div className="space-y-4 text-[var(--gs-text,#f1f3f9)]">
@@ -1038,7 +1231,10 @@ export function GitHubSyncPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-2">
+        <div
+          data-gs-tour-id="gs-tour-branch-actions"
+          className="flex flex-wrap items-end gap-2"
+        >
           <div>
             <label
               htmlFor="gs-target-branch"
@@ -1062,6 +1258,14 @@ export function GitHubSyncPanel({
               className="w-44 rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1.5 font-mono text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
             />
           </div>
+          <button
+            type="button"
+            onClick={handleOpenTour}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] transition-colors duration-150 hover:border-[var(--gs-accent,#d4a24c)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+          >
+            <Compass className="h-3.5 w-3.5 text-[var(--gs-accent,#d4a24c)]" aria-hidden="true" />
+            Guia da tela
+          </button>
           <button
             type="button"
             onClick={() => void fetchStatus()}
@@ -1107,7 +1311,10 @@ export function GitHubSyncPanel({
 
       {/* 4 Flat Summary Cards */}
       {status ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          data-gs-tour-id="gs-tour-status-cards"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
           <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">
             <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--gs-muted,#9ca3af)]">
               Repositório
@@ -1480,6 +1687,7 @@ export function GitHubSyncPanel({
       <div
         role="tablist"
         aria-label="Seções de sincronização"
+        data-gs-tour-id="gs-tour-tabs"
         className="inline-flex rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-0.5"
       >
         {(
@@ -1646,7 +1854,10 @@ export function GitHubSyncPanel({
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   {/* Left: file table */}
                   <div className="space-y-3 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4 lg:col-span-7">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      data-gs-tour-id="gs-tour-direction"
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
                       <div className="inline-flex rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] p-0.5">
                         <button
                           type="button"
@@ -1683,58 +1894,64 @@ export function GitHubSyncPanel({
                     </div>
 
                     {/* Filter bar & search */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {filterOptions.map((opt) => (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => setFilter(opt.key)}
-                          className={`whitespace-nowrap rounded border px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
-                            filter === opt.key
-                              ? 'border-[var(--gs-accent,#d4a24c)] bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
-                              : 'border-[var(--gs-border,#1f2430)] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
-                          }`}
-                        >
-                          {opt.label}{' '}
-                          <span className="font-mono tabular-nums">{opt.count}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="relative min-w-[200px] flex-1">
-                        <Search
-                          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gs-muted,#9ca3af)]"
-                          aria-hidden="true"
-                        />
-                        <input
-                          type="search"
-                          aria-label="Filtrar arquivos por caminho"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Filtrar por caminho..."
-                          className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
-                        />
+                    <div data-gs-tour-id="gs-tour-filters" className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {filterOptions.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setFilter(opt.key)}
+                            className={`whitespace-nowrap rounded border px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                              filter === opt.key
+                                ? 'border-[var(--gs-accent,#d4a24c)] bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                                : 'border-[var(--gs-border,#1f2430)] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+                            }`}
+                          >
+                            {opt.label}{' '}
+                            <span className="font-mono tabular-nums">{opt.count}</span>
+                          </button>
+                        ))}
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={handleSelectVisible}
-                          className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
-                        >
-                          Marcar visíveis
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleClearSelection}
-                          className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]"
-                        >
-                          Limpar seleção
-                        </button>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="relative min-w-[200px] flex-1">
+                          <Search
+                            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gs-muted,#9ca3af)]"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="search"
+                            aria-label="Filtrar arquivos por caminho"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Filtrar por caminho..."
+                            className="w-full rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--gs-text,#f1f3f9)] outline-none focus:border-[var(--gs-accent,#d4a24c)]"
+                          />
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleSelectVisible}
+                            className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                          >
+                            Marcar visíveis
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleClearSelection}
+                            className="whitespace-nowrap rounded border border-[var(--gs-border,#1f2430)] px-2 py-1 text-[11px] text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]"
+                          >
+                            Limpar seleção
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     {/* Actionable entries list */}
+                    <div
+                      data-gs-tour-id="gs-tour-file-list"
+                      className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]"
+                    >
                     <div className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]">
                       {visibleEntries.length === 0 ? (
                         <p className="py-8 text-center text-xs text-[var(--gs-muted,#9ca3af)]">
@@ -1813,6 +2030,25 @@ export function GitHubSyncPanel({
                                         <span className="font-mono tabular-nums">
                                           {entry.autoMergeSummary.localHunks} local /{' '}
                                           {entry.autoMergeSummary.remoteHunks} remoto
+                                        </span>
+                                      </>
+                                    ) : null}
+                                    {direction === 'pull' && entry.remoteAuthor?.handle ? (
+                                      <>
+                                        {' · '}
+                                        <span
+                                          className="font-mono text-[var(--gs-text,#f1f3f9)]/80"
+                                          title={[
+                                            `Último envio por @${entry.remoteAuthor.handle}`,
+                                            entry.remoteAuthor.shortSha
+                                              ? `(${entry.remoteAuthor.shortSha})`
+                                              : '',
+                                            entry.remoteAuthor.message ?? '',
+                                          ]
+                                            .filter(Boolean)
+                                            .join(' ')}
+                                        >
+                                          @{entry.remoteAuthor.handle}
                                         </span>
                                       </>
                                     ) : null}
@@ -1972,7 +2208,10 @@ export function GitHubSyncPanel({
                   </div>
 
                   {/* Right: action form */}
-                  <div className="space-y-3 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4 lg:col-span-5">
+                  <div
+                    data-gs-tour-id="gs-tour-action-form"
+                    className="space-y-3 rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-4 lg:col-span-5"
+                  >
                     {submitError ? (
                       <div
                         role="alert"
@@ -2327,6 +2566,14 @@ export function GitHubSyncPanel({
         apiBaseUrl={apiBaseUrl}
         getAuthHeaders={getAuthHeaders}
         onClose={() => setInspectPath(null)}
+      />
+
+      <GitHubSyncTour
+        isOpen={tourOpen}
+        steps={tourSteps}
+        paused={Boolean(inspectPath) || (statusLoading && !status)}
+        onComplete={handleCloseTour}
+        onSkip={handleCloseTour}
       />
     </div>
   );

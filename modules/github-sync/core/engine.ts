@@ -74,6 +74,7 @@ import {
   fetchBlobBuffer,
   fetchBranchHead,
   fetchCommitInfo,
+  fetchLatestFileCommit,
   fetchOpenPrFileOverlaps,
   fetchOpenPullRequests,
   fetchPullRequestByNumber,
@@ -138,6 +139,7 @@ const FIREBASE_RULES_PATHS = new Set([
 
 const MAX_DIVERGENT_PRECLASSIFY = 25;
 const MAX_EOL_INSPECT = 40;
+const MAX_REMOTE_AUTHOR_LOOKUPS = 25;
 
 function needsServerRestartForPath(relPath: string): boolean {
   const lower = relPath.toLowerCase();
@@ -1092,6 +1094,37 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         if (lock) {
           entry.lock = lock;
         }
+      }
+
+      // Look up last remote commit author only for files that can be downloaded/merged
+      const remoteAuthorCandidates = diff.entries
+        .filter(
+          (entry) =>
+            entry.relation === 'remote-only' ||
+            entry.relation === 'auto-mergeable' ||
+            entry.relation === 'conflict' ||
+            entry.remoteOp === 'deleted' ||
+            ((entry.relation === 'unknown-2way' || !entry.relation) &&
+              (entry.status === 'modified' || entry.status === 'deleted')),
+        )
+        .slice(0, MAX_REMOTE_AUTHOR_LOOKUPS);
+
+      if (remoteAuthorCandidates.length > 0) {
+        await runWithConcurrency(remoteAuthorCandidates, 4, async (entry) => {
+          try {
+            const author = await fetchLatestFileCommit(
+              config,
+              targetBranch,
+              entry.path,
+              fetchImpl,
+            );
+            if (author) {
+              entry.remoteAuthor = author;
+            }
+          } catch {
+            // Gracefully skip author metadata on rate limit, 404, or mock responses
+          }
+        });
       }
 
       const allChanged: Array<{ path: string; status: DiffFileStatus }> = diff.entries.map(

@@ -103,6 +103,16 @@ export interface LockStore {
   }): Promise<{ renewed: FileLockEntry[]; allLocks: FileLockEntry[] }>;
 }
 
+export interface RemoteFileAuthor {
+  /** Short display handle without leading @ (e.g. "pclpedroso" from "pclpedroso@gmail.com"). */
+  handle: string;
+  commitSha?: string;
+  shortSha?: string;
+  dateIso?: string;
+  message?: string;
+  htmlUrl?: string;
+}
+
 export interface DiffEntry {
   path: string;
   status: DiffFileStatus;
@@ -120,6 +130,7 @@ export interface DiffEntry {
   policy?: AppliedFilePolicy;
   prOverlaps?: PrFileOverlap[];
   lock?: FileLockEntry;
+  remoteAuthor?: RemoteFileAuthor;
 }
 
 export interface CommitSummary {

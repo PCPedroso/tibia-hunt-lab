@@ -3,6 +3,7 @@ import type {
   CommitSummary,
   OpenPrSummary,
   PrFileOverlap,
+  RemoteFileAuthor,
   SyncRuntimeConfig,
 } from '../types';
 import { SyncHttpError } from '../types';
@@ -789,4 +790,87 @@ export async function createPullRequest(
       body: params,
     },
   );
+}
+
+interface GitHubCommitListItem {
+  sha?: string;
+  html_url?: string;
+  author?: { login?: string } | null;
+  committer?: { login?: string } | null;
+  commit?: {
+    message?: string;
+    author?: { name?: string; email?: string; date?: string };
+    committer?: { name?: string; email?: string; date?: string };
+  };
+}
+
+/**
+ * Formats a commit author identity into a short handle without leading "@".
+ * For emails (e.g. "pclpedroso@gmail.com"), returns only the local-part before "@".
+ */
+export function formatAuthorHandle(input: {
+  email?: string | null;
+  login?: string | null;
+  name?: string | null;
+}): string | null {
+  const cleanLogin = (input.login ?? '').trim().replace(/^@+/, '');
+  const cleanEmail = (input.email ?? '').trim();
+  const cleanName = (input.name ?? '').trim().replace(/^@+/, '');
+
+  if (cleanEmail.includes('@')) {
+    const lowerEmail = cleanEmail.toLowerCase();
+    // For GitHub noreply addresses, prefer the real GitHub login when available.
+    if (lowerEmail.endsWith('@users.noreply.github.com')) {
+      if (cleanLogin) return cleanLogin;
+      const localPart = cleanEmail.slice(0, cleanEmail.indexOf('@')).replace(/^\d+\+/, '').trim();
+      if (localPart) return localPart.replace(/^@+/, '');
+    } else {
+      const localPart = cleanEmail.slice(0, cleanEmail.indexOf('@')).trim();
+      if (localPart) return localPart.replace(/^@+/, '');
+    }
+  }
+
+  if (cleanLogin) return cleanLogin;
+  if (cleanName) return cleanName;
+  return null;
+}
+
+export async function fetchLatestFileCommit(
+  config: SyncRuntimeConfig,
+  branch: string,
+  filePath: string,
+  fetchImpl: typeof fetch,
+): Promise<RemoteFileAuthor | null> {
+  const items = await githubApiRequest<GitHubCommitListItem[]>(
+    `/repos/${config.owner}/${config.repo}/commits?sha=${encodeURIComponent(
+      branch,
+    )}&path=${encodeURIComponent(filePath)}&per_page=1`,
+    {
+      method: 'GET',
+      token: config.token || undefined,
+      fetchImpl,
+    },
+  );
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const latest = items[0];
+  if (!latest) return null;
+
+  const handle = formatAuthorHandle({
+    email: latest.commit?.author?.email ?? latest.commit?.committer?.email,
+    login: latest.author?.login ?? latest.committer?.login,
+    name: latest.commit?.author?.name ?? latest.commit?.committer?.name,
+  });
+  if (!handle) return null;
+
+  const sha = typeof latest.sha === 'string' && latest.sha ? latest.sha : undefined;
+  return {
+    handle,
+    commitSha: sha,
+    shortSha: sha?.slice(0, 7),
+    dateIso: latest.commit?.author?.date ?? latest.commit?.committer?.date ?? undefined,
+    message: latest.commit?.message
+      ? latest.commit.message.split('\n')[0].trim().slice(0, 140)
+      : undefined,
+    htmlUrl: latest.html_url,
+  };
 }
