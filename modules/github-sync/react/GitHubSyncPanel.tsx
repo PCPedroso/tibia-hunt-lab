@@ -1952,6 +1952,7 @@ export function GitHubSyncPanel({
                       data-gs-tour-id="gs-tour-file-list"
                       className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]"
                     >
+                    <div className="max-h-[480px] divide-y divide-[var(--gs-border,#1f2430)] overflow-y-auto border-t border-[var(--gs-border,#1f2430)]">
                       {visibleEntries.length === 0 ? (
                         <p className="py-8 text-center text-xs text-[var(--gs-muted,#9ca3af)]">
                           Nenhum arquivo corresponde ao filtro atual.

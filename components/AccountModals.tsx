@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Cloud, Crown, Lock, Sparkles, UserPlus, X } from 'lucide-react';
+import { Check, Cloud, Crown, Lock, ScanLine, Sparkles, UserPlus, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { resolveAuthErrorMessage, useAuth } from '@/lib/firebase/auth-context';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
-import { VOCATION_META, type VocationId } from '@/lib/spells';
+import { DEFAULT_COMBAT_STATS, VOCATION_META, type VocationId } from '@/lib/spells';
 import { SERVER_PRESETS, type ServerPresetId } from '@/lib/theme';
+import { applySkillsToCombatStats, type SkillsCapture } from '@/lib/analyserImage';
+import { SkillsPrintImportPanel } from '@/components/SkillsPrintImportPanel';
 
 interface VisitorAuthPromptModalProps {
   isOpen: boolean;
@@ -386,8 +388,42 @@ export function CharacterEditorModal({
   const [draft, setDraft] = useState<CharacterProfile>(initialCharacter);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showSkillsImport, setShowSkillsImport] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleApplySkillsPrint = (capture: SkillsCapture, meta: { characterName?: string }) => {
+    const baseStats = {
+      ...DEFAULT_COMBAT_STATS,
+      vocation: draft.vocation,
+      level: draft.level,
+      magicLevel: draft.magicLevel,
+      meleeSkill: draft.meleeSkill,
+      distanceSkill: draft.distanceSkill,
+      weaponAttack: draft.weaponAttack,
+      knightWeaponMode: draft.knightWeaponMode,
+      knightWeaponElement: draft.knightWeaponElement,
+      critChancePct: draft.critChancePct,
+      critExtraDmgPct: draft.critExtraDmgPct,
+      wheelBonusPct: draft.wheelBonusPct,
+      serverMultiplierPct: draft.serverMultiplierPct,
+      referenceManaPotionId: draft.referenceManaPotionId,
+    };
+    const { next } = applySkillsToCombatStats(capture, baseStats);
+    const trimmedName = draft.name.trim();
+    const isGenericName = !trimmedName || /^(MS|ED|EK|RP|EM)\s+(Principal|#\d+)$/i.test(trimmedName);
+    setDraft({
+      ...draft,
+      name: isGenericName && meta.characterName ? meta.characterName.slice(0, 40) : draft.name,
+      level: next.level,
+      magicLevel: next.magicLevel,
+      meleeSkill: next.meleeSkill,
+      distanceSkill: next.distanceSkill,
+      critChancePct: next.critChancePct,
+      critExtraDmgPct: next.critExtraDmgPct,
+    });
+    setShowSkillsImport(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -442,6 +478,31 @@ export function CharacterEditorModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSkillsImport((v) => !v)}
+              aria-expanded={showSkillsImport}
+              className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                showSkillsImport
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)]'
+                  : 'bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border-[var(--thl-border)] text-[var(--thl-text)]'
+              }`}
+            >
+              <ScanLine className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{dict.spells.skillsPrintBtn}</span>
+            </button>
+          </div>
+
+          {showSkillsImport && (
+            <SkillsPrintImportPanel
+              compact
+              vocation={draft.vocation}
+              onClose={() => setShowSkillsImport(false)}
+              onApply={handleApplySkillsPrint}
+            />
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label

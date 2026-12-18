@@ -27,6 +27,16 @@ export function isProbablyBinaryBuffer(buf: Buffer): boolean {
   return suspicious / sampleLen > 0.1;
 }
 
+export function isEolOnlyDiffBuffers(localBuf: Buffer, remoteBuf: Buffer): boolean {
+  if (localBuf.equals(remoteBuf)) return false;
+  if (isProbablyBinaryBuffer(localBuf) || isProbablyBinaryBuffer(remoteBuf)) {
+    return false;
+  }
+  const localNorm = localBuf.toString('utf8').replace(/\r\n/g, '\n');
+  const remoteNorm = remoteBuf.toString('utf8').replace(/\r\n/g, '\n');
+  return localNorm === remoteNorm;
+}
+
 function detectEol(text: string): '\r\n' | '\n' {
   const crlf = (text.match(/\r\n/g) ?? []).length;
   const totalLf = (text.match(/\n/g) ?? []).length;

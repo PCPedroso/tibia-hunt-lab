@@ -1,11 +1,11 @@
 {
   "repository": "PCPedroso/tibia-hunt-lab",
   "branch": "main",
-  "commitHash": "aa35cf2401449ef7b80afd7e9717d0386f3479a5",
-  "shortHash": "aa35cf2",
-  "treeSha": "9c231ff96506019e727d9b0a8ee84a5f9f58dc4e",
-  "commitDateIso": "2026-12-17T02:48:32Z",
-  "commitMessage": "feat(test,lib): update 6 files across testes automatizados & serviços & regras de domínio",
-  "syncedAtIso": "2026-12-17T15:10:17.271Z",
-  "syncSource": "github_anchor_adopt:pclpmarketing@gmail.com"
+  "commitHash": "25f038d99df2246a326b7085e4c20ca75c1eb85d",
+  "shortHash": "25f038d",
+  "treeSha": "b1e83e118bf671f7c2abe850da6641c95989bb21",
+  "commitDateIso": "2026-12-17T12:14:07-03:00",
+  "commitMessage": "feat(module,api): update 48 files across módulos reutilizáveis & rotas de api (/api)",
+  "syncedAtIso": "2026-12-17T16:45:00.000Z",
+  "syncSource": "github_sync_pull:25f038d"
 }

@@ -13,6 +13,7 @@ import {
   Heart,
   Leaf,
   RotateCcw,
+  ScanLine,
   Skull,
   Snowflake,
   Sparkles,
@@ -70,6 +71,9 @@ import {
 } from '@/lib/realReports';
 import { formatGpCompact } from '@/lib/potions';
 import { useUserSettings } from '@/hooks/useUserSettings';
+import { applySkillsToCombatStats, type SkillsCapture } from '@/lib/analyserImage';
+import { SkillsPrintImportPanel } from '@/components/SkillsPrintImportPanel';
+import { NumericInput } from '@/components/NumericInput';
 
 interface SpellDamageCalculatorProps {
   potions: PotionItem[];
@@ -211,6 +215,8 @@ export function SpellDamageCalculator({
   const [sortBy, setSortBy] = useState<SpellSortKey>('dps-desc');
   const [mobileTab, setMobileTab] = useState<MobileSimTab>('attributes');
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
+  const [skillsImportOpen, setSkillsImportOpen] = useState(false);
+  const [skillsAppliedNote, setSkillsAppliedNote] = useState<string | null>(null);
 
   const rawDraftJson = useSyncExternalStore(
     subscribeCombatDraft,
@@ -877,22 +883,19 @@ export function SpellDamageCalculator({
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <input
+                <NumericInput
                   id={`${idPrefix}-elem-${key}`}
-                  type="number"
                   min={0}
                   max={300}
+                  integerOnly
+                  fallbackValue={0}
                   value={val}
-                  onChange={(e) => {
-                    const nextVal = Math.min(
-                      300,
-                      Math.max(0, Number(e.target.value) || 0),
-                    );
+                  onValueChange={(nextVal) =>
                     updateField('elementSensitivities', {
                       ...stats.elementSensitivities,
                       [key]: nextVal,
-                    });
-                  }}
+                    })
+                  }
                   className={`${
                     compactMobile ? 'w-11 h-8 px-1' : 'w-14 h-8 px-1.5'
                   } text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-xs font-semibold focus:outline-none focus:border-[var(--thl-accent)] ${status.inputColor}`}
@@ -957,18 +960,55 @@ export function SpellDamageCalculator({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onResetStats();
-              setManualRtcState(null);
-            }}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{dict.spells.resetBuild}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSkillsImportOpen((v) => !v);
+                setSkillsAppliedNote(null);
+              }}
+              aria-expanded={skillsImportOpen}
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                skillsImportOpen
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)]'
+                  : 'bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border-[var(--thl-border)] text-[var(--thl-text)]'
+              }`}
+            >
+              <ScanLine className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{dict.spells.skillsPrintBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onResetStats();
+                setManualRtcState(null);
+                setSkillsAppliedNote(null);
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{dict.spells.resetBuild}</span>
+            </button>
+          </div>
         </div>
+
+        {skillsAppliedNote && (
+          <p className="text-xs font-medium text-emerald-500">{skillsAppliedNote}</p>
+        )}
+
+        {skillsImportOpen && (
+          <SkillsPrintImportPanel
+            vocation={stats.vocation}
+            onClose={() => setSkillsImportOpen(false)}
+            onApply={(capture: SkillsCapture) => {
+              const { next } = applySkillsToCombatStats(capture, stats);
+              onChangeStats(next);
+              setSkillsImportOpen(false);
+              setSkillsAppliedNote(dict.spells.skillsPrintAppliedToast);
+            }}
+          />
+        )}
 
         {/* Numeric Inputs Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -976,14 +1016,13 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.levelShortLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-level`}
-              type="number"
               min={1}
+              integerOnly
+              fallbackValue={1}
               value={stats.level}
-              onChange={(e) =>
-                updateField('level', Math.max(1, Number(e.target.value) || 1))
-              }
+              onValueChange={(nextVal) => updateField('level', nextVal)}
               className={inputCls}
             />
           </label>
@@ -993,17 +1032,13 @@ export function SpellDamageCalculator({
               <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
                 {dict.spells.mlShortLabel}
               </span>
-              <input
+              <NumericInput
                 id={`${idPrefix}-ml`}
-                type="number"
                 min={0}
+                integerOnly
+                fallbackValue={0}
                 value={stats.magicLevel}
-                onChange={(e) =>
-                  updateField(
-                    'magicLevel',
-                    Math.max(0, Number(e.target.value) || 0),
-                  )
-                }
+                onValueChange={(nextVal) => updateField('magicLevel', nextVal)}
                 className={inputCls}
               />
             </label>
@@ -1017,17 +1052,13 @@ export function SpellDamageCalculator({
                     ? dict.spells.fistSkillLabel
                     : dict.spells.meleeSkillLabel}
                 </span>
-                <input
+                <NumericInput
                   id={`${idPrefix}-melee`}
-                  type="number"
                   min={10}
+                  integerOnly
+                  fallbackValue={10}
                   value={stats.meleeSkill}
-                  onChange={(e) =>
-                    updateField(
-                      'meleeSkill',
-                      Math.max(10, Number(e.target.value) || 10),
-                    )
-                  }
+                  onValueChange={(nextVal) => updateField('meleeSkill', nextVal)}
                   className={inputCls}
                 />
               </label>
@@ -1035,17 +1066,13 @@ export function SpellDamageCalculator({
                 <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
                   {dict.spells.weaponAtkLabel}
                 </span>
-                <input
+                <NumericInput
                   id={`${idPrefix}-atk`}
-                  type="number"
                   min={1}
+                  integerOnly
+                  fallbackValue={1}
                   value={stats.weaponAttack}
-                  onChange={(e) =>
-                    updateField(
-                      'weaponAttack',
-                      Math.max(1, Number(e.target.value) || 1),
-                    )
-                  }
+                  onValueChange={(nextVal) => updateField('weaponAttack', nextVal)}
                   className={inputCls}
                 />
               </label>
@@ -1057,17 +1084,13 @@ export function SpellDamageCalculator({
               <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
                 {dict.spells.distanceSkillLabel}
               </span>
-              <input
+              <NumericInput
                 id={`${idPrefix}-dist`}
-                type="number"
                 min={10}
+                integerOnly
+                fallbackValue={10}
                 value={stats.distanceSkill}
-                onChange={(e) =>
-                  updateField(
-                    'distanceSkill',
-                    Math.max(10, Number(e.target.value) || 10),
-                  )
-                }
+                onValueChange={(nextVal) => updateField('distanceSkill', nextVal)}
                 className={inputCls}
               />
             </label>
@@ -1077,18 +1100,14 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.critChanceLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-crit`}
-              type="number"
               min={0}
               max={100}
+              step={0.5}
+              fallbackValue={0}
               value={stats.critChancePct}
-              onChange={(e) =>
-                updateField(
-                  'critChancePct',
-                  Math.min(100, Math.max(0, Number(e.target.value) || 0)),
-                )
-              }
+              onValueChange={(nextVal) => updateField('critChancePct', nextVal)}
               className={inputCls}
             />
           </label>
@@ -1097,18 +1116,14 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.aoeTargetsLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-targets`}
-              type="number"
               min={1}
               max={20}
+              integerOnly
+              fallbackValue={1}
               value={stats.aoeTargets}
-              onChange={(e) =>
-                updateField(
-                  'aoeTargets',
-                  Math.min(20, Math.max(1, Number(e.target.value) || 1)),
-                )
-              }
+              onValueChange={(nextVal) => updateField('aoeTargets', nextVal)}
               className={inputCls}
             />
           </label>
@@ -1117,18 +1132,14 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.wheelLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-wheel`}
-              type="number"
               min={0}
-              max={100}
+              max={500}
+              step={0.5}
+              fallbackValue={0}
               value={stats.wheelBonusPct}
-              onChange={(e) =>
-                updateField(
-                  'wheelBonusPct',
-                  Math.max(0, Number(e.target.value) || 0),
-                )
-              }
+              onValueChange={(nextVal) => updateField('wheelBonusPct', nextVal)}
               className={inputCls}
             />
           </label>
@@ -1137,17 +1148,15 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.mitigationLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-mit`}
-              type="number"
               min={0}
               max={80}
+              step={0.1}
+              fallbackValue={0}
               value={stats.monsterMitigationPct}
-              onChange={(e) =>
-                updateField(
-                  'monsterMitigationPct',
-                  Math.min(80, Math.max(0, Number(e.target.value) || 0)),
-                )
+              onValueChange={(nextVal) =>
+                updateField('monsterMitigationPct', nextVal)
               }
               className={inputCls}
             />
@@ -1157,17 +1166,13 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.critExtraLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-crit-extra`}
-              type="number"
               min={0}
+              step={0.5}
+              fallbackValue={0}
               value={stats.critExtraDmgPct}
-              onChange={(e) =>
-                updateField(
-                  'critExtraDmgPct',
-                  Math.max(0, Number(e.target.value) || 0),
-                )
-              }
+              onValueChange={(nextVal) => updateField('critExtraDmgPct', nextVal)}
               className={inputCls}
             />
           </label>
@@ -1176,17 +1181,14 @@ export function SpellDamageCalculator({
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.serverScaleLabel}
             </span>
-            <input
+            <NumericInput
               id={`${idPrefix}-srv`}
-              type="number"
               min={10}
-              max={300}
+              integerOnly
+              fallbackValue={100}
               value={stats.serverMultiplierPct}
-              onChange={(e) =>
-                updateField(
-                  'serverMultiplierPct',
-                  Math.max(10, Number(e.target.value) || 100),
-                )
+              onValueChange={(nextVal) =>
+                updateField('serverMultiplierPct', nextVal)
               }
               className={inputCls}
             />
@@ -1378,16 +1380,17 @@ export function SpellDamageCalculator({
                           {bandLabel}
                         </span>
                         <div className="flex items-center gap-1 shrink-0">
-                          <input
+                          <NumericInput
                             id={`${idPrefix}-band-pct-${band.id}`}
                             aria-label={`${bandLabel} %`}
-                            type="number"
                             min={0}
                             max={100}
+                            integerOnly
+                            fallbackValue={0}
                             value={band.weightPct}
-                            onChange={(e) =>
+                            onValueChange={(nextVal) =>
                               updatePullScenarioBand(band.id, {
-                                weightPct: Number(e.target.value) || 0,
+                                weightPct: nextVal,
                               })
                             }
                             className="w-12 h-7 px-1.5 text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-xs font-semibold text-[var(--thl-accent)] focus:outline-none focus:border-[var(--thl-accent)]"
@@ -1400,20 +1403,21 @@ export function SpellDamageCalculator({
 
                       <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--thl-text-muted)]">
                         <span>{dict.spells.scenarioTargetsUnit}:</span>
-                        <input
+                        <NumericInput
                           id={`${idPrefix}-band-targets-${band.id}`}
                           aria-label={formatMsg(
                             dict.spells.scenarioTargetsAria,
                             { band: bandLabel },
                           )}
-                          type="number"
                           min={1}
                           max={20}
+                          integerOnly
+                          fallbackValue={1}
                           disabled={band.id === 'single'}
                           value={band.targetCount}
-                          onChange={(e) =>
+                          onValueChange={(nextVal) =>
                             updatePullScenarioBand(band.id, {
-                              targetCount: Number(e.target.value) || 1,
+                              targetCount: nextVal,
                             })
                           }
                           className="w-11 h-6 px-1 text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-[11px] text-[var(--thl-text)] disabled:opacity-60 focus:outline-none focus:border-[var(--thl-accent)]"
@@ -1772,18 +1776,14 @@ export function SpellDamageCalculator({
                     : dict.spells.humanDelayHintFixed}
                 </span>
               </div>
-              <input
+              <NumericInput
                 id={`${idPrefix}-human-delay`}
-                type="number"
                 min={0}
                 max={2}
                 step={0.1}
+                fallbackValue={0}
                 value={humanDelaySec}
-                onChange={(e) =>
-                  setHumanDelaySec(
-                    Math.min(2, Math.max(0, Number(e.target.value) || 0)),
-                  )
-                }
+                onValueChange={(nextVal) => setHumanDelaySec(nextVal)}
                 className="w-16 h-9 px-2 text-right rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono tabular-nums text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] shrink-0"
               />
             </div>
@@ -1863,15 +1863,16 @@ export function SpellDamageCalculator({
                   className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs"
                 >
                   <span className="text-[var(--thl-text-muted)]">{label}</span>
-                  <input
+                  <NumericInput
                     id={`${idPrefix}-rune-${key}`}
-                    type="number"
                     min={0}
+                    integerOnly
+                    fallbackValue={0}
                     value={stats.runePrices[key]}
-                    onChange={(e) =>
+                    onValueChange={(nextVal) =>
                       updateField('runePrices', {
                         ...stats.runePrices,
-                        [key]: Math.max(0, Number(e.target.value) || 0),
+                        [key]: nextVal,
                       })
                     }
                     className="w-14 text-right bg-transparent border-0 p-0 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] focus:outline-none"

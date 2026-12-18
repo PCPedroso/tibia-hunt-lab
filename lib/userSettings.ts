@@ -24,10 +24,22 @@ export interface UserSettings {
   defaultSupplyPriceSource: DefaultSupplyPriceSource;
   defaultRtcHumanDelaySec: number;
   defaultHuntMinutes: number;
+  defaultImageImportFolder: string;
+  defaultHuntSessionImportFolder: string;
 }
 
 export const USER_SETTINGS_STORAGE_KEY = 'thl-user-settings-v1';
 export const USER_SETTINGS_STORAGE_EVENT = 'thl-user-settings-storage';
+
+export function getUserSettingsStorageKey(uid?: string | null): string {
+  const cleanUid = typeof uid === 'string' ? uid.trim() : '';
+  return cleanUid ? `${USER_SETTINGS_STORAGE_KEY}:${cleanUid}` : USER_SETTINGS_STORAGE_KEY;
+}
+
+function sanitizeFolderPathString(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().slice(0, 260);
+}
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   itemSpriteStyle: 'custom',
@@ -40,6 +52,8 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   defaultSupplyPriceSource: 'npc',
   defaultRtcHumanDelaySec: 0,
   defaultHuntMinutes: 60,
+  defaultImageImportFolder: '',
+  defaultHuntSessionImportFolder: '',
 };
 
 export function sanitizeUserSettings(raw: unknown): UserSettings {
@@ -87,6 +101,9 @@ export function sanitizeUserSettings(raw: unknown): UserSettings {
     ? Math.max(15, Math.min(480, Math.round(rawMinutes)))
     : DEFAULT_USER_SETTINGS.defaultHuntMinutes;
 
+  const defaultImageImportFolder = sanitizeFolderPathString(obj.defaultImageImportFolder);
+  const defaultHuntSessionImportFolder = sanitizeFolderPathString(obj.defaultHuntSessionImportFolder);
+
   return {
     itemSpriteStyle,
     goldFormat,
@@ -98,6 +115,8 @@ export function sanitizeUserSettings(raw: unknown): UserSettings {
     defaultSupplyPriceSource,
     defaultRtcHumanDelaySec,
     defaultHuntMinutes,
+    defaultImageImportFolder,
+    defaultHuntSessionImportFolder,
   };
 }
 
@@ -110,20 +129,22 @@ export function parseUserSettings(raw: string | null): UserSettings {
   }
 }
 
-export function readUserSettingsFromStorage(): UserSettings {
+export function readUserSettingsFromStorage(uid?: string | null): UserSettings {
   if (typeof window === 'undefined') return { ...DEFAULT_USER_SETTINGS };
   try {
-    return parseUserSettings(window.localStorage.getItem(USER_SETTINGS_STORAGE_KEY));
+    const key = getUserSettingsStorageKey(uid);
+    return parseUserSettings(window.localStorage.getItem(key));
   } catch {
     return { ...DEFAULT_USER_SETTINGS };
   }
 }
 
-export function writeUserSettingsToStorage(next: UserSettings): void {
+export function writeUserSettingsToStorage(next: UserSettings, uid?: string | null): void {
   if (typeof window === 'undefined') return;
   const clean = sanitizeUserSettings(next);
   try {
-    window.localStorage.setItem(USER_SETTINGS_STORAGE_KEY, JSON.stringify(clean));
+    const key = getUserSettingsStorageKey(uid);
+    window.localStorage.setItem(key, JSON.stringify(clean));
     window.dispatchEvent(new Event(USER_SETTINGS_STORAGE_EVENT));
   } catch {
     // Ignore localStorage quota errors
@@ -132,16 +153,17 @@ export function writeUserSettingsToStorage(next: UserSettings): void {
 
 export function updateUserSettingsInStorage(
   patch: Partial<UserSettings>,
+  uid?: string | null,
 ): UserSettings {
-  const current = readUserSettingsFromStorage();
+  const current = readUserSettingsFromStorage(uid);
   const next = sanitizeUserSettings({ ...current, ...patch });
-  writeUserSettingsToStorage(next);
+  writeUserSettingsToStorage(next, uid);
   return next;
 }
 
-export function resetUserSettingsInStorage(): UserSettings {
+export function resetUserSettingsInStorage(uid?: string | null): UserSettings {
   const next = { ...DEFAULT_USER_SETTINGS };
-  writeUserSettingsToStorage(next);
+  writeUserSettingsToStorage(next, uid);
   return next;
 }
 
