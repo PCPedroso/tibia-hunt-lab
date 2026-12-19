@@ -6,9 +6,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  CheckCircle2,
   Clock,
   Coins,
   Eraser,
+  Eye,
   Flame,
   Hammer,
   Lock,
@@ -26,6 +28,7 @@ import {
 import { CharacterBar } from '@/components/CharacterBar';
 import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
 import { NextUpgradeAdvisor } from '@/components/NextUpgradeAdvisor';
+import { UpgradeComparisonModal } from '@/components/UpgradeComparisonModal';
 import type { CharacterProfile } from '@/lib/characters';
 import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import {
@@ -68,6 +71,7 @@ import {
   RECOMMENDER_PREFS_STORAGE_EVENT,
   RECOMMENDER_PREFS_STORAGE_KEY,
   type RecommenderPreferences,
+  type SlotUpgradeCandidate,
   inferKnightWeaponClass,
   inferPaladinWeaponClass,
   recommendNextEquipmentUpgrade,
@@ -326,6 +330,11 @@ export function EquipmentBuilder({
 
   const [extraElemKey, setExtraElemKey] = useState<EquipmentElement>('Fire');
   const [combatSyncToast, setCombatSyncToast] = useState(false);
+  const [inspectionCompareTarget, setInspectionCompareTarget] = useState<{
+    slot: EquipmentSlotId;
+    currentItem: EquipmentItem;
+    candidate: SlotUpgradeCandidate;
+  } | null>(null);
 
   const [selectedPresetId, setSelectedPresetId] = useState<string>(
     CREATURE_DEFENSE_PRESETS[0].id,
@@ -532,6 +541,27 @@ export function EquipmentBuilder({
   const selectedItem = selectedSlotState?.itemId
     ? getEquipmentItem(selectedSlot, selectedSlotState.itemId)
     : null;
+  const selectedSlotAnalysis = useMemo(
+    () =>
+      recommendationResult.slotRankings.find(
+        (entry) => entry.slot === selectedSlot,
+      ) ?? null,
+    [recommendationResult.slotRankings, selectedSlot],
+  );
+  const handleSkipRecommendedItem = (itemId: string) => {
+    updateRecommenderPrefs((prev) => ({
+      ...prev,
+      skippedItemIds: prev.skippedItemIds.includes(itemId)
+        ? prev.skippedItemIds
+        : [...prev.skippedItemIds, itemId],
+    }));
+  };
+  const activeFocusLabel =
+    recommenderPrefs.focus === 'attack'
+      ? eq.focusAttack
+      : recommenderPrefs.focus === 'healing'
+        ? eq.focusHealing
+        : eq.focusDefense;
 
   const pickerCatalog = useMemo(() => {
     if (!pickerSlot) return [];
@@ -1466,6 +1496,173 @@ export function EquipmentBuilder({
                     </div>
                   </div>
                 )}
+
+                {selectedSlotAnalysis && (
+                  <div
+                    data-testid="inspector-slot-upgrades"
+                    className="pt-3.5 border-t border-[var(--thl-border)] flex flex-col gap-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5">
+                        <Sparkles
+                          className="w-3.5 h-3.5 text-[var(--thl-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {eq.inspectorUpgradesTitle} · {activeFocusLabel}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--thl-text-muted)] tabular-nums">
+                        {formatMsg(eq.maturityLabel, {
+                          pct: selectedSlotAnalysis.maturityPct,
+                          lvl: combatStats.level,
+                        })}
+                      </span>
+                    </div>
+
+                    {selectedSlotAnalysis.atLevelCap ||
+                    !selectedSlotAnalysis.nextUpgrade ? (
+                      <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {formatMsg(eq.inspectorSlotCapped, {
+                            lvl: combatStats.level,
+                            focus: activeFocusLabel,
+                          })}
+                        </span>
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[var(--thl-border)]/70">
+                        {(
+                          [
+                            {
+                              key: 'next',
+                              title: eq.optionNextTitle,
+                              candidate: selectedSlotAnalysis.nextUpgrade,
+                              note:
+                                selectedSlotAnalysis.bestForLevel?.item.id ===
+                                selectedSlotAnalysis.nextUpgrade.item.id
+                                  ? eq.optionSameAsNextNote
+                                  : undefined,
+                            },
+                            ...(selectedSlotAnalysis.bestForLevel &&
+                            selectedSlotAnalysis.bestForLevel.item.id !==
+                              selectedSlotAnalysis.nextUpgrade.item.id
+                              ? [
+                                  {
+                                    key: 'bis',
+                                    title: formatMsg(eq.optionBestLevelTitle, {
+                                      lvl: combatStats.level,
+                                    }),
+                                    candidate: selectedSlotAnalysis.bestForLevel,
+                                    note: undefined,
+                                  },
+                                ]
+                              : []),
+                          ] as Array<{
+                            key: string;
+                            title: string;
+                            candidate: SlotUpgradeCandidate;
+                            note?: string;
+                          }>
+                        ).map((entry) => {
+                          const pendingSprite = shouldShowSpritePendingBadge(
+                            entry.candidate.item,
+                            userSettings.itemSpriteStyle,
+                          );
+                          return (
+                            <div
+                              key={entry.key}
+                              className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2.5"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="relative w-10 h-10 rounded-md bg-[#161a1f] border border-[#2c333b] shrink-0 p-1">
+                                  <EquipmentSpriteImage
+                                    item={entry.candidate.item}
+                                    slot={selectedSlotAnalysis.slot}
+                                    sizes="40px"
+                                  />
+                                  {pendingSprite && (
+                                    <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/85 text-[7px] font-mono text-zinc-300 leading-tight">
+                                      {eq.spritePendingTag}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                                    <span className="text-[var(--thl-text-muted)]">
+                                      {entry.title}
+                                    </span>
+                                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                      {formatMsg(eq.gainVsCurrentLabel, {
+                                        pct: Math.round(entry.candidate.gainPct),
+                                      })}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs font-semibold text-[var(--thl-text)] truncate">
+                                    {entry.candidate.item.name}
+                                  </p>
+                                  <span className="block text-[11px] font-mono text-[var(--thl-text-muted)] tabular-nums truncate">
+                                    Lvl {entry.candidate.item.levelRequired}
+                                    {entry.candidate.item.upgradeClass > 0
+                                      ? ` · C${entry.candidate.item.upgradeClass}`
+                                      : ''}
+                                    {entry.candidate.item.imbueSlots > 0
+                                      ? ` · ${entry.candidate.item.imbueSlots} Imb`
+                                      : ''}
+                                    {entry.note ? ` · ${entry.note}` : ''}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setInspectionCompareTarget({
+                                      slot: selectedSlotAnalysis.slot,
+                                      currentItem:
+                                        selectedSlotAnalysis.currentItem,
+                                      candidate: entry.candidate,
+                                    })
+                                  }
+                                  aria-label={`${eq.compareItemBtn}: ${entry.candidate.item.name}`}
+                                  title={eq.compareItemBtn}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+                                >
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleEquipItem(
+                                      selectedSlotAnalysis.slot,
+                                      entry.candidate.item,
+                                    )
+                                  }
+                                  aria-label={`${eq.equipSuggestionBtn}: ${entry.candidate.item.name}`}
+                                  title={eq.equipSuggestionBtn}
+                                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--thl-border)] bg-[var(--thl-bg)] px-2.5 text-[11px] font-medium text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+                                >
+                                  <ArrowRight
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="hidden sm:inline">
+                                    {eq.equipSuggestionBtn}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : selectedSlotDef.hasCatalog ? (
               <div className="p-3.5 rounded-lg bg-[var(--thl-bg)] border border-dashed border-[var(--thl-border)] flex flex-col gap-2">
@@ -1939,14 +2136,7 @@ export function EquipmentBuilder({
             }
             onOpenSlotPicker={handleOpenPicker}
             onEquipSuggestedItem={handleEquipItem}
-            onSkipItem={(itemId) =>
-              updateRecommenderPrefs((prev) => ({
-                ...prev,
-                skippedItemIds: prev.skippedItemIds.includes(itemId)
-                  ? prev.skippedItemIds
-                  : [...prev.skippedItemIds, itemId],
-              }))
-            }
+            onSkipItem={handleSkipRecommendedItem}
             onRestoreSkipped={() =>
               updateRecommenderPrefs((prev) => ({ ...prev, skippedItemIds: [] }))
             }
@@ -2489,6 +2679,24 @@ export function EquipmentBuilder({
             </div>
           </div>
         </div>
+      )}
+
+      {inspectionCompareTarget && (
+        <UpgradeComparisonModal
+          slot={inspectionCompareTarget.slot}
+          currentItem={inspectionCompareTarget.currentItem}
+          candidate={inspectionCompareTarget.candidate}
+          onClose={() => setInspectionCompareTarget(null)}
+          onEquip={() =>
+            handleEquipItem(
+              inspectionCompareTarget.slot,
+              inspectionCompareTarget.candidate.item,
+            )
+          }
+          onSkip={() =>
+            handleSkipRecommendedItem(inspectionCompareTarget.candidate.item.id)
+          }
+        />
       )}
     </div>
   );

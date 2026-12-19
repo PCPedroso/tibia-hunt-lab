@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Coins,
+  Eye,
   EyeOff,
   HeartPulse,
   RotateCcw,
@@ -14,6 +16,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
+import { UpgradeComparisonModal } from '@/components/UpgradeComparisonModal';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import {
   type EquipmentItem,
@@ -136,6 +139,7 @@ function SuggestionCard({
   subtitle,
   candidate,
   highlighted,
+  onCompare,
   onEquip,
   onSkip,
 }: {
@@ -143,6 +147,7 @@ function SuggestionCard({
   subtitle: string;
   candidate: SlotUpgradeCandidate;
   highlighted?: boolean;
+  onCompare: () => void;
   onEquip: () => void;
   onSkip: () => void;
 }) {
@@ -172,11 +177,22 @@ function SuggestionCard({
               {subtitle}
             </span>
           </div>
-          <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-            {formatMsg(eq.gainVsCurrentLabel, {
-              pct: Math.round(candidate.gainPct),
-            })}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {formatMsg(eq.gainVsCurrentLabel, {
+                pct: Math.round(candidate.gainPct),
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={onCompare}
+              aria-label={`${eq.compareItemBtn}: ${candidate.item.name}`}
+              title={eq.compareItemBtn}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="flex items-start gap-2.5">
@@ -287,6 +303,11 @@ export function NextUpgradeAdvisor({
 }: NextUpgradeAdvisorProps) {
   const { dict, formatMsg } = useI18n();
   const eq = dict.equipment;
+  const [comparisonTarget, setComparisonTarget] = useState<{
+    slot: EquipmentSlotId;
+    currentItem: EquipmentItem;
+    candidate: SlotUpgradeCandidate;
+  } | null>(null);
 
   const focusOptions: Array<{
     id: UpgradeFocus;
@@ -565,6 +586,13 @@ export function NextUpgradeAdvisor({
               }
               candidate={anchor.nextUpgrade}
               highlighted={!result.crossSlotOpportunity}
+              onCompare={() =>
+                setComparisonTarget({
+                  slot: anchor.slot,
+                  currentItem: anchor.currentItem,
+                  candidate: anchor.nextUpgrade!,
+                })
+              }
               onEquip={() =>
                 onEquipSuggestedItem(anchor.slot, anchor.nextUpgrade!.item)
               }
@@ -578,6 +606,13 @@ export function NextUpgradeAdvisor({
                   slot: eq.slotLabels[anchor.slot],
                 })}
                 candidate={anchor.bestForLevel}
+                onCompare={() =>
+                  setComparisonTarget({
+                    slot: anchor.slot,
+                    currentItem: anchor.currentItem,
+                    candidate: anchor.bestForLevel!,
+                  })
+                }
                 onEquip={() =>
                   onEquipSuggestedItem(anchor.slot, anchor.bestForLevel!.item)
                 }
@@ -636,6 +671,13 @@ export function NextUpgradeAdvisor({
                 })}
                 candidate={result.crossSlotOpportunity.candidate}
                 highlighted
+                onCompare={() =>
+                  setComparisonTarget({
+                    slot: result.crossSlotOpportunity!.secondarySlot,
+                    currentItem: result.crossSlotOpportunity!.secondaryCurrentItem,
+                    candidate: result.crossSlotOpportunity!.candidate,
+                  })
+                }
                 onEquip={() =>
                   onEquipSuggestedItem(
                     result.crossSlotOpportunity!.secondarySlot,
@@ -665,6 +707,22 @@ export function NextUpgradeAdvisor({
             <span>{eq.restoreSkippedBtn}</span>
           </button>
         </div>
+      )}
+
+      {comparisonTarget && (
+        <UpgradeComparisonModal
+          slot={comparisonTarget.slot}
+          currentItem={comparisonTarget.currentItem}
+          candidate={comparisonTarget.candidate}
+          onClose={() => setComparisonTarget(null)}
+          onEquip={() =>
+            onEquipSuggestedItem(
+              comparisonTarget.slot,
+              comparisonTarget.candidate.item,
+            )
+          }
+          onSkip={() => onSkipItem(comparisonTarget.candidate.item.id)}
+        />
       )}
     </section>
   );

@@ -343,6 +343,59 @@ describe('EquipmentBuilder', () => {
     expect(within(advisorSection).getByText('Próximo Item Realista')).toBeInTheDocument();
     expect(within(advisorSection).getByText('Melhor para o Level 400')).toBeInTheDocument();
 
+    // Both suggestion cards expose a compare icon button opening the attribute comparison modal
+    const compareButtons = within(advisorSection).getAllByRole('button', {
+      name: /Comparar com equipado:/i,
+    });
+    expect(compareButtons).toHaveLength(2);
+    await user.click(compareButtons[0]);
+    const compareDialog1 = screen.getByRole('dialog', { name: 'Comparação de Atributos' });
+    expect(within(compareDialog1).getByText('Boots of Haste')).toBeInTheDocument();
+
+    // "Só diferenças" is selected by default and rendered before "Mostrar todos"
+    const diffOnlyBtn = within(compareDialog1).getByRole('button', { name: 'Só diferenças' });
+    const showAllBtn = within(compareDialog1).getByRole('button', { name: 'Mostrar todos' });
+    expect(diffOnlyBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(showAllBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      Boolean(diffOnlyBtn.compareDocumentPosition(showAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    // Both items have Level 0, so it is hidden when "Só diferenças" is active
+    expect(within(compareDialog1).queryByText('Level mínimo')).not.toBeInTheDocument();
+
+    await user.click(showAllBtn);
+    expect(showAllBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(compareDialog1).getByText('Level mínimo')).toBeInTheDocument();
+    await user.click(diffOnlyBtn);
+    expect(diffOnlyBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+
+    await user.click(compareButtons[1]);
+    const compareDialog2 = screen.getByRole('dialog', { name: 'Comparação de Atributos' });
+    expect(within(compareDialog2).getByText('Boots of Haste')).toBeInTheDocument();
+    await user.click(within(compareDialog2).getAllByRole('button', { name: 'Fechar' })[1]);
+    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+
+    // Inspeção & Aprimoramentos also shows next upgrade and BIS for the selected equipped slot
+    const inspectorUpgrades = screen.getByTestId('inspector-slot-upgrades');
+    expect(within(inspectorUpgrades).getByText(/Upgrades para este slot/i)).toBeInTheDocument();
+    expect(within(inspectorUpgrades).getByText('Próximo Item Realista')).toBeInTheDocument();
+    expect(within(inspectorUpgrades).getByText('Melhor para o Level 400')).toBeInTheDocument();
+    const inspectorCompareButtons = within(inspectorUpgrades).getAllByRole('button', {
+      name: /Comparar com equipado:/i,
+    });
+    expect(inspectorCompareButtons).toHaveLength(2);
+    await user.click(inspectorCompareButtons[0]);
+    const inspectorCompareDialog = screen.getByRole('dialog', {
+      name: 'Comparação de Atributos',
+    });
+    expect(
+      within(inspectorCompareDialog).getByRole('button', { name: 'Só diferenças' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+
     // Switch priority focus to Cura & Sustain and Solo/Grupo
     await user.click(within(advisorSection).getByRole('button', { name: 'Cura & Sustain' }));
     await user.click(within(advisorSection).getByRole('button', { name: 'Grupo (PT)' }));
