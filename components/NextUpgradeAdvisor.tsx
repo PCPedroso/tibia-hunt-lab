@@ -90,6 +90,14 @@ function translateDeltaLabel(
       return eq.statDeltaCrit;
     case 'speed':
       return eq.statDeltaSpeed;
+    case 'shielding':
+      return eq.statDeltaShielding;
+    case 'critExtra':
+      return eq.statDeltaCritExtra;
+    case 'augment':
+      return eq.statDeltaAugment;
+    case 'augmentCd':
+      return eq.statDeltaCooldown;
     default:
       return fallback;
   }

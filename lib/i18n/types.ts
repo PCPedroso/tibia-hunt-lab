@@ -1276,6 +1276,10 @@ export interface TranslationDictionary {
     statDeltaImbues: string;
     statDeltaCrit: string;
     statDeltaSpeed: string;
+    statDeltaShielding: string;
+    statDeltaCritExtra: string;
+    statDeltaAugment: string;
+    statDeltaCooldown: string;
   };
   settings: {
     title: string;

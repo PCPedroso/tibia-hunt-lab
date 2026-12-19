@@ -430,7 +430,6 @@ export function EquipmentBuilder({
         playstyle: recommenderPrefs.playstyle,
         knightWeaponClass: recommenderPrefs.knightWeaponClass,
         paladinWeaponClass: recommenderPrefs.paladinWeaponClass,
-        focusElement: incomingElement,
         skippedItemIds: recommenderPrefs.skippedItemIds,
       }),
     [
@@ -438,7 +437,6 @@ export function EquipmentBuilder({
       combatStats.vocation,
       combatStats.level,
       recommenderPrefs,
-      incomingElement,
     ],
   );
 
