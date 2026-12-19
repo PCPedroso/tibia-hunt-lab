@@ -15,7 +15,6 @@ export const TIBIA_HUNTLAB_SYNC_CONFIG: SyncProjectConfig = {
       match: [
         'firebase-applet-config.json',
         'firebase_applet_config.xml',
-        'VERSION.json',
       ],
       action: 'protect-pull',
       label: 'Protegido',

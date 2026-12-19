@@ -4,6 +4,7 @@ import { deflateSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import {
+  applySkillsToCombatStats,
   atlasMinimumSeparation,
   buildAnalyserExtra,
   crossCheckWithReport,
@@ -12,11 +13,13 @@ import {
   parseNativeCaptureFilename,
   parseSessionText,
   readAnalyserCapture,
+  readSkillsCapture,
   spriteSimilarity,
   validateAnalyserCapture,
   type AnalyserCapture,
   type PixelImage,
 } from '@/lib/analyserImage';
+import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 
 /**
  * Fixtures: capturas nativas reais (PNG sem edição). As "-left" são recortes sem perda da coluna
@@ -500,3 +503,137 @@ describe('arquivo: nome e assinatura do PNG', () => {
     expect(inspectPngFingerprint(new Uint8Array(PNG.sync.write(png))).looksNative).toBe(false);
   });
 });
+
+describe('readSkillsCapture e applySkillsToCombatStats', () => {
+  it('lê todos os 28 campos do container Skills em captura nativa real (incluindo verdes, vermelhos e +%)', () => {
+    const sk = readSkillsCapture(loadFixture('koreno-skills-left.png'));
+    expect(sk.ok).toBe(true);
+    expect(sk.found).toBe(true);
+    expect(sk.issues).toEqual([]);
+    expect(sk).toMatchObject({
+      level: 20,
+      experience: 113_014,
+      xpGainRatePct: 7_725,
+      storeBoostText: '00:00',
+      hitPoints: 305,
+      mana: 170,
+      soulPoints: 127,
+      capacity: 421,
+      speed: 129,
+      foodText: '00:14',
+      staminaText: '41:55',
+      offlineTrainingText: '12:00',
+      magic: 24,
+      fist: 34,
+      club: 11,
+      sword: 11,
+      axe: 11,
+      distance: 11,
+      shielding: 11,
+      fishing: 11,
+      damageHealingBonus: 4,
+      attackValue: 41,
+      critChancePct: 5,
+      critExtraDmgPct: 10,
+      defenceValue: 15,
+      armorValue: 10,
+      mantraValue: 0,
+      mitigationPct: 0.72,
+      bestEkMeleeSkill: { skill: 'sword', value: 11 },
+    });
+  });
+
+  it('localiza o container Skills movido para a direita e abaixo de outro painel', () => {
+    const src = loadFixture('koreno-skills-left.png');
+    const width = 760;
+    const height = 740;
+    const data = new Uint8ClampedArray(width * height * 4).fill(68);
+    // Cola o painel Skills em x=480, y=100 e reforça a borda superior dupla em y=99..100 para simular painel empilhado.
+    for (let y = 0; y < src.height && 100 + y < height; y++) {
+      for (let x = 0; x < 176 && 480 + x < width; x++) {
+        const si = (y * src.width + x) * 4;
+        const di = ((100 + y) * width + (480 + x)) * 4;
+        data[di] = src.data[si] as number;
+        data[di + 1] = src.data[si + 1] as number;
+        data[di + 2] = src.data[si + 2] as number;
+        data[di + 3] = 255;
+      }
+    }
+    for (let x = 492; x < 650; x++) {
+      const iPrev = (99 * width + x) * 4;
+      const iCur = (100 * width + x) * 4;
+      data[iPrev] = data[iPrev + 1] = data[iPrev + 2] = 118;
+      data[iCur] = data[iCur + 1] = data[iCur + 2] = 118;
+    }
+
+    const sk = readSkillsCapture({ width, height, data });
+    expect(sk.ok).toBe(true);
+    expect(sk.level).toBe(20);
+    expect(sk.fist).toBe(34);
+    expect(sk.critChancePct).toBe(5);
+    expect(sk.mitigationPct).toBe(0.72);
+  });
+
+  it('detecta painel Skills recolhido (+) ou ausente com erro explícito', () => {
+    const collapsed = readSkillsCapture(loadFixture('osordep-235-left.png'));
+    expect(collapsed.found).toBe(false);
+    expect(collapsed.ok).toBe(false);
+    expect(collapsed.issues.map((i) => i.code)).toContain('skills.collapsed');
+
+    const blank: PixelImage = { width: 200, height: 120, data: new Uint8ClampedArray(200 * 120 * 4).fill(50) };
+    const none = readSkillsCapture(blank);
+    expect(none.found).toBe(false);
+    expect(none.ok).toBe(false);
+    expect(none.issues.map((i) => i.code)).toContain('skills.none_found');
+  });
+
+  it('applySkillsToCombatStats usa maior Melee para EK, Fist para EM e protege Attack Value / Mitigation', () => {
+    const syntheticSkills = {
+      ...readSkillsCapture(loadFixture('koreno-skills-left.png')),
+      level: 412,
+      magic: 13,
+      sword: 112,
+      axe: 124,
+      club: 98,
+      bestEkMeleeSkill: { skill: 'axe' as const, value: 124 },
+      fist: 87,
+      distance: 119,
+      attackValue: 265,
+      critChancePct: 12,
+      critExtraDmgPct: 60,
+      mitigationPct: 2.15,
+    };
+
+    const ekResult = applySkillsToCombatStats(syntheticSkills, {
+      ...DEFAULT_COMBAT_STATS,
+      vocation: 'ek',
+      weaponAttack: 54,
+      monsterMitigationPct: 8,
+    });
+    expect(ekResult.ekMeleeSource).toBe('axe');
+    expect(ekResult.next.level).toBe(412);
+    expect(ekResult.next.meleeSkill).toBe(124);
+    expect(ekResult.next.critChancePct).toBe(12);
+    expect(ekResult.next.critExtraDmgPct).toBe(60);
+    // Attack Value (265) e Mitigation (2.15%) nunca devem sobrescrever weaponAttack (54) nem monsterMitigationPct (8)
+    expect(ekResult.next.weaponAttack).toBe(54);
+    expect(ekResult.next.monsterMitigationPct).toBe(8);
+
+    const emResult = applySkillsToCombatStats(syntheticSkills, {
+      ...DEFAULT_COMBAT_STATS,
+      vocation: 'em',
+      weaponAttack: 50,
+    });
+    expect(emResult.next.meleeSkill).toBe(87);
+    expect(emResult.next.magicLevel).toBe(13);
+    expect(emResult.next.weaponAttack).toBe(50);
+
+    const rpResult = applySkillsToCombatStats(syntheticSkills, {
+      ...DEFAULT_COMBAT_STATS,
+      vocation: 'rp',
+    });
+    expect(rpResult.next.distanceSkill).toBe(119);
+    expect(rpResult.next.magicLevel).toBe(13);
+  });
+});
+

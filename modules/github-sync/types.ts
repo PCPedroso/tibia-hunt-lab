@@ -103,6 +103,16 @@ export interface LockStore {
   }): Promise<{ renewed: FileLockEntry[]; allLocks: FileLockEntry[] }>;
 }
 
+export interface RemoteFileAuthor {
+  /** Short display handle without leading @ (e.g. "pclpedroso" from "pclpedroso@gmail.com"). */
+  handle: string;
+  commitSha?: string;
+  shortSha?: string;
+  dateIso?: string;
+  message?: string;
+  htmlUrl?: string;
+}
+
 export interface DiffEntry {
   path: string;
   status: DiffFileStatus;
@@ -114,11 +124,13 @@ export interface DiffEntry {
   localOp?: SideOperation;
   remoteOp?: SideOperation;
   isBinary?: boolean;
+  eolOnlyDiff?: boolean;
   autoMergeSummary?: AutoMergeSummary;
   conflictReason?: ConflictReason;
   policy?: AppliedFilePolicy;
   prOverlaps?: PrFileOverlap[];
   lock?: FileLockEntry;
+  remoteAuthor?: RemoteFileAuthor;
 }
 
 export interface CommitSummary {
@@ -269,6 +281,16 @@ export interface SyncStatusResponse {
   backupsCount?: number;
   activeLocksCount?: number;
   locksStatus?: 'ok' | 'unavailable' | 'no-token';
+  lastPrStatus?: LastPrStatusSummary | null;
+}
+
+export interface LastPrStatusSummary {
+  number: number;
+  branchName: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+  mergedAtIso?: string | null;
+  mergeCommitSha?: string | null;
 }
 
 export interface SyncDiffResponse {
@@ -333,6 +355,7 @@ export interface FileDiffResponse {
   isBinary: boolean;
   tooLarge: boolean;
   sizeBytes: number;
+  eolOnlyDiff?: boolean;
   relation: ThreeWayRelation;
   conflictReason?: ConflictReason;
   hasBase: boolean;
