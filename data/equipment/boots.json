@@ -1376,33 +1376,6 @@
     "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/1/1a/Boots_of_Haste.gif/revision/latest?cb=20050604051759&path-prefix=en"
   },
   {
-    "id": "fish_tail_equipped",
-    "slug": "fish_tail_equipped",
-    "name": "Fish Tail (Equipped)",
-    "slot": "boots",
-    "spritePath": "/equipment/boots/fish_tail_equipped.png",
-    "hasSprite": false,
-    "itemId": 11543,
-    "armor": 0,
-    "levelRequired": 0,
-    "vocations": [
-      "ms",
-      "ed",
-      "ek",
-      "rp",
-      "em"
-    ],
-    "imbueSlots": 0,
-    "upgradeClass": 0,
-    "weightOz": 2.5,
-    "resist": {},
-    "bonuses": {
-      "speed": 300
-    },
-    "wikiMatched": true,
-    "originalSpriteUrl": "https://static.wikia.nocookie.net/tibia/images/8/8b/Fish_Tail_%28Equipped%29.gif/revision/latest?cb=20180228195949&path-prefix=en"
-  },
-  {
     "id": "pair_of_soft_boots",
     "slug": "pair_of_soft_boots",
     "name": "Pair of Soft Boots",

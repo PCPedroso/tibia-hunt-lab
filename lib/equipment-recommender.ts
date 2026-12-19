@@ -1,8 +1,6 @@
 import {
   type CharacterEquipmentLoadout,
   EQUIPMENT_CATALOG_BY_SLOT,
-  EQUIPMENT_ELEMENTS,
-  type EquipmentElement,
   type EquipmentItem,
   type EquipmentSlotId,
   canEquipShieldWithWeapon,
@@ -10,7 +8,7 @@ import {
   getEquipmentItem,
   getShieldSlotCompatibility,
 } from '@/lib/equipment';
-import type { SpellElement, VocationId } from '@/lib/spells';
+import type { VocationId } from '@/lib/spells';
 
 export type UpgradeFocus = 'defense' | 'attack' | 'healing';
 export type PlaystyleMode = 'solo' | 'party';
@@ -77,7 +75,6 @@ export interface UpgradeRecommendationInput {
   playstyle: PlaystyleMode;
   knightWeaponClass?: KnightMeleeClass;
   paladinWeaponClass?: PaladinWeaponClass;
-  focusElement?: Exclude<SpellElement, 'Physical'>;
   skippedItemIds?: string[];
 }
 
@@ -263,22 +260,14 @@ export function scoreEquipmentItemForContext(
     focus: UpgradeFocus;
     playstyle: PlaystyleMode;
     knightWeaponClass: KnightMeleeClass;
-    focusElement?: Exclude<SpellElement, 'Physical'>;
   },
 ): { score: number; parsedAugments: ParsedAugmentBonuses } {
-  const { vocation, focus, playstyle, knightWeaponClass, focusElement } = params;
+  const { vocation, focus, playstyle, knightWeaponClass } = params;
   const parsedAugments = parseEquipmentAugments(item.augments);
 
   const armor = item.armor || 0;
   const defense = (item.defense ?? 0) + (item.defenseMod ?? 0) * 1.4;
   const physRes = item.resist.Physical ?? 0;
-
-  let elemResSum = 0;
-  for (const el of EQUIPMENT_ELEMENTS) {
-    if (el === 'Physical') continue;
-    elemResSum += item.resist[el] ?? 0;
-  }
-  const matchedElemRes = focusElement ? item.resist[focusElement] ?? 0 : 0;
 
   const ml = item.bonuses.magicLevel ?? 0;
   const offSkill = getRelevantOffensiveSkill(item, vocation, knightWeaponClass);
@@ -287,8 +276,6 @@ export function scoreEquipmentItemForContext(
   const critExtra = (item.bonuses.critExtraDmgPct ?? 0) + parsedAugments.critExtraDmgPct * 0.45;
   const lifeLeech = (item.bonuses.lifeLeechPct ?? 0) + parsedAugments.lifeLeechPct * 0.55;
   const manaLeech = (item.bonuses.manaLeechPct ?? 0) + parsedAugments.manaLeechPct * 0.55;
-  const speed = item.bonuses.speed ?? 0;
-  const dmgReflect = item.bonuses.damageReflection ?? 0;
   const perfectShot = item.bonuses.perfectShot ?? 0;
   const imbueSlots = item.imbueSlots || 0;
   const upgradeClass = item.upgradeClass || 0;
@@ -301,59 +288,56 @@ export function scoreEquipmentItemForContext(
   let raw = 0;
 
   if (focus === 'defense') {
-    const physWeight = vocation === 'ek' || vocation === 'em' ? (isSolo ? 5.6 : 5.0) : isSolo ? 4.8 : 4.0;
+    const physWeight =
+      vocation === 'ek' || vocation === 'em'
+        ? isSolo
+          ? 5.6
+          : 5.0
+        : isSolo
+          ? 4.8
+          : 4.0;
     const armorWeight = isMage ? 1.8 : 2.3;
-    const shieldWeight = slot === 'shield' ? (isMage ? 0.5 : 1.15) : slot === 'weapon' ? 0.65 : 0;
-    const imbueDefWeight =
-      slot === 'armor' || slot === 'shield'
-        ? 5.5
-        : slot === 'helmet'
-          ? 2.8
-          : 1.5;
+    const shieldWeight =
+      slot === 'shield' ? (isMage ? 0.5 : 1.15) : slot === 'weapon' ? 0.65 : 0;
+    const shieldingWeight = vocation === 'ek' ? 1.7 : vocation === 'em' ? 1.1 : 0.7;
 
     raw =
       armor * armorWeight +
       Math.max(0, defense) * shieldWeight +
       physRes * physWeight +
-      elemResSum * 1.55 +
-      matchedElemRes * 2.8 +
-      shielding * (vocation === 'ek' ? 1.7 : 0.7) +
-      imbueSlots * imbueDefWeight +
-      lifeLeech * 1.3 +
-      manaLeech * 0.5 +
-      dmgReflect * 0.35 +
-      speed * 0.12 +
-      upgradeClass * 0.9 +
-      ml * 0.35 +
-      offSkill * 0.3;
+      shielding * shieldingWeight;
   } else if (focus === 'attack') {
-    const mlWeight = isMage ? 9.5 : vocation === 'em' ? 5.4 : vocation === 'rp' ? 4.6 : 1.8;
-    const skillWeight = vocation === 'ek' ? 5.0 : vocation === 'rp' ? 4.8 : vocation === 'em' ? 4.6 : 0;
-    const weaponAtkWeight = slot === 'weapon' ? (isMage ? 1.2 : 2.35) : slot === 'ammo' ? 2.2 : 0;
+    const mlBase = isMage ? 9.5 : vocation === 'em' ? 5.4 : vocation === 'rp' ? 4.6 : 1.8;
+    const skillBase =
+      vocation === 'ek' ? 5.0 : vocation === 'rp' ? 4.8 : vocation === 'em' ? 4.6 : 0;
+    const mlWeight = mlBase * (isSolo ? 0.92 : 1.12);
+    const skillWeight = skillBase * (isSolo ? 0.95 : 1.1);
+    const weaponAtkWeight =
+      (slot === 'weapon' ? (isMage ? 1.2 : 2.35) : slot === 'ammo' ? 2.2 : 0) *
+      (isSolo ? 1.08 : 0.96);
     const imbueAtkWeight =
-      slot === 'weapon'
+      (slot === 'weapon'
         ? 5.2
         : slot === 'helmet'
           ? 3.8
           : slot === 'armor'
             ? 2.2
-            : 1.4;
+            : 1.4) * (isSolo ? 1.15 : 0.9);
+    const critChanceWeight = isSolo ? 4.6 : 3.9;
+    const critExtraWeight = isSolo ? 0.85 : 0.72;
+    const baseDamageWeight = isSolo ? 0.5 : 0.45;
+    const cooldownWeight = isSolo ? 0.28 : 0.46;
 
     raw =
       weaponAtk * weaponAtkWeight +
       ml * mlWeight +
       offSkill * skillWeight +
-      critChance * 4.2 +
-      critExtra * 0.78 +
+      critChance * critChanceWeight +
+      critExtra * critExtraWeight +
       perfectShot * 0.14 +
-      parsedAugments.baseDamagePct * 0.45 +
-      Math.min(25, parsedAugments.attackCooldownSec) * 0.35 +
-      imbueSlots * imbueAtkWeight +
-      dmgReflect * 0.45 +
-      armor * 0.35 +
-      physRes * 0.45 +
-      speed * 0.08 +
-      upgradeClass * 0.9;
+      parsedAugments.baseDamagePct * baseDamageWeight +
+      Math.min(25, parsedAugments.attackCooldownSec) * cooldownWeight +
+      imbueSlots * imbueAtkWeight;
   } else {
     // focus === 'healing' -> Cura & Sustain
     const mlHealWeight =
@@ -392,8 +376,6 @@ export function scoreEquipmentItemForContext(
       weaponAtk * weaponLeechAtkWeight +
       armor * 0.45 +
       physRes * 0.75 +
-      elemResSum * 0.3 +
-      speed * 0.08 +
       upgradeClass * 0.8;
   }
 
@@ -468,6 +450,7 @@ export function getAllowedOffhandCategoriesForVocation(
 }
 
 const TIMED_CHARGED_NAME_RE = /\((?:overcharged|heavily charged|charged)\)/i;
+const INTERNAL_UNOBTAINABLE_NAME_RE = /\((?:equipped|unequipped)\)/i;
 
 export function isPermanentNonConsumableItem(item: EquipmentItem): boolean {
   if (typeof item.durationSeconds === 'number' && item.durationSeconds > 0) {
@@ -479,10 +462,11 @@ export function isPermanentNonConsumableItem(item: EquipmentItem): boolean {
   if (typeof item.defaultCostGp === 'number' && item.defaultCostGp > 0) {
     return false;
   }
-  if (TIMED_CHARGED_NAME_RE.test(item.name)) {
+  if (TIMED_CHARGED_NAME_RE.test(item.name) || INTERNAL_UNOBTAINABLE_NAME_RE.test(item.name)) {
     return false;
   }
   if (
+    item.id === 'fish_tail_equipped' ||
     item.id === 'enchanted_staff' ||
     item.id.startsWith('enchanted_werewolf_helmet_') ||
     item.category === 'throwing' ||
@@ -553,6 +537,7 @@ function buildItemDeltas(
   currentItem: EquipmentItem,
   candidateItem: EquipmentItem,
   vocation: VocationId,
+  focus: UpgradeFocus,
   knightWeaponClass: KnightMeleeClass,
   replacedShield: EquipmentItem | null,
 ): StatDeltaBadge[] {
@@ -565,69 +550,175 @@ function buildItemDeltas(
     }
   };
 
-  const shieldArmor = replacedShield?.armor ?? 0;
-  pushIfNonZero('armor', 'Armor', (candidateItem.armor || 0) - (currentItem.armor || 0) - shieldArmor);
+  const curAug = parseEquipmentAugments(currentItem.augments);
+  const nextAug = parseEquipmentAugments(candidateItem.augments);
+  const shieldAug = replacedShield
+    ? parseEquipmentAugments(replacedShield.augments)
+    : parseEquipmentAugments(undefined);
 
-  if (slot === 'weapon' || slot === 'ammo') {
-    const curAtk = getWeaponEffectiveAttack(currentItem);
-    const nextAtk = getWeaponEffectiveAttack(candidateItem);
-    if (candidateItem.category === 'bow' || candidateItem.category === 'crossbow') {
-      pushIfNonZero('atkMod', 'AtkMod', (candidateItem.atkMod ?? 0) - (currentItem.atkMod ?? 0));
-    } else if (curAtk > 0 || nextAtk > 0) {
-      pushIfNonZero('attack', 'Atk', nextAtk - curAtk);
+  if (focus === 'defense') {
+    const shieldPhys = replacedShield?.resist.Physical ?? 0;
+    pushIfNonZero(
+      'physical',
+      'Físico',
+      (candidateItem.resist.Physical ?? 0) - (currentItem.resist.Physical ?? 0) - shieldPhys,
+      '%',
+    );
+
+    const shieldArmor = replacedShield?.armor ?? 0;
+    pushIfNonZero(
+      'armor',
+      'Armor',
+      (candidateItem.armor || 0) - (currentItem.armor || 0) - shieldArmor,
+    );
+
+    if (slot === 'shield' && candidateItem.category !== 'quiver') {
+      const curDef = (currentItem.defense ?? 0) + (currentItem.defenseMod ?? 0) * 1.4;
+      const nextDef = (candidateItem.defense ?? 0) + (candidateItem.defenseMod ?? 0) * 1.4;
+      pushIfNonZero('defense', 'Def', nextDef - curDef);
+    } else if (slot === 'weapon') {
+      const curDef =
+        (currentItem.defense ?? 0) +
+        (currentItem.defenseMod ?? 0) * 1.4 +
+        (replacedShield
+          ? (replacedShield.defense ?? 0) + (replacedShield.defenseMod ?? 0) * 1.4
+          : 0);
+      const nextDef = (candidateItem.defense ?? 0) + (candidateItem.defenseMod ?? 0) * 1.4;
+      pushIfNonZero('defense', 'Def', nextDef - curDef);
     }
+
+    const shieldSkillDef = replacedShield?.bonuses.shielding ?? 0;
+    pushIfNonZero(
+      'shielding',
+      'Shielding',
+      (candidateItem.bonuses.shielding ?? 0) -
+        (currentItem.bonuses.shielding ?? 0) -
+        shieldSkillDef,
+    );
+  } else if (focus === 'attack') {
+    if (slot === 'weapon' || slot === 'ammo') {
+      const curAtk = getWeaponEffectiveAttack(currentItem);
+      const nextAtk = getWeaponEffectiveAttack(candidateItem);
+      if (candidateItem.category === 'bow' || candidateItem.category === 'crossbow') {
+        pushIfNonZero('atkMod', 'AtkMod', (candidateItem.atkMod ?? 0) - (currentItem.atkMod ?? 0));
+      } else if (curAtk > 0 || nextAtk > 0) {
+        pushIfNonZero('attack', 'Atk', nextAtk - curAtk);
+      }
+    }
+
+    const shieldMl = replacedShield?.bonuses.magicLevel ?? 0;
+    pushIfNonZero(
+      'ml',
+      'ML',
+      (candidateItem.bonuses.magicLevel ?? 0) - (currentItem.bonuses.magicLevel ?? 0) - shieldMl,
+    );
+
+    const curSkill = getRelevantOffensiveSkill(currentItem, vocation, knightWeaponClass);
+    const nextSkill = getRelevantOffensiveSkill(candidateItem, vocation, knightWeaponClass);
+    const shieldSkill = replacedShield
+      ? getRelevantOffensiveSkill(replacedShield, vocation, knightWeaponClass)
+      : 0;
+    const skillLabel = vocation === 'rp' ? 'Dist' : vocation === 'em' ? 'Fist' : 'Skill';
+    pushIfNonZero('skill', skillLabel, nextSkill - curSkill - shieldSkill);
+
+    const shieldCrit = replacedShield?.bonuses.critChancePct ?? 0;
+    pushIfNonZero(
+      'crit',
+      'Crit',
+      (candidateItem.bonuses.critChancePct ?? 0) -
+        (currentItem.bonuses.critChancePct ?? 0) -
+        shieldCrit,
+      '%',
+    );
+
+    const shieldCritExtra =
+      (replacedShield?.bonuses.critExtraDmgPct ?? 0) + shieldAug.critExtraDmgPct * 0.45;
+    pushIfNonZero(
+      'critExtra',
+      'Crit Extra',
+      (candidateItem.bonuses.critExtraDmgPct ?? 0) +
+        nextAug.critExtraDmgPct * 0.45 -
+        ((currentItem.bonuses.critExtraDmgPct ?? 0) + curAug.critExtraDmgPct * 0.45) -
+        shieldCritExtra,
+      '%',
+    );
+
+    pushIfNonZero(
+      'augment',
+      'Augment',
+      nextAug.baseDamagePct - curAug.baseDamagePct - shieldAug.baseDamagePct,
+      '%',
+    );
+
+    pushIfNonZero(
+      'augmentCd',
+      'CD Aug.',
+      Math.min(25, nextAug.attackCooldownSec) -
+        Math.min(25, curAug.attackCooldownSec) -
+        Math.min(25, shieldAug.attackCooldownSec),
+      's',
+    );
+
+    const shieldImb = replacedShield?.imbueSlots ?? 0;
+    pushIfNonZero(
+      'imbues',
+      'Imbue',
+      (candidateItem.imbueSlots || 0) - (currentItem.imbueSlots || 0) - shieldImb,
+    );
+  } else {
+    // focus === 'healing'
+    const curLeech =
+      (currentItem.bonuses.lifeLeechPct ?? 0) + (currentItem.bonuses.manaLeechPct ?? 0);
+    const nextLeech =
+      (candidateItem.bonuses.lifeLeechPct ?? 0) + (candidateItem.bonuses.manaLeechPct ?? 0);
+    const shieldLeech =
+      (replacedShield?.bonuses.lifeLeechPct ?? 0) + (replacedShield?.bonuses.manaLeechPct ?? 0);
+    pushIfNonZero('leech', 'Leech', nextLeech - curLeech - shieldLeech, '%');
+
+    const shieldImb = replacedShield?.imbueSlots ?? 0;
+    pushIfNonZero(
+      'imbues',
+      'Imbue',
+      (candidateItem.imbueSlots || 0) - (currentItem.imbueSlots || 0) - shieldImb,
+    );
+
+    const shieldMl = replacedShield?.bonuses.magicLevel ?? 0;
+    pushIfNonZero(
+      'ml',
+      'ML',
+      (candidateItem.bonuses.magicLevel ?? 0) - (currentItem.bonuses.magicLevel ?? 0) - shieldMl,
+    );
+
+    pushIfNonZero(
+      'augment',
+      'Augment',
+      nextAug.baseHealingPct - curAug.baseHealingPct - shieldAug.baseHealingPct,
+      '%',
+    );
+
+    const curSkill = getRelevantOffensiveSkill(currentItem, vocation, knightWeaponClass);
+    const nextSkill = getRelevantOffensiveSkill(candidateItem, vocation, knightWeaponClass);
+    const shieldSkill = replacedShield
+      ? getRelevantOffensiveSkill(replacedShield, vocation, knightWeaponClass)
+      : 0;
+    const skillLabel = vocation === 'rp' ? 'Dist' : vocation === 'em' ? 'Fist' : 'Skill';
+    pushIfNonZero('skill', skillLabel, nextSkill - curSkill - shieldSkill);
+
+    const shieldPhys = replacedShield?.resist.Physical ?? 0;
+    pushIfNonZero(
+      'physical',
+      'Físico',
+      (candidateItem.resist.Physical ?? 0) - (currentItem.resist.Physical ?? 0) - shieldPhys,
+      '%',
+    );
+
+    const shieldArmor = replacedShield?.armor ?? 0;
+    pushIfNonZero(
+      'armor',
+      'Armor',
+      (candidateItem.armor || 0) - (currentItem.armor || 0) - shieldArmor,
+    );
   }
-
-  if (slot === 'shield' && candidateItem.category !== 'quiver') {
-    pushIfNonZero('defense', 'Def', (candidateItem.defense ?? 0) - (currentItem.defense ?? 0));
-  }
-
-  const shieldMl = replacedShield?.bonuses.magicLevel ?? 0;
-  pushIfNonZero(
-    'ml',
-    'ML',
-    (candidateItem.bonuses.magicLevel ?? 0) - (currentItem.bonuses.magicLevel ?? 0) - shieldMl,
-  );
-
-  const curSkill = getRelevantOffensiveSkill(currentItem, vocation, knightWeaponClass);
-  const nextSkill = getRelevantOffensiveSkill(candidateItem, vocation, knightWeaponClass);
-  const shieldSkill = replacedShield
-    ? getRelevantOffensiveSkill(replacedShield, vocation, knightWeaponClass)
-    : 0;
-  const skillLabel =
-    vocation === 'rp' ? 'Dist' : vocation === 'em' ? 'Fist' : 'Skill';
-  pushIfNonZero('skill', skillLabel, nextSkill - curSkill - shieldSkill);
-
-  const shieldPhys = replacedShield?.resist.Physical ?? 0;
-  pushIfNonZero(
-    'physical',
-    'Físico',
-    (candidateItem.resist.Physical ?? 0) - (currentItem.resist.Physical ?? 0) - shieldPhys,
-    '%',
-  );
-
-  const curLeech =
-    (currentItem.bonuses.lifeLeechPct ?? 0) + (currentItem.bonuses.manaLeechPct ?? 0);
-  const nextLeech =
-    (candidateItem.bonuses.lifeLeechPct ?? 0) + (candidateItem.bonuses.manaLeechPct ?? 0);
-  pushIfNonZero('leech', 'Leech', nextLeech - curLeech, '%');
-
-  const shieldImb = replacedShield?.imbueSlots ?? 0;
-  pushIfNonZero('imbues', 'Imbue', (candidateItem.imbueSlots || 0) - (currentItem.imbueSlots || 0) - shieldImb);
-
-  const shieldCrit = replacedShield?.bonuses.critChancePct ?? 0;
-  pushIfNonZero(
-    'crit',
-    'Crit',
-    (candidateItem.bonuses.critChancePct ?? 0) - (currentItem.bonuses.critChancePct ?? 0) - shieldCrit,
-    '%',
-  );
-
-  pushIfNonZero(
-    'speed',
-    'Spd',
-    (candidateItem.bonuses.speed ?? 0) - (currentItem.bonuses.speed ?? 0),
-  );
 
   return deltas
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
@@ -637,7 +728,7 @@ function buildItemDeltas(
 export function recommendNextEquipmentUpgrade(
   input: UpgradeRecommendationInput,
 ): UpgradeRecommendationResult {
-  const { loadout, vocation, focus, playstyle, focusElement } = input;
+  const { loadout, vocation, focus, playstyle } = input;
   const level = Math.max(1, Math.round(input.level || 1));
   const skippedSet = new Set(input.skippedItemIds ?? []);
 
@@ -699,7 +790,6 @@ export function recommendNextEquipmentUpgrade(
         focus,
         playstyle,
         knightWeaponClass: effectiveKnightWeaponClass,
-        focusElement,
       }).score
     : 0;
 
@@ -709,7 +799,6 @@ export function recommendNextEquipmentUpgrade(
       focus,
       playstyle,
       knightWeaponClass: effectiveKnightWeaponClass,
-      focusElement,
     });
 
     const catalog = EQUIPMENT_CATALOG_BY_SLOT[slot] ?? [];
@@ -742,7 +831,6 @@ export function recommendNextEquipmentUpgrade(
         focus,
         playstyle,
         knightWeaponClass: effectiveKnightWeaponClass,
-        focusElement,
       });
 
       const replacesShield =
@@ -785,7 +873,6 @@ export function recommendNextEquipmentUpgrade(
         focus,
         playstyle,
         knightWeaponClass: effectiveKnightWeaponClass,
-        focusElement,
       });
       if (futureRaw > currentRawScore * 1.05) {
         const diffLvl = cand.levelRequired - level;
@@ -864,6 +951,7 @@ export function recommendNextEquipmentUpgrade(
           currentItem,
           entry.item,
           vocation,
+          focus,
           effectiveKnightWeaponClass,
           entry.replacedShield,
         ),

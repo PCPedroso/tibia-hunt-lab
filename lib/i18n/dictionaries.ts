@@ -1506,6 +1506,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       statDeltaImbues: 'Imbues',
       statDeltaCrit: 'Crítico',
       statDeltaSpeed: 'Velocidade',
+      statDeltaShielding: 'Shielding',
+      statDeltaCritExtra: 'Crit Extra',
+      statDeltaAugment: 'Augment',
+      statDeltaCooldown: 'CD Aug.',
     },
     settings: {
       title: 'Configurações',
@@ -3128,6 +3132,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       statDeltaImbues: 'Imbues',
       statDeltaCrit: 'Crit',
       statDeltaSpeed: 'Speed',
+      statDeltaShielding: 'Shielding',
+      statDeltaCritExtra: 'Crit Extra',
+      statDeltaAugment: 'Augment',
+      statDeltaCooldown: 'Aug. CD',
     },
     settings: {
       title: 'Settings',
@@ -4753,6 +4761,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       statDeltaImbues: 'Imbues',
       statDeltaCrit: 'Crítico',
       statDeltaSpeed: 'Velocidad',
+      statDeltaShielding: 'Escudo',
+      statDeltaCritExtra: 'Crít. Extra',
+      statDeltaAugment: 'Augment',
+      statDeltaCooldown: 'CD Aug.',
     },
     settings: {
       title: 'Configuración',

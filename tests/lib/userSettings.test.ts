@@ -175,7 +175,7 @@ describe('lib/userSettings', () => {
 
   it('resolves TibiaWiki original sprites for all equipment items and standard potions in tibia mode', () => {
     const allEquipment = Object.values(EQUIPMENT_CATALOG_BY_SLOT).flat();
-    expect(allEquipment.length).toBeGreaterThanOrEqual(1313);
+    expect(allEquipment.length).toBeGreaterThanOrEqual(1312);
     const missingOriginals = allEquipment.filter((item) => !item.originalSpriteUrl);
     expect(missingOriginals).toHaveLength(0);
 
