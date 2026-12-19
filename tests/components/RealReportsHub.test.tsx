@@ -12,6 +12,8 @@ import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { DEFAULT_POTIONS } from '@/lib/potions';
 import { buildAnalyserExtra, readAnalyserCapture } from '@/lib/analyserImage';
+import * as analyserImageDecode from '@/lib/analyserImageDecode';
+import type { CharacterProfile } from '@/lib/characters';
 import { createDemoRealReport, type RealHuntReport } from '@/lib/realReports';
 import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
@@ -1007,6 +1009,216 @@ describe('RealReportsHub · import report guided tour', () => {
     expect(screen.getByText('1 / 5')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Pular guia' })[0]);
     expect(screen.queryByText('1 / 5')).not.toBeInTheDocument();
+  });
+
+  it('skips picker with 1 character and binds characterSlotId/characterName on save', async () => {
+    const user = userEvent.setup();
+    const onCreateReport = vi.fn();
+    localStorage.setItem(IMPORT_TOUR_STORAGE_KEY, '1');
+    const onlyChar: CharacterProfile = {
+      slotId: 'slot_1',
+      slotIndex: 1,
+      name: 'Solo Mage',
+      serverPreset: 'rubinot',
+      vocation: 'ms',
+      level: 210,
+      magicLevel: 90,
+      meleeSkill: 20,
+      distanceSkill: 18,
+      weaponAttack: 0,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ms' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={onCreateReport}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[onlyChar]}
+        activeCharacterSlotId="slot_1"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(screen.queryByRole('heading', { name: 'Selecionar personagem' })).not.toBeInTheDocument();
+    expect(screen.getByText('Solo Mage')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
+      target: { value: SAMPLE_HUNT_TXT },
+    });
+    await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
+
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onCreateReport.mock.calls[0][0]).toMatchObject({
+      characterSlotId: 'slot_1',
+      characterName: 'Solo Mage',
+      vocation: 'ms',
+    });
+  });
+
+  it('opens character picker with 2+ characters, protects critical Skills mismatch with switch button, and updates after switching', async () => {
+    const user = userEvent.setup();
+    const onCreateReport = vi.fn();
+    const onUpdateCharacterSkills = vi.fn();
+    localStorage.setItem(IMPORT_TOUR_STORAGE_KEY, '1');
+
+    const pngBuf = readFileSync(
+      path.join(__dirname, '..', 'fixtures', 'analyser', 'koreno-skills-left.png'),
+    );
+    const decodedPng = PNG.sync.read(pngBuf);
+    vi.spyOn(analyserImageDecode, 'decodePrintBlob').mockResolvedValue({
+      width: decodedPng.width,
+      height: decodedPng.height,
+      data: decodedPng.data,
+    });
+
+    const ekChar: CharacterProfile = {
+      slotId: 'slot_1',
+      slotIndex: 1,
+      name: 'Kina Forte',
+      serverPreset: 'global',
+      vocation: 'ek',
+      level: 320,
+      magicLevel: 11,
+      meleeSkill: 110,
+      distanceSkill: 20,
+      weaponAttack: 54,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+    const monkChar: CharacterProfile = {
+      slotId: 'slot_2',
+      slotIndex: 2,
+      name: 'Koreno',
+      serverPreset: 'rubinot',
+      vocation: 'em',
+      level: 18,
+      magicLevel: 22,
+      meleeSkill: 32,
+      distanceSkill: 11,
+      weaponAttack: 40,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ek' }}
+        serverPreset="global"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={onCreateReport}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[ekChar, monkChar]}
+        activeCharacterSlotId="slot_1"
+        onUpdateCharacterSkills={onUpdateCharacterSkills}
+      />,
+    );
+
+    // Picker opens first because there are 2 characters
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(
+      screen.getByRole('heading', { name: 'Selecionar personagem' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Continuar para importação/i }));
+
+    // Fill base hunt report
+    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
+      target: { value: SAMPLE_HUNT_TXT },
+    });
+
+    // Upload koreno-skills-left.png while EK is selected -> critical mismatch!
+    const file = new File([new Uint8Array(pngBuf)], 'Koreno_20_2026-12-18_20-00-00.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByTestId('analyser-print-input'), file);
+
+    expect(
+      await screen.findByText(/Possível print de outro personagem ou erro crítico/i),
+    ).toBeInTheDocument();
+    const applyToggleBefore = screen.getByLabelText(
+      /Atualizar Skills do personagem ao salvar/i,
+    ) as HTMLInputElement;
+    expect(applyToggleBefore.checked).toBe(false);
+
+    // Click "Trocar personagem" right inside the critical alert without losing the loaded print
+    const switchButtons = screen.getAllByRole('button', { name: 'Trocar personagem' });
+    await user.click(switchButtons[switchButtons.length - 1]);
+    expect(
+      screen.getByRole('heading', { name: 'Selecionar personagem' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Koreno/i }));
+    await user.click(screen.getByRole('button', { name: /Continuar para importação/i }));
+
+    // Re-evaluated automatically against Koreno (EM): no critical alert, checkbox auto-checked
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Possível print de outro personagem ou erro crítico/i),
+      ).not.toBeInTheDocument();
+      const applyToggleAfter = screen.getByLabelText(
+        /Atualizar Skills do personagem ao salvar/i,
+      ) as HTMLInputElement;
+      expect(applyToggleAfter.checked).toBe(true);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
+
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onCreateReport.mock.calls[0][0]).toMatchObject({
+      characterSlotId: 'slot_2',
+      characterName: 'Koreno',
+      vocation: 'em',
+    });
+    expect(onUpdateCharacterSkills).toHaveBeenCalledTimes(1);
+    expect(onUpdateCharacterSkills.mock.calls[0][0]).toBe('slot_2');
+    expect(onUpdateCharacterSkills.mock.calls[0][1]).toMatchObject({
+      level: 20,
+      magic: 24,
+      fist: 34,
+    });
   });
 });
 
