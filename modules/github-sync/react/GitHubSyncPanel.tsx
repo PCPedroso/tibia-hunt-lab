@@ -267,6 +267,8 @@ export function GitHubSyncPanel({
   // Anchor adoption state
   const [confirmingAdopt, setConfirmingAdopt] = useState(false);
   const [adoptingAnchor, setAdoptingAnchor] = useState(false);
+  const [autoAlignedShortHash, setAutoAlignedShortHash] = useState<string | null>(null);
+  const autoAlignedAnchorKeyRef = useRef<string | null>(null);
 
   // Diff modal state
   const [inspectPath, setInspectPath] = useState<string | null>(null);
@@ -459,6 +461,60 @@ export function GitHubSyncPanel({
         setLocksLoadedOnce(true);
       }
       if (payload.locksStatus) setLocksStatus(payload.locksStatus);
+
+      const payloadActionable = getAllEntries(payload).filter(
+        (entry) => !isPullProtectedEntry(entry),
+      );
+      const remoteCommitSha = payload.baseCommit.sha;
+      const autoAlignKey = `${payload.baseBranch}:${remoteCommitSha.toLowerCase()}`;
+      const canAutoAlignAnchor = Boolean(
+        status?.environment === 'development' &&
+          status.availableInThisEnv &&
+          status.tokenConfigured &&
+          status.localVersion &&
+          payload.baseBranch === status.baseBranch &&
+          remoteCommitSha.toLowerCase() !== status.localVersion.commitHash.toLowerCase() &&
+          !payload.mixedBaseWarning &&
+          (!payload.skippedOversized || payload.skippedOversized.length === 0) &&
+          payloadActionable.length === 0,
+      );
+      if (canAutoAlignAnchor && autoAlignedAnchorKeyRef.current !== autoAlignKey) {
+        autoAlignedAnchorKeyRef.current = autoAlignKey;
+        void (async () => {
+          try {
+            const anchorRes = await fetch(`${apiBaseUrl}/anchor`, {
+              method: 'POST',
+              headers: { ...headers, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                branch: payload.baseBranch,
+                expectedRemoteCommitSha: remoteCommitSha,
+                confirmAdopt: true,
+              }),
+              cache: 'no-store',
+            });
+            const anchorPayload = (await anchorRes.json().catch(() => null)) as
+              | (AdoptAnchorResponse & { error?: string })
+              | null;
+            if (!anchorRes.ok || !anchorPayload?.ok || !anchorPayload.anchor) {
+              return;
+            }
+            setStatus((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    localVersion: anchorPayload.anchor,
+                    lastPrStatus: null,
+                  }
+                : prev,
+            );
+            setAutoAlignedShortHash(anchorPayload.anchor.shortHash);
+          } catch {
+            // Best-effort UX sync; keep comparison view intact if network fails
+          }
+        })();
+      } else if (!canAutoAlignAnchor) {
+        setAutoAlignedShortHash(null);
+      }
     } catch (err) {
       if (!options.silentError) {
         setDiffError(err instanceof Error ? err.message : 'Erro de rede ao comparar.');
@@ -1820,6 +1876,12 @@ export function GitHubSyncPanel({
                       <span className="font-mono tabular-nums">{diff.unchangedCount}</span> arquivo(s) verificado(s) no commit{' '}
                       <span className="font-mono">{diff.baseCommit.shortSha}</span>.
                     </p>
+                    {autoAlignedShortHash === diff.baseCommit.shortSha ? (
+                      <p className="mt-2 text-xs text-[var(--gs-ok,#34d399)]">
+                        Âncora local atualizada automaticamente para{' '}
+                        <span className="font-mono">{autoAlignedShortHash}</span>.
+                      </p>
+                    ) : null}
                   </div>
                   {preservedEnvEntries.length > 0 ? (
                     <div className="rounded-lg border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] p-3.5">

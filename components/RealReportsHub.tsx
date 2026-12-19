@@ -4002,6 +4002,15 @@ function ImportReportModal({
                 </label>
               </div>
 
+              {/* Default folder & explicit override for Hunting_Session */}
+              <ImportFolderBar
+                kind="huntSession"
+                onSelectFile={(file) => {
+                  void file.text().then((text) => tryParseHuntText(text));
+                }}
+              />
+
+              {/* Dropzone */}
               <div
                 data-tour-id="import-hunt-source"
                 className="flex flex-col gap-3"

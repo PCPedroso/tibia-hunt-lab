@@ -1054,4 +1054,154 @@ describe('GitHubSyncTab', () => {
     await user.click(screen.getAllByRole('button', { name: 'Pular guia' })[0]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('auto-aligns local anchor when remote advanced and diff confirms zero actionable divergences', async () => {
+    const user = userEvent.setup();
+    const OLD_SHA = '0000000000000000000000000000000000000000';
+    let capturedAnchorBody: unknown = null;
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(
+          JSON.stringify(
+            makeStatus({
+              localVersion: {
+                repository: 'PCPedroso/tibia-hunt-lab',
+                branch: 'main',
+                commitHash: OLD_SHA,
+                shortHash: '0000000',
+                commitDateIso: '2026-12-15T10:00:00Z',
+                commitMessage: 'chore: older anchor',
+                syncedAtIso: '2026-12-15T10:05:00Z',
+                syncSource: 'github_pull',
+              },
+              lastPrStatus: {
+                number: 6,
+                branchName: 'sync/fix-2026-12-19',
+                url: 'https://github.com/PCPedroso/tibia-hunt-lab/pull/6',
+                state: 'merged',
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/diff') {
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [],
+              modified: [],
+              deleted: [],
+              entries: [],
+              unchangedCount: 546,
+              skippedOversized: [],
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/anchor' && init?.method === 'POST') {
+        capturedAnchorBody = JSON.parse(String(init.body ?? '{}'));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            anchor: {
+              repository: 'PCPedroso/tibia-hunt-lab',
+              branch: 'main',
+              commitHash: HEAD_SHA,
+              shortHash: '1111111',
+              commitDateIso: '2026-12-16T10:00:00Z',
+              commitMessage: 'chore: base commit',
+              syncedAtIso: '2026-12-19T05:00:00Z',
+              syncSource: 'github_anchor_adopt:pclpedroso@gmail.com',
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(await screen.findByText('Remoto avançou')).toBeInTheDocument();
+    expect(screen.getByText(/Pull Request #6 foi mergeado/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Comparar com main/i }));
+
+    expect(
+      await screen.findByText(/Workspace totalmente alinhado com main/i),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Âncora local atualizada automaticamente para/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Alinhado')).toBeInTheDocument();
+    expect(screen.queryByText('Remoto avançou')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pull Request #6 foi mergeado/i)).not.toBeInTheDocument();
+    expect(capturedAnchorBody).toEqual({
+      branch: 'main',
+      expectedRemoteCommitSha: HEAD_SHA,
+      confirmAdopt: true,
+    });
+  });
+
+  it('does not auto-align local anchor when oversized files were skipped in diff', async () => {
+    const user = userEvent.setup();
+    const OLD_SHA = '0000000000000000000000000000000000000000';
+    let anchorCalled = false;
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(
+          JSON.stringify(
+            makeStatus({
+              localVersion: {
+                repository: 'PCPedroso/tibia-hunt-lab',
+                branch: 'main',
+                commitHash: OLD_SHA,
+                shortHash: '0000000',
+                commitDateIso: '2026-12-15T10:00:00Z',
+                commitMessage: 'chore: older anchor',
+                syncedAtIso: '2026-12-15T10:05:00Z',
+                syncSource: 'github_pull',
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/diff') {
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [],
+              modified: [],
+              deleted: [],
+              entries: [],
+              unchangedCount: 545,
+              skippedOversized: [{ path: 'public/big.bin', sizeBytes: 5_000_000 }],
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/anchor' && init?.method === 'POST') {
+        anchorCalled = true;
+        return new Response('{}', { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(await screen.findByText('Remoto avançou')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Comparar com main/i }));
+    expect(
+      await screen.findByText(/Workspace totalmente alinhado com main/i),
+    ).toBeInTheDocument();
+    expect(anchorCalled).toBe(false);
+    expect(screen.getByText('Remoto avançou')).toBeInTheDocument();
+  });
 });

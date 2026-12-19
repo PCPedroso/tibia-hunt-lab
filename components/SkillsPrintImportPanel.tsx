@@ -212,6 +212,16 @@ export function SkillsPrintImportPanel({
             </button>
           )}
         </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={dict.common.close}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card)] transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <ImportFolderBar
