@@ -8,3 +8,10 @@ export { LocksPanel } from './LocksPanel';
 export type { LocksPanelProps } from './LocksPanel';
 export { ValidationStrip } from './ValidationStrip';
 export type { ValidationStripProps } from './ValidationStrip';
+export {
+  GitHubSyncTour,
+  GITHUB_SYNC_TOUR_STORAGE_KEY,
+  hasSeenGitHubSyncTour,
+  markGitHubSyncTourSeen,
+} from './GitHubSyncTour';
+export type { GitHubSyncTourProps, GitHubSyncTourStep } from './GitHubSyncTour';

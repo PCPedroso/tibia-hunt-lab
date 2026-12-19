@@ -11,6 +11,7 @@ import type {
   FileDiffResponse,
   FileDiffViewKey,
   FileLockEntry,
+  LastPrStatusSummary,
   LocalVersionAnchor,
   LockStore,
   OpenPrSummary,
@@ -58,6 +59,7 @@ import {
   buildUnifiedDiff,
   DEFAULT_MAX_MERGE_BYTES,
   inspectJsonPushWarnings,
+  isEolOnlyDiffBuffers,
   isProbablyBinaryBuffer,
   mergeThreeWayText,
 } from './diff3';
@@ -72,8 +74,10 @@ import {
   fetchBlobBuffer,
   fetchBranchHead,
   fetchCommitInfo,
+  fetchLatestFileCommit,
   fetchOpenPrFileOverlaps,
   fetchOpenPullRequests,
+  fetchPullRequestByNumber,
   fetchRecursiveTree,
   getGitHubSyncRuntimeConfig,
   GITHUB_SYNC_BLOB_CONCURRENCY,
@@ -134,6 +138,8 @@ const FIREBASE_RULES_PATHS = new Set([
 ]);
 
 const MAX_DIVERGENT_PRECLASSIFY = 25;
+const MAX_EOL_INSPECT = 40;
+const MAX_REMOTE_AUTHOR_LOOKUPS = 25;
 
 function needsServerRestartForPath(relPath: string): boolean {
   const lower = relPath.toLowerCase();
@@ -258,7 +264,7 @@ async function resolveBaseAnchor(params: {
       anchorCommitSha: null,
       anchorTreeSha: null,
       anchorWarning:
-        'Nenhuma âncora VERSION.json encontrada. Comparando em modo 2-way (não é possível distinguir edições locais de alterações remotas).',
+        'Nenhuma âncora local (.github-sync-anchor.json) encontrada. Comparando em modo 2-way (não é possível distinguir edições locais de alterações remotas).',
       baseBlobs: null,
       mixedBaseWarning: null,
     };
@@ -465,6 +471,7 @@ async function computeInternalDiff(params: {
 
   const divergentCandidates: DiffEntry[] = [];
   const jsonPolicyCandidates: DiffEntry[] = [];
+  const eolInspectCandidates: DiffEntry[] = [];
   const maxMergeBytes = projectConfig?.maxMergeBytes ?? DEFAULT_MAX_MERGE_BYTES;
 
   for (const filePath of allPaths) {
@@ -551,6 +558,15 @@ async function computeInternalDiff(params: {
       policy?.action === 'json-preserve-keys'
     ) {
       jsonPolicyCandidates.push(entry);
+    } else if (
+      params.preclassifyDivergent !== false &&
+      local &&
+      remote &&
+      local.sha1 !== remote.sha &&
+      local.sizeBytes <= maxMergeBytes &&
+      remote.size <= maxMergeBytes
+    ) {
+      eolInspectCandidates.push(entry);
     }
   }
 
@@ -583,6 +599,9 @@ async function computeInternalDiff(params: {
           entry.relation = 'conflict';
           entry.conflictReason = 'binary';
           return;
+        }
+        if (isEolOnlyDiffBuffers(localBuf, remoteBuf)) {
+          entry.eolOnlyDiff = true;
         }
         const localText = localBuf.toString('utf8');
         const remoteText = remoteBuf.toString('utf8');
@@ -656,6 +675,9 @@ async function computeInternalDiff(params: {
           fs.readFile(path.resolve(rootDir, entry.path)),
           fetchBlobBuffer(config, entry.remoteSha1, entry.path, fetchImpl, maxMergeBytes),
         ]);
+        if (isEolOnlyDiffBuffers(localBuf, remoteBuf)) {
+          entry.eolOnlyDiff = true;
+        }
         const localText = localBuf.toString('utf8');
         const remoteText = remoteBuf.toString('utf8');
         const pullCheck = applyJsonPreserveKeysOnPull(null, localText, remoteText, rule.json);
@@ -668,6 +690,37 @@ async function computeInternalDiff(params: {
         };
       } catch {
         // Leave base policy label without notes on transient fetch error
+      }
+    });
+  }
+
+  // Inspect remaining modified text files for CRLF/LF EOL-only differences
+  if (eolInspectCandidates.length > 0) {
+    const slice = eolInspectCandidates.slice(0, MAX_EOL_INSPECT);
+    await runWithConcurrency(slice, 4, async (entry) => {
+      if (!entry.remoteSha1) return;
+      try {
+        const localBuf = await fs.readFile(path.resolve(rootDir, entry.path));
+        if (isProbablyBinaryBuffer(localBuf)) {
+          entry.isBinary = true;
+          return;
+        }
+        const remoteBuf = await fetchBlobBuffer(
+          config,
+          entry.remoteSha1,
+          entry.path,
+          fetchImpl,
+          maxMergeBytes,
+        );
+        if (isProbablyBinaryBuffer(remoteBuf)) {
+          entry.isBinary = true;
+          return;
+        }
+        if (isEolOnlyDiffBuffers(localBuf, remoteBuf)) {
+          entry.eolOnlyDiff = true;
+        }
+      } catch {
+        // Skip EOL inspection gracefully if remote blob is unavailable
       }
     });
   }
@@ -948,6 +1001,32 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
               | 'no-token',
           };
 
+      let lastPrStatus: LastPrStatusSummary | null = null;
+      if (connectionOk && localVersion?.lastPr) {
+        const trackedPr = localVersion.lastPr;
+        const stillOpen = openPullRequests.some((p) => p.number === trackedPr.number);
+        if (stillOpen) {
+          lastPrStatus = {
+            number: trackedPr.number,
+            branchName: trackedPr.branchName,
+            url: trackedPr.url,
+            state: 'open',
+          };
+        } else {
+          const detail = await fetchPullRequestByNumber(config, trackedPr.number, fetchImpl);
+          if (detail) {
+            lastPrStatus = {
+              number: trackedPr.number,
+              branchName: trackedPr.branchName,
+              url: detail.htmlUrl || trackedPr.url,
+              state: detail.merged ? 'merged' : detail.state === 'open' ? 'open' : 'closed',
+              mergedAtIso: detail.mergedAtIso,
+              mergeCommitSha: detail.mergeCommitSha,
+            };
+          }
+        }
+      }
+
       return {
         ok: true,
         environment: config.environment,
@@ -968,6 +1047,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         backupsCount: backups.length,
         activeLocksCount: locksInfo.locks.length,
         locksStatus: locksInfo.status,
+        lastPrStatus,
       };
     },
 
@@ -1014,6 +1094,37 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         if (lock) {
           entry.lock = lock;
         }
+      }
+
+      // Look up last remote commit author only for files that can be downloaded/merged
+      const remoteAuthorCandidates = diff.entries
+        .filter(
+          (entry) =>
+            entry.relation === 'remote-only' ||
+            entry.relation === 'auto-mergeable' ||
+            entry.relation === 'conflict' ||
+            entry.remoteOp === 'deleted' ||
+            ((entry.relation === 'unknown-2way' || !entry.relation) &&
+              (entry.status === 'modified' || entry.status === 'deleted')),
+        )
+        .slice(0, MAX_REMOTE_AUTHOR_LOOKUPS);
+
+      if (remoteAuthorCandidates.length > 0) {
+        await runWithConcurrency(remoteAuthorCandidates, 4, async (entry) => {
+          try {
+            const author = await fetchLatestFileCommit(
+              config,
+              targetBranch,
+              entry.path,
+              fetchImpl,
+            );
+            if (author) {
+              entry.remoteAuthor = author;
+            }
+          } catch {
+            // Gracefully skip author metadata on rate limit, 404, or mock responses
+          }
+        });
       }
 
       const allChanged: Array<{ path: string; status: DiffFileStatus }> = diff.entries.map(
@@ -1234,6 +1345,9 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
       const localText = localBuf ? localBuf.toString('utf8') : '';
       const remoteText = remoteBuf ? remoteBuf.toString('utf8') : '';
       const baseText = baseBuf ? baseBuf.toString('utf8') : '';
+      const eolOnlyDiff = Boolean(
+        localBuf && remoteBuf && isEolOnlyDiffBuffers(localBuf, remoteBuf),
+      );
 
       const views: Record<FileDiffViewKey, UnifiedDiffResult | null> = {
         'remote-vs-local':
@@ -1297,6 +1411,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         isBinary: false,
         tooLarge: false,
         sizeBytes: maxKnownSize,
+        ...(eolOnlyDiff ? { eolOnlyDiff: true } : {}),
         relation,
         ...(conflictReason ? { conflictReason } : {}),
         hasBase: Boolean(baseBuf),
@@ -1731,9 +1846,18 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           false,
         );
 
-        // Advance existing VERSION.json anchor on direct push if workspace already tracks it
-        if (serverDiff.anchorInfo.anchor && serverDiff.anchorInfo.anchor.branch === targetBranch) {
-          const prevOverrides = { ...(serverDiff.anchorInfo.anchor.fileBaseShas ?? {}) };
+        // Advance or initialize decoupled local anchor on direct push when state is clean
+        const allDiffHandledByPush = serverDiff.entries.every(
+          (e) => selectedSet.has(e.path) || isPullProtectedRepoPath(e.path, projectConfig),
+        );
+        if (
+          (serverDiff.anchorInfo.anchor &&
+            serverDiff.anchorInfo.anchor.branch === targetBranch) ||
+          (!serverDiff.anchorInfo.anchor &&
+            anchorFileName === DEFAULT_ANCHOR_FILE_NAME &&
+            allDiffHandledByPush)
+        ) {
+          const prevOverrides = { ...(serverDiff.anchorInfo.anchor?.fileBaseShas ?? {}) };
           for (const p of [...addedPaths, ...modifiedPaths, ...deletedPaths]) {
             delete prevOverrides[p];
           }
@@ -2192,15 +2316,20 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
 
         await pruneBackups(rootDir, maxBackups, backupDirName);
 
-        // Update VERSION.json only when already tracked locally/remotely or explicitly requested
-        const localHasVersionAnchor = anchorInfo.anchor !== null;
-        if (localHasVersionAnchor || remoteHasVersionAnchor || input.initializeAnchor === true) {
+        // Update decoupled local anchor (.github-sync-anchor.json) cleanly after pull
+        const shouldTrackAnchor =
+          anchorFileName === DEFAULT_ANCHOR_FILE_NAME ||
+          anchorInfo.anchor !== null ||
+          remoteHasVersionAnchor ||
+          input.initializeAnchor === true;
+
+        if (shouldTrackAnchor && input.initializeAnchor !== false) {
           const appliedMap = new Map<string, string | null>();
           for (const w of plannedWrites) appliedMap.set(w.path, w.remoteSha);
           for (const d of plannedDeletes) appliedMap.set(d, null);
 
           let hasRemainingRemoteChanges = skippedConflicts.length > 0;
-          if (!hasRemainingRemoteChanges && anchorInfo.anchor) {
+          if (!hasRemainingRemoteChanges) {
             for (const [remotePath, remoteBlob] of allRemoteBlobs.entries()) {
               if (isPullProtectedRepoPath(remotePath, projectConfig)) continue;
               if (appliedMap.has(remotePath)) continue;
@@ -2249,7 +2378,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
               },
               anchorFileName,
             );
-          } else {
+          } else if (!hasRemainingRemoteChanges || input.initializeAnchor === true) {
             await writeLocalVersionAnchor(
               rootDir,
               buildAnchorFromCommit({

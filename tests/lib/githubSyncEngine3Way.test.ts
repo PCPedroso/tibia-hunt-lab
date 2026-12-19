@@ -173,6 +173,7 @@ function makeGitHubMock(opts: {
   head: MockGitCommit;
   extraCommits?: MockGitCommit[];
   openPrs?: Array<{ number: number; title: string; headRef: string; headSha: string; files: string[] }>;
+  prDetails?: Record<number, { number: number; title: string; state: 'open' | 'closed'; merged_at?: string | null; merge_commit_sha?: string | null }>;
   failPrFiles?: boolean;
 }) {
   const branch = opts.branch ?? 'main';
@@ -286,6 +287,19 @@ function makeGitHubMock(opts: {
       );
     }
 
+    const prDetailMatch = target.match(/\/pulls\/(\d+)$/);
+    if (prDetailMatch && method === 'GET') {
+      const detail = opts.prDetails?.[Number(prDetailMatch[1])];
+      if (!detail) return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+      return new Response(
+        JSON.stringify({
+          ...detail,
+          html_url: `https://github.com/o/r/pull/${detail.number}`,
+        }),
+        { status: 200 },
+      );
+    }
+
     if (target.endsWith('/git/blobs') && method === 'POST') {
       const body = JSON.parse(String(init?.body)) as { content: string };
       const buf = Buffer.from(body.content, 'base64');
@@ -355,7 +369,7 @@ const DEV_ENV = {
 
 async function writeAnchor(dir: string, sha = BASE_SHA, extra: Record<string, unknown> = {}) {
   await fs.writeFile(
-    path.join(dir, 'VERSION.json'),
+    path.join(dir, '.github-sync-anchor.json'),
     JSON.stringify({
       repository: 'o/r',
       branch: 'main',
@@ -705,6 +719,155 @@ describe('3-way SyncEngine: diff, anchored PR, pull merge, backups, locks', () =
     expect(fileDiff.relation).toBe('local-only');
     expect(fileDiff.views['remote-vs-local']?.additions).toBe(1);
     expect(fileDiff.views['remote-vs-local']?.deletions).toBe(1);
+  });
+
+  it('completes full 3-way Pull cycle with decoupled anchor, syncs VERSION.json cleanly, and eliminates phantom re-diffs', async () => {
+    const dir = await makeTempDir();
+    await writeAnchor(dir, BASE_SHA);
+
+    await fs.writeFile(path.join(dir, 'FileA.ts'), 'export const a = "local-edit";\n');
+    await fs.writeFile(path.join(dir, 'FileB.ts'), 'export const b = "v1";\n');
+    await fs.writeFile(path.join(dir, 'FileC.ts'), 'export const c = "local-c";\n');
+    await fs.writeFile(path.join(dir, 'VERSION.json'), '{"version":"1.0.0"}\n');
+    await fs.writeFile(path.join(dir, 'firebase-applet-config.json'), '{"projectId":"local-env"}\n');
+
+    const mock = makeGitHubMock({
+      head: {
+        sha: HEAD_SHA,
+        treeSha: HEAD_TREE,
+        files: {
+          'FileA.ts': 'export const a = "v1";\n',
+          'FileB.ts': 'export const b = "v2-remote";\n',
+          'FileC.ts': 'export const c = "remote-c";\n',
+          'VERSION.json': '{"version":"1.1.0"}\n',
+          'firebase-applet-config.json': '{"projectId":"prod-env"}\n',
+        },
+      },
+      extraCommits: [
+        {
+          sha: BASE_SHA,
+          treeSha: BASE_TREE,
+          files: {
+            'FileA.ts': 'export const a = "v1";\n',
+            'FileB.ts': 'export const b = "v1";\n',
+            'FileC.ts': 'export const c = "v1";\n',
+            'VERSION.json': '{"version":"1.0.0"}\n',
+            'firebase-applet-config.json': '{"projectId":"local-env"}\n',
+          },
+        },
+      ],
+    });
+
+    const engine = createSyncEngine(TIBIA_HUNTLAB_SYNC_CONFIG);
+    const diffBefore = await engine.computeDiff({
+      rootDir: dir,
+      env: DEV_ENV,
+      fetchImpl: mock.fetchMock,
+    });
+    const byPathBefore = new Map((diffBefore.entries ?? []).map((e) => [e.path, e]));
+    expect(byPathBefore.get('FileA.ts')?.relation).toBe('local-only');
+    expect(byPathBefore.get('FileB.ts')?.relation).toBe('remote-only');
+    expect(byPathBefore.get('FileC.ts')?.relation).toBe('conflict');
+    expect(byPathBefore.get('VERSION.json')?.relation).toBe('remote-only');
+    expect(byPathBefore.get('firebase-applet-config.json')?.policy?.action).toBe('protect-pull');
+
+    const pullRes = await engine.pull(
+      {
+        selectedPaths: ['FileB.ts', 'FileC.ts', 'VERSION.json'],
+        expectedRemoteCommitSha: HEAD_SHA,
+        confirmPull: true,
+      },
+      { actorEmail: 'pedro@dev.com', rootDir: dir, env: DEV_ENV, fetchImpl: mock.fetchMock },
+    );
+    expect(pullRes.appliedPaths.sort()).toEqual(['FileB.ts', 'VERSION.json']);
+    expect(pullRes.skippedConflicts).toEqual(['FileC.ts']);
+    expect(await fs.readFile(path.join(dir, 'FileA.ts'), 'utf8')).toBe(
+      'export const a = "local-edit";\n',
+    );
+    expect(await fs.readFile(path.join(dir, 'FileB.ts'), 'utf8')).toBe(
+      'export const b = "v2-remote";\n',
+    );
+    expect(await fs.readFile(path.join(dir, 'VERSION.json'), 'utf8')).toBe(
+      '{"version":"1.1.0"}\n',
+    );
+    expect(await fs.readFile(path.join(dir, 'firebase-applet-config.json'), 'utf8')).toBe(
+      '{"projectId":"local-env"}\n',
+    );
+
+    // Re-running diff immediately after partial Pull should no longer show FileB.ts or VERSION.json
+    const diffAfter = await engine.computeDiff({
+      rootDir: dir,
+      env: DEV_ENV,
+      fetchImpl: mock.fetchMock,
+    });
+    const byPathAfter = new Map((diffAfter.entries ?? []).map((e) => [e.path, e]));
+    expect(byPathAfter.has('FileB.ts')).toBe(false);
+    expect(byPathAfter.has('VERSION.json')).toBe(false);
+    expect(byPathAfter.has('.github-sync-anchor.json')).toBe(false);
+    expect(byPathAfter.get('FileA.ts')?.relation).toBe('local-only');
+    expect(byPathAfter.get('FileC.ts')?.relation).toBe('conflict');
+  });
+
+  it('detects CRLF vs LF line-ending-only diffs (eolOnlyDiff) and merged lastPr status', async () => {
+    const dir = await makeTempDir();
+    await writeAnchor(dir, BASE_SHA, {
+      lastPr: {
+        number: 42,
+        title: 'feat: sync work',
+        branchName: 'sync/work',
+        url: 'https://github.com/o/r/pull/42',
+        createdAtIso: '2026-12-15T00:00:00Z',
+      },
+    });
+
+    await fs.writeFile(path.join(dir, 'eol.ts'), 'const a = 1;\r\nconst b = 2;\r\n');
+    await fs.writeFile(path.join(dir, 'real.ts'), 'const x = 999;\r\n');
+
+    const mock = makeGitHubMock({
+      head: {
+        sha: HEAD_SHA,
+        treeSha: HEAD_TREE,
+        files: {
+          'eol.ts': 'const a = 1;\nconst b = 2;\n',
+          'real.ts': 'const x = 1;\n',
+        },
+      },
+      extraCommits: [
+        {
+          sha: BASE_SHA,
+          treeSha: BASE_TREE,
+          files: {
+            'eol.ts': 'const a = 1;\nconst b = 2;\n',
+            'real.ts': 'const x = 1;\n',
+          },
+        },
+      ],
+      prDetails: {
+        42: {
+          number: 42,
+          title: 'feat: sync work',
+          state: 'closed',
+          merged_at: '2026-12-16T09:00:00Z',
+          merge_commit_sha: HEAD_SHA,
+        },
+      },
+    });
+
+    const engine = createSyncEngine(TIBIA_HUNTLAB_SYNC_CONFIG);
+    const status = await engine.getStatus({ rootDir: dir, env: DEV_ENV, fetchImpl: mock.fetchMock });
+    expect(status.lastPrStatus?.number).toBe(42);
+    expect(status.lastPrStatus?.state).toBe('merged');
+
+    const diff = await engine.computeDiff({ rootDir: dir, env: DEV_ENV, fetchImpl: mock.fetchMock });
+    const byPath = new Map((diff.entries ?? []).map((e) => [e.path, e]));
+    expect(byPath.get('eol.ts')?.eolOnlyDiff).toBe(true);
+    expect(byPath.get('real.ts')?.eolOnlyDiff).toBeFalsy();
+
+    const fileDiff = await engine.computeFileDiff(
+      { path: 'eol.ts' },
+      { rootDir: dir, env: DEV_ENV, fetchImpl: mock.fetchMock },
+    );
+    expect(fileDiff.eolOnlyDiff).toBe(true);
   });
 });
 

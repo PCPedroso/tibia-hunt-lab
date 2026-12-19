@@ -54,6 +54,9 @@ describe('AnalyserImageImport', () => {
     // PNG regravado (não nativo): o selo diz que não dá para confirmar
     expect(screen.getByText(/Não dá para confirmar que é uma captura nativa/)).toBeInTheDocument();
     expect(screen.getByText('×446')).toBeInTheDocument();
+    const spriteCanvas = document.querySelector('canvas');
+    expect(spriteCanvas).toHaveAttribute('width', '32');
+    expect(spriteCanvas).toHaveAttribute('height', '32');
 
     const names = ['Great Spirit Potion', 'Great Mana Potion', 'Ham', 'Brown Mushroom'];
     for (const [i, n] of names.entries()) {
