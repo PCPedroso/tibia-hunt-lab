@@ -19,6 +19,7 @@ import {
   Clock,
   Coins,
   Columns2,
+  Compass,
   Crown,
   FileJson,
   Flame,
@@ -35,6 +36,15 @@ import {
   X,
 } from 'lucide-react';
 import { AnalyserImageImport } from '@/components/AnalyserImageImport';
+import { ImportExportHelpButton } from '@/components/ImportExportHelpButton';
+import { ImportFolderBar } from '@/components/ImportFolderBar';
+import {
+  ImportReportTour,
+  hasSeenImportTour,
+  markImportTourSeen,
+  type ImportTourStep,
+} from '@/components/ImportReportTour';
+import { ReportsChartComparisonPanel } from '@/components/ReportsChartComparisonPanel';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import { useI18n } from '@/lib/i18n/context';
 import {
@@ -64,7 +74,6 @@ import {
   computeCombatSimulationElementShares,
   computeSustainCoverage,
   listKnownSupplyNames,
-  createDemoRealReport,
   formatDurationExact,
   normalizeHuntReport,
   parseHuntAnalyserInput,
@@ -257,9 +266,17 @@ export function RealReportsHub({
   const [loadedBatchKey, setLoadedBatchKey] = useState<string | null>(null);
   const [editingPriceItemKey, setEditingPriceItemKey] = useState<string | null>(null);
   const [editingPriceValue, setEditingPriceValue] = useState<string>('');
+  const [editingTitleTarget, setEditingTitleTarget] = useState<{
+    reportId: string;
+    area: 'list' | 'detail';
+  } | null>(null);
+  const [editingTitleValue, setEditingTitleValue] = useState<string>('');
   const [isSideBySideOpen, setIsSideBySideOpen] = useState(false);
+  const [isChartCompareOpen, setIsChartCompareOpen] = useState(false);
   const [compareReportAId, setCompareReportAId] = useState<string>('');
   const [compareReportBId, setCompareReportBId] = useState<string>('');
+  const [chartSelectedIdsState, setChartSelectedIdsState] = useState<string[] | null>(null);
+  const [chartBaselineIdState, setChartBaselineIdState] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -292,7 +309,7 @@ export function RealReportsHub({
     ? (reports.find((r) => r.id === temporaryReportId) ?? null)
     : null;
   const [pendingOverflowAction, setPendingOverflowAction] = useState<
-    'import' | 'demo' | null
+    'import' | null
   >(null);
   const canSideBySideCompare = isSignedIn && reports.length >= 2;
 
@@ -409,6 +426,30 @@ export function RealReportsHub({
       reportsByRecency[1]
     );
   }, [reportsByRecency, compareReportBId, resolvedCompareReportA]);
+
+  const resolvedChartSelectedIds = useMemo(() => {
+    const validIds = new Set(reportsByRecency.map((r) => r.id));
+    if (chartSelectedIdsState !== null) {
+      return chartSelectedIdsState.filter((id) => validIds.has(id));
+    }
+    return reportsByRecency
+      .slice(0, Math.min(3, reportsByRecency.length))
+      .map((r) => r.id);
+  }, [reportsByRecency, chartSelectedIdsState]);
+
+  const resolvedChartBaselineId = useMemo(() => {
+    if (
+      chartBaselineIdState &&
+      resolvedChartSelectedIds.includes(chartBaselineIdState)
+    ) {
+      return chartBaselineIdState;
+    }
+    return (
+      resolvedChartSelectedIds[resolvedChartSelectedIds.length - 1] ??
+      resolvedChartSelectedIds[0] ??
+      ''
+    );
+  }, [resolvedChartSelectedIds, chartBaselineIdState]);
 
   const resolvedSupplies = useMemo(() => {
     if (!selectedReport?.analyserExtra) return [];
@@ -591,53 +632,10 @@ export function RealReportsHub({
     openImportModal();
   };
 
-  const handleLoadDemo = () => {
-    if (isVisitorCapReached) {
-      onRequireAuth();
-      return;
-    }
-    if (overflowKind) {
-      setPendingOverflowAction('demo');
-      return;
-    }
-    runLoadDemo();
-  };
-
   const confirmOverflowAction = () => {
     const action = pendingOverflowAction;
     setPendingOverflowAction(null);
     if (action === 'import') openImportModal();
-    if (action === 'demo') runLoadDemo();
-  };
-
-  const runLoadDemo = () => {
-    const baseDemo = createDemoRealReport();
-    const matchingRpSim = combatSims.find(
-      (s) => s.payload.characterSnapshot?.vocation === 'rp',
-    );
-    const draft = readCombatRotationDraft();
-    const demoSnapshot =
-      matchingRpSim?.payload ??
-      buildActiveCombatSimPayload(
-        potions,
-        {
-          ...combatStats,
-          vocation: 'rp',
-        },
-        serverPreset === 'rubinot',
-        draft,
-      );
-    const demo: RealHuntReport = {
-      ...baseDemo,
-      linkedCombatSimId: matchingRpSim?.simId,
-      linkedCombatSnapshot: demoSnapshot,
-      linkedCombatTitle:
-        matchingRpSim?.title ?? `${VOCATION_META.rp.label} · ${dict.reports.importCompActiveOption}`,
-      linkedCombatChanged: false,
-    };
-    onCreateReport(demo);
-    setSelectedId(demo.id);
-    setActiveTab('overview');
   };
 
   const handleSaveUnitPrice = (itemName: string) => {
@@ -657,6 +655,29 @@ export function RealReportsHub({
       customItemPrices: nextPrices,
     });
     setEditingPriceItemKey(null);
+  };
+
+  const startEditingTitle = (
+    report: RealHuntReport,
+    area: 'list' | 'detail',
+  ) => {
+    setEditingTitleTarget({ reportId: report.id, area });
+    setEditingTitleValue(report.title);
+  };
+
+  const handleSaveReportTitle = (report: RealHuntReport) => {
+    const trimmed = editingTitleValue.trim();
+    if (!trimmed) {
+      setEditingTitleTarget(null);
+      return;
+    }
+    if (trimmed !== report.title) {
+      onUpdateReport({
+        ...report,
+        title: trimmed,
+      });
+    }
+    setEditingTitleTarget(null);
   };
 
   const handleApplyHunt = (report: RealHuntReport) => {
@@ -714,40 +735,54 @@ export function RealReportsHub({
           </span>
 
           {canSideBySideCompare && (
-            <button
-              type="button"
-              onClick={() => setIsSideBySideOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isSideBySideOpen
-                  ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
-                  : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {isSideBySideOpen
-                  ? dict.reports.sideCompareCloseBtn
-                  : dict.reports.sideCompareBtn}
-              </span>
-            </button>
-          )}
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsChartCompareOpen((v) => {
+                    const next = !v;
+                    if (next) setIsSideBySideOpen(false);
+                    return next;
+                  });
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isChartCompareOpen
+                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isChartCompareOpen
+                    ? dict.reports.chartCompareCloseBtn
+                    : dict.reports.chartCompareBtn}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleLoadDemo}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {isAtCap ? (
-              <Lock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : overflowKind === 'replace-oldest' ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : overflowKind ? (
-              <Clock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-            )}
-            <span>{dict.reports.loadDemoBtn}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSideBySideOpen((v) => {
+                    const next = !v;
+                    if (next) setIsChartCompareOpen(false);
+                    return next;
+                  });
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isSideBySideOpen
+                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isSideBySideOpen
+                    ? dict.reports.sideCompareCloseBtn
+                    : dict.reports.sideCompareBtn}
+                </span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -908,6 +943,20 @@ export function RealReportsHub({
         </>
       )}
 
+      {/* Multi-Report Graphical Comparison Panel (Logged-in users with 2+ reports) */}
+      {isChartCompareOpen && canSideBySideCompare && (
+        <ReportsChartComparisonPanel
+          reports={reportsByRecency}
+          selectedIds={resolvedChartSelectedIds}
+          baselineId={resolvedChartBaselineId}
+          potions={potions}
+          combatStats={combatStats}
+          onChangeSelectedIds={setChartSelectedIdsState}
+          onChangeBaselineId={setChartBaselineIdState}
+          onClose={() => setIsChartCompareOpen(false)}
+        />
+      )}
+
       {/* Side-by-Side 2-Report Comparator Panel (Logged-in users with 2+ reports) */}
       {isSideBySideOpen &&
         canSideBySideCompare &&
@@ -954,14 +1003,7 @@ export function RealReportsHub({
               <Upload className="w-4 h-4" aria-hidden="true" />
               <span>{dict.reports.emptyCta}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleLoadDemo}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-sm font-medium text-[var(--thl-text)] transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
-              <span>{dict.reports.emptyDemoCta}</span>
-            </button>
+            <ImportExportHelpButton />
           </div>
         </section>
       ) : (
@@ -1036,6 +1078,9 @@ export function RealReportsHub({
                 const metrics = normalizeHuntReport(rep);
                 const topMonster = rep.killedMonsters[0];
                 const isConfirmDelete = pendingDeleteId === rep.id;
+                const isEditingListTitle =
+                  editingTitleTarget?.reportId === rep.id &&
+                  editingTitleTarget?.area === 'list';
 
                 return (
                   <div
@@ -1046,25 +1091,80 @@ export function RealReportsHub({
                         : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
                     }`}
                   >
+                    <div className="flex items-start justify-between gap-2">
+                      {isEditingListTitle ? (
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value={editingTitleValue}
+                            onChange={(e) => setEditingTitleValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveReportTitle(rep);
+                              } else if (e.key === 'Escape') {
+                                setEditingTitleTarget(null);
+                              }
+                            }}
+                            aria-label={dict.reports.renameReportInputLabel}
+                            maxLength={80}
+                            className="min-w-0 flex-1 px-2 py-0.5 rounded bg-[var(--thl-bg)] border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-text)] focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveReportTitle(rep)}
+                            aria-label={dict.common.save}
+                            className="p-1 text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitleTarget(null)}
+                            aria-label={dict.common.cancel}
+                            className="p-1 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(rep.id);
+                              setPendingDeleteId(null);
+                            }}
+                            className="min-w-0 text-left text-xs font-semibold text-[var(--thl-text)] hover:text-[var(--thl-accent)] line-clamp-1 cursor-pointer transition-colors"
+                          >
+                            {rep.title}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditingTitle(rep, 'list')}
+                            aria-label={`${dict.reports.renameReportBtn}: ${rep.title}`}
+                            title={dict.reports.renameReportBtn}
+                            className="p-0.5 rounded text-[var(--thl-accent)] opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-accent)] shrink-0">
+                        {rep.vocation
+                          ? VOCATION_META[rep.vocation].short
+                          : rep.sourceFormat.toUpperCase()}
+                      </span>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedId(rep.id);
                         setPendingDeleteId(null);
                       }}
-                      className="w-full text-left flex flex-col gap-1.5 cursor-pointer"
+                      className="w-full text-left flex flex-col gap-1.5 mt-1.5 cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold text-[var(--thl-text)] line-clamp-1">
-                          {rep.title}
-                        </span>
-                        <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-accent)] shrink-0">
-                          {rep.vocation
-                            ? VOCATION_META[rep.vocation].short
-                            : rep.sourceFormat.toUpperCase()}
-                        </span>
-                      </div>
-
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--thl-text-muted)]">
                         <span className="truncate">
                           {topMonster
@@ -1155,9 +1255,60 @@ export function RealReportsHub({
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg md:text-xl font-bold text-[var(--thl-text)] truncate">
-                        {selectedReport.title}
-                      </h2>
+                      {editingTitleTarget?.reportId === selectedReport.id &&
+                      editingTitleTarget?.area === 'detail' ? (
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-md">
+                          <input
+                            type="text"
+                            value={editingTitleValue}
+                            onChange={(e) => setEditingTitleValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveReportTitle(selectedReport);
+                              } else if (e.key === 'Escape') {
+                                setEditingTitleTarget(null);
+                              }
+                            }}
+                            aria-label={dict.reports.renameReportInputLabel}
+                            maxLength={80}
+                            className="min-w-0 flex-1 px-2.5 py-1 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-accent)] font-display text-base md:text-lg font-bold text-[var(--thl-text)] focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveReportTitle(selectedReport)}
+                            aria-label={dict.common.save}
+                            className="p-1.5 text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0"
+                          >
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitleTarget(null)}
+                            aria-label={dict.common.cancel}
+                            className="p-1.5 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h2 className="font-display text-lg md:text-xl font-bold text-[var(--thl-text)] truncate">
+                            {selectedReport.title}
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startEditingTitle(selectedReport, 'detail')
+                            }
+                            aria-label={dict.reports.renameReportBtn}
+                            title={dict.reports.renameReportBtn}
+                            className="p-1 rounded text-[var(--thl-accent)] opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                       {selectedReport.vocation && (
                         <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] border border-[var(--thl-accent)]/30">
                           {VOCATION_META[selectedReport.vocation].label}
@@ -3559,6 +3710,53 @@ function ImportReportModal({
   );
 
   const huntFileInputRef = useRef<HTMLInputElement>(null);
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(
+    () => mode === 'create' && !hasSeenImportTour(),
+  );
+
+  const closeTourAndRemember = useCallback(() => {
+    markImportTourSeen();
+    setIsTourOpen(false);
+  }, []);
+
+  const tourSteps: ImportTourStep[] = useMemo(() => {
+    const base: ImportTourStep[] = [
+      {
+        targetId: 'import-help',
+        title: dict.reports.importTourStepHelpTitle,
+        body: dict.reports.importTourStepHelpBody,
+        actionLabel: dict.reports.importTourOpenHelpBtn,
+        onAction: () => setIsHelpOpen(true),
+      },
+    ];
+    if (mode === 'create') {
+      base.push(
+        {
+          targetId: 'import-meta',
+          title: dict.reports.importTourStepMetaTitle,
+          body: dict.reports.importTourStepMetaBody,
+        },
+        {
+          targetId: 'import-hunt-source',
+          title: dict.reports.importTourStepFileTitle,
+          body: dict.reports.importTourStepFileBody,
+        },
+        {
+          targetId: 'import-build-link',
+          title: dict.reports.importTourStepBuildTitle,
+          body: dict.reports.importTourStepBuildBody,
+        },
+      );
+    }
+    base.push({
+      targetId: 'import-extra',
+      title: dict.reports.importTourStepExtraTitle,
+      body: dict.reports.importTourStepExtraBody,
+    });
+    return base;
+  }, [mode, dict.reports]);
 
   const activeCombatPayload = useMemo(
     () =>
@@ -3698,23 +3896,47 @@ function ImportReportModal({
       <div className="w-full max-w-3xl rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[var(--thl-border)] flex items-center justify-between gap-3 shrink-0">
-          <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)]">
+          <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)] truncate">
             {mode === 'edit-extra'
               ? dict.reports.modalEditExtraTitle
               : dict.reports.modalNewTitle}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={dict.common.close}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsTourOpen(true)}
+              aria-label={dict.reports.importTourBtn}
+              title={dict.reports.importTourBtn}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Compass
+                className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">{dict.reports.importTourBtn}</span>
+            </button>
+            <div data-tour-id="import-help">
+              <ImportExportHelpButton
+                open={isHelpOpen}
+                onOpenChange={setIsHelpOpen}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={dict.common.close}
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="p-5 overflow-y-auto flex flex-col gap-6">
+        <div
+          ref={modalBodyRef}
+          className="p-5 overflow-y-auto flex flex-col gap-6"
+        >
           {mode === 'create' && overflowKind && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -3745,7 +3967,10 @@ function ImportReportModal({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div
+                data-tour-id="import-meta"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+              >
                 <label className="sm:col-span-2 flex flex-col gap-1 text-xs">
                   <span className="text-[var(--thl-text-muted)] font-medium">
                     {dict.reports.reportTitleLabel}
@@ -3777,42 +4002,64 @@ function ImportReportModal({
                 </label>
               </div>
 
+              {/* Default folder & explicit override for Hunting_Session */}
+              <ImportFolderBar
+                kind="huntSession"
+                onSelectFile={(file) => {
+                  void file.text().then((text) => tryParseHuntText(text));
+                }}
+              />
+
               {/* Dropzone */}
               <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => void handleHuntDrop(e)}
-                onClick={() => huntFileInputRef.current?.click()}
-                className="rounded-xl border border-dashed border-[var(--thl-border)] hover:border-[var(--thl-accent)] bg-[var(--thl-bg)] p-4 text-center cursor-pointer transition-colors flex flex-col items-center gap-1.5"
+                data-tour-id="import-hunt-source"
+                className="flex flex-col gap-3"
               >
-                <FileJson className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
-                <span className="text-xs font-medium text-[var(--thl-text)]">
-                  {dict.reports.dropzoneLabel}
-                </span>
-                <span className="text-[11px] text-[var(--thl-text-muted)]">
-                  {dict.reports.dropzoneSub}
-                </span>
-                <input
-                  ref={huntFileInputRef}
-                  type="file"
-                  accept=".json,.txt,application/json,text/plain"
-                  onChange={(e) => void handleHuntFileChange(e)}
-                  className="hidden"
+                {/* Default folder & explicit override for Hunting_Session */}
+                <ImportFolderBar
+                  kind="huntSession"
+                  onSelectFile={(file) => {
+                    void file.text().then((text) => tryParseHuntText(text));
+                  }}
                 />
-              </div>
 
-              {/* Paste Hunt Analyser textarea */}
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="text-[var(--thl-text-muted)] font-medium">
-                  {dict.reports.pasteHuntLabel}
-                </span>
-                <textarea
-                  rows={4}
-                  value={rawHuntInput}
-                  onChange={(e) => tryParseHuntText(e.target.value)}
-                  placeholder={dict.reports.pasteHuntPlaceholder}
-                  className="w-full p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
-                />
-              </label>
+                {/* Dropzone */}
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => void handleHuntDrop(e)}
+                  onClick={() => huntFileInputRef.current?.click()}
+                  className="rounded-xl border border-dashed border-[var(--thl-border)] hover:border-[var(--thl-accent)] bg-[var(--thl-bg)] p-4 text-center cursor-pointer transition-colors flex flex-col items-center gap-1.5"
+                >
+                  <FileJson className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
+                  <span className="text-xs font-medium text-[var(--thl-text)]">
+                    {dict.reports.dropzoneLabel}
+                  </span>
+                  <span className="text-[11px] text-[var(--thl-text-muted)]">
+                    {dict.reports.dropzoneSub}
+                  </span>
+                  <input
+                    ref={huntFileInputRef}
+                    type="file"
+                    accept=".json,.txt,application/json,text/plain"
+                    onChange={(e) => void handleHuntFileChange(e)}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Paste Hunt Analyser textarea */}
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="text-[var(--thl-text-muted)] font-medium">
+                    {dict.reports.pasteHuntLabel}
+                  </span>
+                  <textarea
+                    rows={4}
+                    value={rawHuntInput}
+                    onChange={(e) => tryParseHuntText(e.target.value)}
+                    placeholder={dict.reports.pasteHuntPlaceholder}
+                    className="w-full p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
+                  />
+                </label>
+              </div>
 
               {huntError && (
                 <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
@@ -3834,7 +4081,10 @@ function ImportReportModal({
               )}
 
               {/* Mandatory Composition Link (Bloco A + RTC Caster) */}
-              <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex flex-col gap-2.5 mt-1">
+              <div
+                data-tour-id="import-build-link"
+                className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex flex-col gap-2.5 mt-1"
+              >
                 <div>
                   <h4 className="text-xs font-semibold text-[var(--thl-text)] flex items-center gap-1.5">
                     <Swords className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
@@ -3895,7 +4145,10 @@ function ImportReportModal({
           )}
 
           {/* Step 2: Optional Supply & Impact Analyser Extra */}
-          <section className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]">
+          <section
+            data-tour-id="import-extra"
+            className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]"
+          >
             <div>
               <h3 className="text-sm font-semibold text-[var(--thl-text)]">
                 {dict.reports.step2Title}
@@ -4291,6 +4544,15 @@ function ImportReportModal({
           </button>
         </div>
       </div>
+
+      <ImportReportTour
+        isOpen={isTourOpen}
+        steps={tourSteps}
+        scrollContainerRef={modalBodyRef}
+        paused={isHelpOpen}
+        onComplete={closeTourAndRemember}
+        onSkip={closeTourAndRemember}
+      />
     </div>
   );
 }
