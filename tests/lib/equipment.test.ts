@@ -59,6 +59,24 @@ describe('lib/equipment catalog & parser', () => {
     expect(gnomeHelmet).not.toBeNull();
     expect(gnomeHelmet?.resist.Ice).toBe(-2);
     expect(gnomeHelmet?.resist.Energy).toBe(8);
+
+    const conedHat = getEquipmentItem('helmet', 'coned_hat_of_enlightenment');
+    expect(conedHat).not.toBeNull();
+    expect(conedHat?.vocations).toEqual(['em']);
+    expect(conedHat?.armor).toBe(4);
+    expect(conedHat?.levelRequired).toBe(70);
+    expect(conedHat?.bonuses.fistSkill).toBe(1);
+
+    const allGear = [
+      ...HELMET_CATALOG,
+      ...ARMOR_CATALOG,
+      ...LEGS_CATALOG,
+      ...BOOTS_CATALOG,
+      ...WEAPON_CATALOG,
+    ];
+    expect(
+      allGear.filter((item) => (item.bonuses.fistSkill ?? 0) > 0 && !item.vocations.includes('em')),
+    ).toEqual([]);
   });
 
   it('loads all 165 armors with accurate TibiaWiki attributes', () => {

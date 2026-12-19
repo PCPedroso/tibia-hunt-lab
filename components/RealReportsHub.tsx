@@ -14,6 +14,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  BookmarkCheck,
   Check,
   CheckCircle2,
   Clock,
@@ -23,8 +24,10 @@ import {
   Crown,
   FileJson,
   Flame,
+  Info,
   Lock,
   LogIn,
+  MapPin,
   Pencil,
   Plus,
   RotateCcw,
@@ -105,6 +108,22 @@ import {
   fetchCreaturesBestiary,
   getCachedCreaturesSnapshot,
 } from '@/lib/creatureCache';
+import {
+  recognizeHuntFromMonsters,
+} from '@/lib/huntRecognizer';
+import {
+  HUNT_LOCAL_STORE_EVENT,
+  type LocalRtcHuntProfile,
+  type ReportHuntMetaEntry,
+  pruneOrphanedReportHuntMeta,
+  readHuntAliases,
+  readLocalRtcHuntProfiles,
+  readReportHuntMetaMap,
+  removeReportHuntMeta,
+  saveReportHuntMeta,
+  upsertHuntAlias,
+  upsertLocalRtcHuntProfile,
+} from '@/lib/huntLocalStore';
 
 interface RealReportsHubProps {
   reports: RealHuntReport[];
@@ -118,6 +137,7 @@ interface RealReportsHubProps {
   serverPreset: ServerPresetId;
   simulations: SavedSimulation[];
   isSignedIn: boolean;
+  userId?: string | null;
   plan: SubscriptionPlan;
   onRequireAuth: () => void;
   onOpenPlans: () => void;
@@ -254,6 +274,7 @@ export function RealReportsHub({
   serverPreset,
   simulations,
   isSignedIn,
+  userId = null,
   plan,
   onRequireAuth,
   onOpenPlans,
@@ -287,6 +308,10 @@ export function RealReportsHub({
     area: 'list' | 'detail';
   } | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState<string>('');
+  const [huntStoreVersion, setHuntStoreVersion] = useState<number>(0);
+  const [editingHuntReportId, setEditingHuntReportId] = useState<string | null>(null);
+  const [editingHuntValue, setEditingHuntValue] = useState<string>('');
+  const [rtcProfileToast, setRtcProfileToast] = useState<string | null>(null);
   const [isSideBySideOpen, setIsSideBySideOpen] = useState(false);
   const [isChartCompareOpen, setIsChartCompareOpen] = useState(false);
   const [compareReportAId, setCompareReportAId] = useState<string>('');
@@ -294,6 +319,31 @@ export function RealReportsHub({
   const [chartSelectedIdsState, setChartSelectedIdsState] = useState<string[] | null>(null);
   const [chartBaselineIdState, setChartBaselineIdState] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const onStoreChange = () => setHuntStoreVersion((v) => v + 1);
+    window.addEventListener(HUNT_LOCAL_STORE_EVENT, onStoreChange);
+    return () => window.removeEventListener(HUNT_LOCAL_STORE_EVENT, onStoreChange);
+  }, []);
+
+  const reportHuntMetaMap = useMemo<Record<string, ReportHuntMetaEntry>>(() => {
+    void huntStoreVersion;
+    return readReportHuntMetaMap(userId);
+  }, [userId, huntStoreVersion]);
+
+  const localRtcProfilesMap = useMemo<Record<string, LocalRtcHuntProfile>>(() => {
+    void huntStoreVersion;
+    return readLocalRtcHuntProfiles(userId);
+  }, [userId, huntStoreVersion]);
+
+  // Prune orphaned metadata entries when reports are deleted or cleared
+  useEffect(() => {
+    if (reports.length === 0) return;
+    pruneOrphanedReportHuntMeta(
+      reports.map((r) => r.id),
+      userId,
+    );
+  }, [reports, userId]);
 
   useEffect(() => {
     if (!temporaryReportExpiresAtMs) return;
@@ -634,6 +684,196 @@ export function RealReportsHub({
       activeCombatPayload,
     );
   }, [bestiarySummary, combatStats, potions, serverPreset, activeCombatPayload]);
+
+  const runHuntRecognitionForReport = useCallback(
+    (
+      report: RealHuntReport,
+      creatureMap?: Record<string, CreatureBestiaryInfo>,
+      options?: { fetchBestiaryInBackground?: boolean },
+    ) => {
+      if (!report.killedMonsters || report.killedMonsters.length === 0) return;
+      const aliases = readHuntAliases(userId);
+      const cached =
+        creatureMap ??
+        getCachedCreaturesSnapshot(report.killedMonsters.map((m) => m.name));
+      const initialRec = recognizeHuntFromMonsters({
+        killedMonsters: report.killedMonsters,
+        durationSeconds: report.durationSeconds,
+        creatureMap: cached,
+        userAliases: aliases,
+      });
+      if (initialRec) {
+        saveReportHuntMeta(report.id, initialRec, userId, {
+          preserveUserRenamed: true,
+        });
+      }
+
+      if (options?.fetchBestiaryInBackground) {
+        const names = report.killedMonsters.map((m) => m.name);
+        void fetchCreaturesBestiary(names)
+          .then((fetched) => {
+            if (!fetched || Object.keys(fetched).length === 0) return;
+            const merged = { ...cached, ...fetched };
+            setFetchedCreaturesMap((prev) => ({ ...prev, ...fetched }));
+            const refined = recognizeHuntFromMonsters({
+              killedMonsters: report.killedMonsters,
+              durationSeconds: report.durationSeconds,
+              creatureMap: merged,
+              userAliases: readHuntAliases(userId),
+            });
+            if (refined) {
+              saveReportHuntMeta(report.id, refined, userId, {
+                preserveUserRenamed: true,
+              });
+            }
+          })
+          .catch(() => {
+            // Non-blocking fallback when wiki/network is unavailable
+          });
+      }
+    },
+    [userId],
+  );
+
+  // Refine hunt recognition lazily for selected reports (preserving user-renamed)
+  useEffect(() => {
+    if (!selectedReport || selectedReport.killedMonsters.length === 0) return;
+    const existing = reportHuntMetaMap[selectedReport.id];
+    if (existing?.nameSource === 'user-renamed') return;
+    const hasHpData = Object.keys(resolvedCreatureMap).length > 0;
+    if (existing && (existing.weightedBy === 'hp' || !hasHpData)) return;
+    const rec = recognizeHuntFromMonsters({
+      killedMonsters: selectedReport.killedMonsters,
+      durationSeconds: selectedReport.durationSeconds,
+      creatureMap: resolvedCreatureMap,
+      userAliases: readHuntAliases(userId),
+    });
+    if (rec) {
+      saveReportHuntMeta(selectedReport.id, rec, userId, {
+        preserveUserRenamed: true,
+      });
+    }
+  }, [selectedReport, resolvedCreatureMap, reportHuntMetaMap, userId]);
+
+  const getHuntMetaHint = (meta: ReportHuntMetaEntry): string => {
+    if (meta.nameSource === 'user-renamed') {
+      return dict.reports.huntRecognizedAliasHint;
+    }
+    if (meta.nameSource === 'auto-catalog') {
+      return formatMsg(dict.reports.huntRecognizedCatalogHint, {
+        score: meta.matchScorePct,
+        weight: meta.weightedBy === 'hp' ? 'HP' : 'kills',
+      });
+    }
+    if (meta.nameSource === 'short-sample') {
+      return dict.reports.huntRecognizedShortHint;
+    }
+    if (meta.nameSource === 'mixed-session') {
+      return dict.reports.huntRecognizedMixedHint;
+    }
+    return formatMsg(dict.reports.huntRecognizedDominantHint, {
+      score: meta.matchScorePct,
+    });
+  };
+
+  const handleSaveHuntRename = (report: RealHuntReport) => {
+    const trimmed = editingHuntValue.trim();
+    const existingMeta = reportHuntMetaMap[report.id];
+    if (!trimmed) {
+      setEditingHuntReportId(null);
+      return;
+    }
+    const baseRec =
+      existingMeta ??
+      recognizeHuntFromMonsters({
+        killedMonsters: report.killedMonsters,
+        durationSeconds: report.durationSeconds,
+        creatureMap: resolvedCreatureMap,
+        userAliases: readHuntAliases(userId),
+      });
+    if (baseRec) {
+      upsertHuntAlias(
+        {
+          signatureHash: baseRec.signatureHash,
+          displayName: trimmed,
+          monsterKeys: Object.keys(baseRec.monsterWeights),
+          monsterWeights: baseRec.monsterWeights,
+          updatedAtMs: Date.now(),
+        },
+        userId,
+      );
+      saveReportHuntMeta(
+        report.id,
+        {
+          ...baseRec,
+          displayName: trimmed,
+          nameSource: 'user-renamed',
+          confidence: 'high',
+          matchScorePct: 100,
+        },
+        userId,
+        { preserveUserRenamed: false },
+      );
+    }
+    setEditingHuntReportId(null);
+  };
+
+  const handleSaveLocalRtcProfile = () => {
+    if (!selectedReport || !bestiarySummary || !huntRotationRec) return;
+    const meta =
+      reportHuntMetaMap[selectedReport.id] ??
+      recognizeHuntFromMonsters({
+        killedMonsters: selectedReport.killedMonsters,
+        durationSeconds: selectedReport.durationSeconds,
+        creatureMap: resolvedCreatureMap,
+        userAliases: readHuntAliases(userId),
+      });
+    const huntKey = meta?.huntKey ?? `report_${selectedReport.id}`;
+    const displayName = meta?.displayName ?? selectedReport.title;
+    const maxMonsterDmg = bestiarySummary.rows.reduce(
+      (max, row) => Math.max(max, row.bestiary?.maxDmg ?? 0),
+      0,
+    );
+    const saved = upsertLocalRtcHuntProfile(
+      {
+        huntKey,
+        displayName,
+        vocation: huntRotationRec.vocation,
+        rotationMode: huntRotationRec.rotationMode,
+        weightedElements: huntRotationRec.weightedElements,
+        weightedMitigationPct: huntRotationRec.weightedMitigationPct,
+        maxMonsterDmg,
+        suggestedSpellSlots: huntRotationRec.suggestedSpellSlots,
+        suggestedRuneSlots: huntRotationRec.suggestedRuneSlots,
+        suggestedOrderNames: huntRotationRec.suggestedOrderNames,
+        suggestedDpsAoe: huntRotationRec.suggestedDpsAoe,
+        suggestedGpPerHour: huntRotationRec.suggestedGpPerHour,
+        suggestedKnightWeaponElement: huntRotationRec.suggestedKnightWeaponElement,
+        ineffectiveAlerts: huntRotationRec.ineffectiveAlerts,
+        matchedCount: bestiarySummary.matchedCount,
+        totalCreatures: bestiarySummary.totalCreatures,
+        pullAssumed: meta?.typicalBox ?? combatStats.aoeTargets ?? 8,
+        source: 'hunt-local-draft',
+        updatedAtMs: Date.now(),
+      },
+      userId,
+    );
+    setRtcProfileToast(
+      formatMsg(dict.reports.huntRtcSavedHint, {
+        name: saved.displayName,
+        order:
+          saved.suggestedOrderNames.slice(0, 3).join(' → ') || '—',
+      }),
+    );
+    window.setTimeout(() => setRtcProfileToast(null), 3200);
+  };
+
+  const selectedHuntMeta = selectedReport
+    ? (reportHuntMetaMap[selectedReport.id] ?? null)
+    : null;
+  const selectedRtcProfile = selectedHuntMeta
+    ? (localRtcProfilesMap[selectedHuntMeta.huntKey] ?? null)
+    : null;
 
   const openImportModal = () => {
     if (characters.length > 1) {
@@ -1193,6 +1433,34 @@ export function RealReportsHub({
                       }}
                       className="w-full text-left flex flex-col gap-1.5 mt-1.5 cursor-pointer"
                     >
+                      {reportHuntMetaMap[rep.id] && (
+                        <div
+                          className="flex items-center gap-1 text-[10px] text-[var(--thl-accent)]/90 truncate"
+                          title={getHuntMetaHint(reportHuntMetaMap[rep.id])}
+                        >
+                          {reportHuntMetaMap[rep.id].nameSource ===
+                          'user-renamed' ? (
+                            <BookmarkCheck
+                              className="w-3 h-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : reportHuntMetaMap[rep.id].nameSource ===
+                            'auto-catalog' ? (
+                            <Compass
+                              className="w-3 h-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <MapPin
+                              className="w-3 h-3 shrink-0 text-amber-400/90"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="truncate font-medium">
+                            {reportHuntMetaMap[rep.id].displayName}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--thl-text-muted)]">
                         <span className="truncate">
                           {topMonster
@@ -1242,6 +1510,7 @@ export function RealReportsHub({
                           <button
                             type="button"
                             onClick={() => {
+                              removeReportHuntMeta(rep.id, userId);
                               onDeleteReport(rep.id);
                               setPendingDeleteId(null);
                             }}
@@ -1364,6 +1633,95 @@ export function RealReportsHub({
                         </span>
                       )}
                     </div>
+                    {selectedHuntMeta && (
+                      <div
+                        data-testid="selected-hunt-recognition"
+                        className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs"
+                      >
+                        {editingHuntReportId === selectedReport.id ? (
+                          <div className="flex items-center gap-1 max-w-sm">
+                            <input
+                              type="text"
+                              value={editingHuntValue}
+                              onChange={(e) => setEditingHuntValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  handleSaveHuntRename(selectedReport);
+                                } else if (e.key === 'Escape') {
+                                  setEditingHuntReportId(null);
+                                }
+                              }}
+                              aria-label={dict.reports.huntRenameInputLabel}
+                              maxLength={80}
+                              autoFocus
+                              className="min-w-0 flex-1 px-2 py-0.5 rounded bg-[var(--thl-bg)] border border-[var(--thl-accent)] text-xs text-[var(--thl-text)] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveHuntRename(selectedReport)}
+                              aria-label={dict.common.save}
+                              className="p-1 text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0"
+                            >
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingHuntReportId(null)}
+                              aria-label={dict.common.cancel}
+                              className="p-1 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <span
+                              title={getHuntMetaHint(selectedHuntMeta)}
+                              className="inline-flex items-center gap-1.5 text-[11px] text-[var(--thl-text-muted)]"
+                            >
+                              {selectedHuntMeta.nameSource === 'user-renamed' ? (
+                                <BookmarkCheck
+                                  className="w-3.5 h-3.5 text-emerald-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : selectedHuntMeta.nameSource === 'auto-catalog' ? (
+                                <Compass
+                                  className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <MapPin
+                                  className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="font-medium text-[var(--thl-text)]">
+                                {selectedHuntMeta.displayName}
+                              </span>
+                              <span className="font-mono text-[10px] tabular-nums text-[var(--thl-text-muted)]">
+                                ({selectedHuntMeta.matchScorePct}%)
+                              </span>
+                              <Info
+                                className="w-3 h-3 text-[var(--thl-text-muted)]/70 shrink-0"
+                                aria-hidden="true"
+                              />
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingHuntReportId(selectedReport.id);
+                                setEditingHuntValue(selectedHuntMeta.displayName);
+                              }}
+                              aria-label={dict.reports.huntRenameBtn}
+                              title={dict.reports.huntRenameBtn}
+                              className="p-0.5 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] cursor-pointer shrink-0"
+                            >
+                              <Pencil className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2032,6 +2390,72 @@ export function RealReportsHub({
                           {dict.reports.bestiaryPartialNotice} (
                           {bestiarySummary.unmatchedNames.join(', ')})
                         </p>
+                      )}
+
+                      {huntRotationRec && huntRotationRec.hasMatch && (
+                        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5">
+                                <Sparkles
+                                  className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  RTC Caster ·{' '}
+                                  {selectedRtcProfile?.displayName ??
+                                    selectedHuntMeta?.displayName ??
+                                    selectedReport.title}
+                                </span>
+                              </span>
+                              <span className="font-mono text-[10px] text-[var(--thl-text-muted)]">
+                                {dict.reports.huntRtcLocalDraftTag}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={handleSaveLocalRtcProfile}
+                                className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[11px] font-medium text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+                              >
+                                <BookmarkCheck
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {selectedRtcProfile
+                                    ? dict.reports.huntRtcUpdateBtn
+                                    : dict.reports.huntRtcCreateBtn}
+                                </span>
+                              </button>
+
+                              {onApplyCombatSuggestion && selectedRtcProfile && (
+                                <button
+                                  type="button"
+                                  onClick={handleApplyCombatClick}
+                                  className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-[11px] font-semibold hover:opacity-90 cursor-pointer transition-opacity"
+                                >
+                                  <Swords
+                                    className="w-3.5 h-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{dict.reports.huntRtcApplyBtn}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <p className="text-[11px] text-[var(--thl-text-muted)] leading-relaxed">
+                            {dict.reports.huntRtcDisclaimerHint}
+                          </p>
+
+                          {rtcProfileToast && (
+                            <p className="text-[11px] text-emerald-400 font-medium">
+                              {rtcProfileToast}
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -3256,8 +3680,14 @@ export function RealReportsHub({
           onSave={(savedReport, skillsUpdate) => {
             if (modalState.mode === 'edit-extra') {
               onUpdateReport(savedReport);
+              runHuntRecognitionForReport(savedReport, undefined, {
+                fetchBestiaryInBackground: true,
+              });
             } else {
               onCreateReport(savedReport);
+              runHuntRecognitionForReport(savedReport, undefined, {
+                fetchBestiaryInBackground: true,
+              });
               setSelectedId(savedReport.id);
               setActiveTab('overview');
             }

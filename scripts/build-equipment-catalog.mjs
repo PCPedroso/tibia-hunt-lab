@@ -193,9 +193,9 @@ function applyVariantOverrides(name, item) {
     item.upgradeClass = 2;
     item.vocations = ['ms', 'ed', 'ek', 'rp', 'em'];
   } else if (name === 'Coned Hat of Enlightenment') {
-    item.armor = item.armor || 5;
-    item.bonuses = Object.keys(item.bonuses).length ? item.bonuses : { magicLevel: 1 };
-    item.vocations = ['ms', 'ed'];
+    item.armor = item.armor || 4;
+    item.bonuses = Object.keys(item.bonuses).length ? item.bonuses : { fistSkill: 1 };
+    item.vocations = ['em'];
   }
   return item;
 }

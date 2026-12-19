@@ -1222,4 +1222,183 @@ describe('RealReportsHub · import report guided tour', () => {
   });
 });
 
+describe('RealReportsHub · hunt recognition & local RTC profiles', () => {
+  it('recognizes hunt spot, learns local rename alias scoped by uid, and creates/applies a local RTC draft profile', async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    const onApplyCombatSuggestion = vi.fn();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          creatures: {
+            'dawnfire asura': {
+              name: 'Dawnfire Asura',
+              canonicalName: 'Dawnfire Asura',
+              hp: 2900,
+              exp: 4100,
+              armor: 48,
+              mitigationPct: 1.0,
+              maxDmg: 850,
+              bestiaryClass: 'Demon',
+              bestiaryLevel: 'Hard',
+              bestiaryKills: 2500,
+              charmPoints: 50,
+              elements: {
+                Physical: 90,
+                Earth: 100,
+                Fire: 90,
+                Death: 95,
+                Energy: 105,
+                Holy: 110,
+                Ice: 110,
+                Healing: 100,
+              },
+              source: 'tibiawiki',
+              fetchedAtMs: Date.now(),
+            },
+            'midnight asura': {
+              name: 'Midnight Asura',
+              canonicalName: 'Midnight Asura',
+              hp: 3100,
+              exp: 4100,
+              armor: 55,
+              mitigationPct: 1.2,
+              maxDmg: 900,
+              bestiaryClass: 'Demon',
+              bestiaryLevel: 'Hard',
+              bestiaryKills: 2500,
+              charmPoints: 50,
+              elements: {
+                Physical: 90,
+                Earth: 100,
+                Fire: 90,
+                Death: 95,
+                Energy: 105,
+                Holy: 110,
+                Ice: 105,
+                Healing: 100,
+              },
+              source: 'tibiawiki',
+              fetchedAtMs: Date.now(),
+            },
+            'frost flower asura': {
+              name: 'Frost Flower Asura',
+              canonicalName: 'Frost Flower Asura',
+              hp: 3500,
+              exp: 4200,
+              armor: 56,
+              mitigationPct: 1.2,
+              maxDmg: 950,
+              bestiaryClass: 'Demon',
+              bestiaryLevel: 'Hard',
+              bestiaryKills: 2500,
+              charmPoints: 50,
+              elements: {
+                Physical: 95,
+                Earth: 100,
+                Fire: 110,
+                Death: 100,
+                Energy: 105,
+                Holy: 105,
+                Ice: 80,
+                Healing: 100,
+              },
+              source: 'tibiawiki',
+              fetchedAtMs: Date.now(),
+            },
+          },
+        }),
+      }),
+    );
+
+    const report: RealHuntReport = {
+      id: 'rep-asura-1',
+      title: 'Session #1',
+      vocation: 'ek',
+      sourceFormat: 'json',
+      sessionStart: '2026-12-19, 10:00:00',
+      sessionEnd: '2026-12-19, 11:00:00',
+      sessionLengthRaw: '01:00h',
+      durationSeconds: 3600,
+      rawXpGain: 4_500_000,
+      xpGain: 6_750_000,
+      xpHourGame: 6_750_000,
+      rawXpHourGame: 4_500_000,
+      loot: 1_200_000,
+      supplies: 350_000,
+      balance: 850_000,
+      damage: 2_500_000,
+      damageHourGame: 2_500_000,
+      healing: 900_000,
+      healingHourGame: 900_000,
+      killedMonsters: [
+        { name: 'Dawnfire Asura', count: 220 },
+        { name: 'Midnight Asura', count: 210 },
+        { name: 'Frost Flower Asura', count: 160 },
+      ],
+      lootedItems: [],
+      createdAtMs: Date.now(),
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[report]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ek' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        userId="uid-hunt-test"
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        onApplyCombatSuggestion={onApplyCombatSuggestion}
+      />,
+    );
+
+    const huntBadge = await screen.findByTestId('selected-hunt-recognition');
+    expect(within(huntBadge).getByText('Asura Mirror')).toBeInTheDocument();
+
+    // Rename hunt locally -> learns alias for this uid
+    await user.click(within(huntBadge).getByRole('button', { name: 'Renomear local de caça' }));
+    const renameInput = within(huntBadge).getByLabelText('Nome do local de caça');
+    await user.clear(renameInput);
+    await user.type(renameInput, 'Mirror PT (RubinOT){Enter}');
+    expect(within(huntBadge).getByText('Mirror PT (RubinOT)')).toBeInTheDocument();
+    expect(window.localStorage.getItem('thl-hunt-aliases-v1:uid-hunt-test')).toContain(
+      'Mirror PT (RubinOT)',
+    );
+
+    // Go to Monsters & Loot tab and create local RTC Caster draft profile
+    await user.click(screen.getByRole('tab', { name: 'Criaturas & Loot' }));
+    const createRtcBtn = await screen.findByRole('button', {
+      name: 'Criar perfil RTC desta hunt',
+    });
+    await user.click(createRtcBtn);
+
+    expect(
+      await screen.findByRole('button', { name: 'Atualizar perfil RTC' }),
+    ).toBeInTheDocument();
+    expect(
+      window.localStorage.getItem('thl-rtc-hunt-profiles-v1:uid-hunt-test'),
+    ).toContain('Mirror PT (RubinOT)');
+
+    await user.click(screen.getByRole('button', { name: 'Aplicar no combate' }));
+    expect(onApplyCombatSuggestion).toHaveBeenCalledTimes(1);
+  });
+});
+
+
 
