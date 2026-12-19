@@ -12,8 +12,16 @@
  * Os valores "por hora" lidos do cliente NÃO devem ser usados como verdade (ADR-04): recalcule
  * pela duração. Eles servem aqui apenas para a validação de consistência.
  */
-import { DAMAGE_ICON_TEMPLATES, TITLE_TEMPLATES, VALUE_GLYPHS } from '@/lib/analyserImageData';
+import {
+  DAMAGE_ICON_TEMPLATES,
+  SKILL_LABEL_TEMPLATES,
+  SKILLS_TITLE_TEMPLATE,
+  type SkillLabelKey,
+  TITLE_TEMPLATES,
+  VALUE_GLYPHS,
+} from '@/lib/analyserImageData';
 import type { AnalyserElementType, AnalyserExtraData } from '@/lib/realReports';
+import type { CharacterCombatStats } from '@/lib/spells';
 
 // ───────────────────────────── tipos públicos ─────────────────────────────
 
@@ -106,6 +114,45 @@ export interface AnalyserCapture {
   ok: boolean;
 }
 
+export type EkMeleeSkillKind = 'club' | 'sword' | 'axe';
+
+export interface SkillsCapture {
+  imageSize: { width: number; height: number };
+  found: boolean;
+  level?: number;
+  experience?: number;
+  xpGainRatePct?: number;
+  storeBoostText?: string;
+  hitPoints?: number;
+  mana?: number;
+  soulPoints?: number;
+  capacity?: number;
+  speed?: number;
+  foodText?: string;
+  staminaText?: string;
+  offlineTrainingText?: string;
+  magic?: number;
+  fist?: number;
+  club?: number;
+  sword?: number;
+  axe?: number;
+  distance?: number;
+  shielding?: number;
+  fishing?: number;
+  damageHealingBonus?: number;
+  attackValue?: number;
+  critChancePct?: number;
+  critExtraDmgPct?: number;
+  defenceValue?: number;
+  armorValue?: number;
+  mantraValue?: number;
+  mitigationPct?: number;
+  bestEkMeleeSkill?: { skill: EkMeleeSkillKind; value: number };
+  fieldsRead: string[];
+  issues: AnalyserIssue[];
+  ok: boolean;
+}
+
 // ───────────────────────────── constantes de layout ─────────────────────────────
 
 /** Largura do painel docado: left = e - PANEL_WIDTH (e = fim da barra de título). */
@@ -185,15 +232,14 @@ const TITLE_KINDS = Object.keys(TITLE_TEMPLATES) as AnalyserPanelKind[];
 const TITLE_WIN_W = TITLE_WIN_LEFT - TITLE_WIN_RIGHT;
 const TITLE_OFFSET_X = PANEL_WIDTH - TITLE_WIN_LEFT; // x0 - left = 10
 
-interface CompiledTitleTemplate {
-  kind: AnalyserPanelKind;
+interface CompiledTitleTemplate<K extends string = AnalyserPanelKind> {
+  kind: K;
   tpl: string[];
   anchor1: [number, number];
   anchor2: [number, number];
 }
 
-const COMPILED_TITLES: CompiledTitleTemplate[] = TITLE_KINDS.map((kind) => {
-  const tpl = TITLE_TEMPLATES[kind];
+function compileTitleTemplate<K extends string>(kind: K, tpl: string[]): CompiledTitleTemplate<K> {
   const pts: Array<[number, number]> = [];
   for (let ty = 0; ty < TITLE_WIN_ROWS; ty++) {
     const row = tpl[ty] ?? '';
@@ -204,7 +250,15 @@ const COMPILED_TITLES: CompiledTitleTemplate[] = TITLE_KINDS.map((kind) => {
   const anchor1 = pts[0] ?? [0, 0];
   const anchor2 = pts[Math.floor((pts.length * 2) / 3)] ?? anchor1;
   return { kind, tpl, anchor1, anchor2 };
-});
+}
+
+const COMPILED_TITLES: Array<CompiledTitleTemplate<AnalyserPanelKind>> = TITLE_KINDS.map((kind) =>
+  compileTitleTemplate(kind, TITLE_TEMPLATES[kind]),
+);
+
+const COMPILED_SKILLS_TITLE: Array<CompiledTitleTemplate<'skills'>> = [
+  compileTitleTemplate('skills', SKILLS_TITLE_TEMPLATE),
+];
 
 function isHeaderBarGray(rd: Reader, x: number, y: number): boolean {
   const p = rd.rgb(x, y);
@@ -230,21 +284,22 @@ function hasExpandPlusButton(rd: Reader, left: number, yb: number): boolean {
   return stemPixels >= 2;
 }
 
-function hasColumnHeaderAt(rd: Reader, left: number, e: number, y: number): boolean {
-  if (y < 0 || y + 1 >= rd.height) return false;
+function hasHeaderRowAt(rd: Reader, left: number, e: number, rowY: number): boolean {
+  if (rowY < 0 || rowY >= rd.height) return false;
   const xStart = Math.max(0, left + 18);
   const xEnd = Math.min(rd.width, e - 4);
   const span = xEnd - xStart;
   if (span < 120) return false;
   const required = Math.min(130, span - 16);
-  for (const rowY of [y, y + 1]) {
-    let cnt = 0;
-    for (let x = xStart; x < xEnd; x++) {
-      if (isHeaderBarGray(rd, x, rowY)) cnt++;
-    }
-    if (cnt < required) return false;
+  let cnt = 0;
+  for (let x = xStart; x < xEnd; x++) {
+    if (isHeaderBarGray(rd, x, rowY)) cnt++;
   }
-  return true;
+  return cnt >= required;
+}
+
+function hasColumnHeaderAt(rd: Reader, left: number, e: number, y: number): boolean {
+  return hasHeaderRowAt(rd, left, e, y) && hasHeaderRowAt(rd, left, e, y + 1);
 }
 
 /**
@@ -273,24 +328,33 @@ function findColumnNextHeaderY(rd: Reader, left: number, e: number, startY: numb
   return limitY;
 }
 
-interface RawTitleHit {
-  kind: AnalyserPanelKind;
+interface RawTitleHit<K extends string = AnalyserPanelKind> {
+  kind: K;
   x0: number;
   y0: number;
   diff: number;
 }
 
-/**
- * Localiza painéis Analyser em qualquer coluna/posição da imagem (esquerda, direita,
- * múltiplas colunas ou flutuantes) e em qualquer ordem vertical, ignorando painéis recolhidos.
- */
-function locatePanels(rd: Reader): PanelRef[] {
-  const { width, height, data } = rd;
-  const hits: RawTitleHit[] = [];
+interface LocatedTitlePanel<K extends string = AnalyserPanelKind> {
+  kind: K;
+  yb: number;
+  e: number;
+  left: number;
+  top: number;
+  bottom: number;
+  collapsed: boolean;
+}
 
-  for (let y0 = 0; y0 <= height - TITLE_WIN_ROWS; y0++) {
+function scanTitlePanels<K extends string>(
+  rd: Reader,
+  templates: Array<CompiledTitleTemplate<K>>,
+): Array<LocatedTitlePanel<K>> {
+  const { width, height, data } = rd;
+  const hits: Array<RawTitleHit<K>> = [];
+
+  for (let y0 = 1; y0 <= height - TITLE_WIN_ROWS; y0++) {
     for (let x0 = TITLE_OFFSET_X; x0 <= width - (PANEL_WIDTH - TITLE_OFFSET_X); x0++) {
-      for (const compiled of COMPILED_TITLES) {
+      for (const compiled of templates) {
         const i1 = ((y0 + compiled.anchor1[1]) * width + (x0 + compiled.anchor1[0])) * 4;
         if (data[i1] !== 144 || data[i1 + 1] !== 144 || data[i1 + 2] !== 144) continue;
         const i2 = ((y0 + compiled.anchor2[1]) * width + (x0 + compiled.anchor2[0])) * 4;
@@ -315,7 +379,7 @@ function locatePanels(rd: Reader): PanelRef[] {
 
   // Deduplica hits vizinhos do mesmo painel mantendo o menor diff.
   hits.sort((a, b) => a.diff - b.diff || a.y0 - b.y0 || a.x0 - b.x0);
-  const uniqueHits: RawTitleHit[] = [];
+  const uniqueHits: Array<RawTitleHit<K>> = [];
   for (const h of hits) {
     const dup = uniqueHits.some(
       (u) => u.kind === h.kind && Math.abs(u.x0 - h.x0) <= 3 && Math.abs(u.y0 - h.y0) <= 3,
@@ -326,30 +390,38 @@ function locatePanels(rd: Reader): PanelRef[] {
   const validHits = uniqueHits.filter((h) => {
     const left = h.x0 - TITLE_OFFSET_X;
     const e = left + PANEL_WIDTH;
-    const yb = h.y0 - 2;
-    return hasColumnHeaderAt(rd, left, e, yb);
+    if (h.y0 === 1) return hasHeaderRowAt(rd, left, e, 0);
+    return hasColumnHeaderAt(rd, left, e, h.y0 - 2);
   });
 
-  const panels: PanelRef[] = [];
+  const panels: Array<LocatedTitlePanel<K>> = [];
   for (const h of validHits) {
     const left = h.x0 - TITLE_OFFSET_X;
     const e = left + PANEL_WIDTH;
-    const yb = h.y0 - 2;
-    const top = yb + 16;
-
-    if (hasExpandPlusButton(rd, left, yb)) continue;
+    const yb = Math.max(0, h.y0 - 2);
+    const top = h.y0 === 1 ? 15 : yb + 16;
+    const collapsed = hasExpandPlusButton(rd, left, yb);
 
     const sameColumnOtherY = validHits
-      .filter((o) => o !== h && Math.abs(o.x0 - h.x0) <= 6 && o.y0 - 2 >= yb + 4)
-      .map((o) => o.y0 - 2);
+      .filter((o) => o !== h && Math.abs(o.x0 - h.x0) <= 6 && Math.max(0, o.y0 - 2) >= yb + 4)
+      .map((o) => Math.max(0, o.y0 - 2));
     const maxBottom = sameColumnOtherY.length ? Math.min(...sameColumnOtherY) : height;
-    const bottom = findColumnNextHeaderY(rd, left, e, Math.max(0, yb + 14), maxBottom);
+    const bottom = collapsed ? top : findColumnNextHeaderY(rd, left, e, Math.max(0, top - 2), maxBottom);
 
-    if (bottom - top <= 6) continue;
-    panels.push({ kind: h.kind, yb, e, left, top, bottom });
+    panels.push({ kind: h.kind, yb, e, left, top, bottom, collapsed });
   }
 
   return panels.sort((a, b) => a.yb - b.yb || a.left - b.left);
+}
+
+/**
+ * Localiza painéis Analyser em qualquer coluna/posição da imagem (esquerda, direita,
+ * múltiplas colunas ou flutuantes) e em qualquer ordem vertical, ignorando painéis recolhidos.
+ */
+function locatePanels(rd: Reader): PanelRef[] {
+  return scanTitlePanels(rd, COMPILED_TITLES)
+    .filter((p) => !p.collapsed && p.bottom - p.top > 6)
+    .map(({ kind, yb, e, left, top, bottom }) => ({ kind, yb, e, left, top, bottom }));
 }
 
 // ───────────────────────────── glifos e números ─────────────────────────────
@@ -1180,6 +1252,421 @@ export function readAnalyserCapture(img: PixelImage): AnalyserCapture {
   issues.push(...validateAnalyserCapture(capture));
   capture.ok = !issues.some((i) => i.severity === 'error');
   return capture;
+}
+
+// ───────────────────────────── painel Skills ─────────────────────────────
+
+const SKILL_LABEL_KEYS = Object.keys(SKILL_LABEL_TEMPLATES) as SkillLabelKey[];
+
+const COMPILED_SKILL_LABELS = SKILL_LABEL_KEYS.map((key) => {
+  const tpl = SKILL_LABEL_TEMPLATES[key];
+  const h = tpl.length;
+  const w = tpl[0]?.length ?? 0;
+  let ones = 0;
+  for (const row of tpl) {
+    for (let i = 0; i < row.length; i++) if (row[i] === '#') ones++;
+  }
+  return { key, tpl, w, h, ones };
+});
+
+function matchSkillLabelInBand(
+  rd: Reader,
+  left: number,
+  band: { a: number; b: number },
+): { key: SkillLabelKey; x0: number; x1: number; diff: number } | null {
+  const xScanEnd = Math.min(rd.width, left + 128);
+  let xStart = -1;
+  for (let x = Math.max(0, left + 8); x < xScanEnd && xStart < 0; x++) {
+    for (let y = band.a; y < band.b; y++) {
+      if (isInk(rd, x, y)) {
+        xStart = x;
+        break;
+      }
+    }
+  }
+  if (xStart < 0 || xStart > left + 26) return null;
+
+  const bandH = band.b - band.a;
+  let best: { key: SkillLabelKey; x0: number; x1: number; diff: number } | null = null;
+  for (const lbl of COMPILED_SKILL_LABELS) {
+    if (lbl.h > bandH + 2 || bandH - lbl.h > 4) continue;
+    if (xStart + lbl.w > rd.width) continue;
+    const maxDy = Math.max(1, Math.min(3, bandH - lbl.h + 1));
+    for (let dy = -1; dy <= maxDy; dy++) {
+      const y0 = band.a + dy;
+      if (y0 < 0 || y0 + lbl.h > rd.height) continue;
+      // Verifica rapidamente a borda esquerda/topo antes de varrer a caixa inteira.
+      let diff = 0;
+      const maxDiff = Math.min(6, Math.max(2, Math.floor(lbl.ones * 0.05)));
+      for (let ty = 0; ty < lbl.h && diff <= maxDiff; ty++) {
+        const row = lbl.tpl[ty] as string;
+        for (let tx = 0; tx < lbl.w; tx++) {
+          const on = isInk(rd, xStart + tx, y0 + ty);
+          if (on !== (row[tx] === '#')) diff++;
+        }
+      }
+      if (diff <= maxDiff && (!best || diff < best.diff || (diff === best.diff && lbl.w > best.x1 - best.x0))) {
+        best = { key: lbl.key, x0: xStart, x1: xStart + lbl.w, diff };
+      }
+    }
+  }
+  return best;
+}
+
+function readSkillRowValue(
+  rd: Reader,
+  panelLeft: number,
+  panelRight: number,
+  labelEndX: number,
+  band: { a: number; b: number },
+): { text: string; unreadable: boolean } {
+  const xStart = labelEndX + 5;
+  const xEnd = panelRight - CONTENT_RIGHT_INSET;
+  if (xStart >= xEnd) return { text: '', unreadable: true };
+
+  const glyphs = segmentGlyphs(rd, xStart, xEnd, band.a, band.b, (x, y) => isInk(rd, x, y));
+  if (glyphs.length === 0) return { text: '', unreadable: true };
+
+  // Agrupa por lacunas horizontais (>= 5 px) para descartar ícones pequenos à direita do valor (ex.: Attack Value, Store Boost).
+  const groups: RawGlyph[][] = [[glyphs[0] as RawGlyph]];
+  for (let i = 1; i < glyphs.length; i++) {
+    const prev = glyphs[i - 1] as RawGlyph;
+    const cur = glyphs[i] as RawGlyph;
+    if (cur.x0 - prev.x1 >= 5) groups.push([cur]);
+    else (groups[groups.length - 1] as RawGlyph[]).push(cur);
+  }
+
+  if (groups.length >= 2) {
+    const lastGroup = groups[groups.length - 1] as RawGlyph[];
+    const firstX = (lastGroup[0] as RawGlyph).x0;
+    const hasUnknown = lastGroup.some((g) => decodeGlyph(g.bits) === null);
+    if (firstX >= panelLeft + 141 && hasUnknown) {
+      groups.pop();
+    }
+  }
+
+  const valueGlyphs = groups[groups.length - 1] ?? [];
+  if (valueGlyphs.length === 0) return { text: '', unreadable: true };
+
+  let text = '';
+  let unreadable = false;
+  for (const g of valueGlyphs) {
+    const ch = decodeGlyph(g.bits);
+    if (ch === null) {
+      unreadable = true;
+      text += '?';
+    } else {
+      text += ch;
+    }
+  }
+  return { text, unreadable };
+}
+
+function parseSkillInteger(text: string): number | null {
+  const m = /^(\d{1,3}(?:,\d{3})+|\d+)$/.exec(text.trim());
+  if (!m) return null;
+  const n = Number((m[1] as string).replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseSkillPercent(text: string): number | null {
+  const m = /^[+-]?(\d+(?:,\d{3})*(?:\.\d+)?)%$/.exec(text.trim());
+  if (!m) return null;
+  const n = Number((m[1] as string).replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseSkillClock(text: string): string | null {
+  const m = /^(\d{1,3}:\d{2})$/.exec(text.trim());
+  return m ? (m[1] as string) : null;
+}
+
+/**
+ * Localiza e lê o container "Skills" em qualquer coluna/posição do print nativo,
+ * identificando cada linha pelo rótulo (suporta scroll parcial e valores coloridos).
+ */
+export function readSkillsCapture(img: PixelImage): SkillsCapture {
+  const rd = makeReader(img);
+  const issues: AnalyserIssue[] = [];
+  const foundPanels = scanTitlePanels(rd, COMPILED_SKILLS_TITLE);
+  const openPanel = foundPanels.find((p) => !p.collapsed && p.bottom - p.top > 6);
+  const capture: SkillsCapture = {
+    imageSize: { width: rd.width, height: rd.height },
+    found: Boolean(openPanel),
+    fieldsRead: [],
+    issues,
+    ok: false,
+  };
+
+  if (!openPanel) {
+    const collapsed = foundPanels.some((p) => p.collapsed);
+    issues.push({
+      code: collapsed ? 'skills.collapsed' : 'skills.none_found',
+      severity: 'error',
+      message: collapsed
+        ? 'O painel Skills foi encontrado recolhido (+). Expanda-o no jogo e capture novamente.'
+        : 'Não encontrei o painel Skills no print. Deixe-o aberto e use uma captura nativa do jogo (PNG sem redimensionar).',
+    });
+    return capture;
+  }
+
+  const bottom = Math.min(openPanel.bottom, rd.height);
+  const bands: Array<{ a: number; b: number }> = [];
+  let cur: { a: number; b: number } | null = null;
+  for (let y = openPanel.top; y < bottom; y++) {
+    let any = false;
+    for (let x = openPanel.left + 8; x < openPanel.e - CONTENT_RIGHT_INSET; x++) {
+      if (isInk(rd, x, y)) {
+        any = true;
+        break;
+      }
+    }
+    if (any) {
+      if (!cur) cur = { a: y, b: y + 1 };
+      else cur.b = y + 1;
+    } else if (cur) {
+      bands.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) bands.push(cur);
+
+  let inCriticalHitSection = false;
+
+  for (const band of bands) {
+    if (band.b - band.a < 5) continue;
+    const match = matchSkillLabelInBand(rd, openPanel.left, band);
+    if (!match) continue;
+
+    if (match.key === 'criticalHitHeader') {
+      inCriticalHitSection = true;
+      continue;
+    }
+
+    const isIndented = match.x0 >= openPanel.left + 15;
+    if (!isIndented) {
+      inCriticalHitSection = false;
+    }
+
+    const raw = readSkillRowValue(rd, openPanel.left, openPanel.e, match.x1, band);
+    if (!raw.text || raw.unreadable) {
+      issues.push({
+        code: 'skills.value_unreadable',
+        severity: 'warn',
+        message: `Não foi possível ler o valor de "${match.key}" ("${raw.text || 'vazio'}").`,
+      });
+      continue;
+    }
+
+    const recordInt = (field: keyof SkillsCapture, label: string) => {
+      const n = parseSkillInteger(raw.text);
+      if (n === null) {
+        issues.push({
+          code: 'skills.value_unreadable',
+          severity: 'warn',
+          message: `Valor inválido em "${label}" ("${raw.text}").`,
+        });
+        return;
+      }
+      (capture[field] as number | undefined) = n;
+      capture.fieldsRead.push(field);
+    };
+
+    const recordPct = (field: keyof SkillsCapture, label: string) => {
+      const n = parseSkillPercent(raw.text);
+      if (n === null) {
+        issues.push({
+          code: 'skills.value_unreadable',
+          severity: 'warn',
+          message: `Percentual inválido em "${label}" ("${raw.text}").`,
+        });
+        return;
+      }
+      (capture[field] as number | undefined) = n;
+      capture.fieldsRead.push(field);
+    };
+
+    const recordClock = (field: keyof SkillsCapture, label: string) => {
+      const t = parseSkillClock(raw.text);
+      if (!t) {
+        issues.push({
+          code: 'skills.value_unreadable',
+          severity: 'warn',
+          message: `Tempo inválido em "${label}" ("${raw.text}").`,
+        });
+        return;
+      }
+      (capture[field] as string | undefined) = t;
+      capture.fieldsRead.push(field);
+    };
+
+    switch (match.key) {
+      case 'level':
+        recordInt('level', 'Level');
+        break;
+      case 'experience':
+        recordInt('experience', 'Experience');
+        break;
+      case 'xpGainRate':
+        recordPct('xpGainRatePct', 'XP Gain Rate');
+        break;
+      case 'storeBoost':
+        recordClock('storeBoostText', 'Store Boost');
+        break;
+      case 'hitPoints':
+        recordInt('hitPoints', 'Hit Points');
+        break;
+      case 'mana':
+        recordInt('mana', 'Mana');
+        break;
+      case 'soulPoints':
+        recordInt('soulPoints', 'Soul Points');
+        break;
+      case 'capacity':
+        recordInt('capacity', 'Capacity');
+        break;
+      case 'speed':
+        recordInt('speed', 'Speed');
+        break;
+      case 'food':
+        recordClock('foodText', 'Food');
+        break;
+      case 'stamina':
+        recordClock('staminaText', 'Stamina');
+        break;
+      case 'offlineTraining':
+        recordClock('offlineTrainingText', 'Offline Training');
+        break;
+      case 'magic':
+        recordInt('magic', 'Magic');
+        break;
+      case 'fist':
+        recordInt('fist', 'Fist');
+        break;
+      case 'club':
+        recordInt('club', 'Club');
+        break;
+      case 'sword':
+        recordInt('sword', 'Sword');
+        break;
+      case 'axe':
+        recordInt('axe', 'Axe');
+        break;
+      case 'distance':
+        recordInt('distance', 'Distance');
+        break;
+      case 'shielding':
+        recordInt('shielding', 'Shielding');
+        break;
+      case 'fishing':
+        recordInt('fishing', 'Fishing');
+        break;
+      case 'damageHealing':
+        recordInt('damageHealingBonus', 'Damage/Healing');
+        break;
+      case 'attackValue':
+        recordInt('attackValue', 'Attack Value');
+        break;
+      case 'critChance':
+        if (inCriticalHitSection) recordPct('critChancePct', 'Critical Hit Chance');
+        break;
+      case 'critExtraDamage':
+        recordPct('critExtraDmgPct', 'Critical Hit Extra Damage');
+        break;
+      case 'defenceValue':
+        recordInt('defenceValue', 'Defence Value');
+        break;
+      case 'armorValue':
+        recordInt('armorValue', 'Armor Value');
+        break;
+      case 'mantraValue':
+        recordInt('mantraValue', 'Mantra Value');
+        break;
+      case 'mitigation':
+        recordPct('mitigationPct', 'Mitigation');
+        break;
+    }
+  }
+
+  const ekCandidates: Array<{ skill: EkMeleeSkillKind; value: number }> = [];
+  if (capture.sword !== undefined) ekCandidates.push({ skill: 'sword', value: capture.sword });
+  if (capture.axe !== undefined) ekCandidates.push({ skill: 'axe', value: capture.axe });
+  if (capture.club !== undefined) ekCandidates.push({ skill: 'club', value: capture.club });
+  if (ekCandidates.length > 0) {
+    ekCandidates.sort((a, b) => b.value - a.value);
+    capture.bestEkMeleeSkill = ekCandidates[0];
+  }
+
+  if (capture.fieldsRead.length === 0) {
+    issues.push({
+      code: 'skills.no_readable_rows',
+      severity: 'error',
+      message: 'O painel Skills foi localizado, mas nenhuma linha visível pôde ser lida.',
+    });
+  }
+
+  capture.ok = !issues.some((i) => i.severity === 'error');
+  return capture;
+}
+
+export interface SkillsCombatApplyResult {
+  next: CharacterCombatStats;
+  appliedFields: Array<'level' | 'magicLevel' | 'meleeSkill' | 'distanceSkill' | 'critChancePct' | 'critExtraDmgPct'>;
+  ekMeleeSource?: EkMeleeSkillKind;
+}
+
+/**
+ * Aplica com segurança os valores lidos do painel Skills sobre `CharacterCombatStats`.
+ * - EK usa o maior entre Sword / Axe / Club para `meleeSkill`.
+ * - EM usa `fist` para `meleeSkill`.
+ * - Nunca sobrescreve `weaponAttack` com `attackValue` nem `monsterMitigationPct` com `mitigationPct`.
+ */
+export function applySkillsToCombatStats(
+  skills: SkillsCapture,
+  current: CharacterCombatStats,
+): SkillsCombatApplyResult {
+  const next: CharacterCombatStats = { ...current };
+  const appliedFields: SkillsCombatApplyResult['appliedFields'] = [];
+  let ekMeleeSource: EkMeleeSkillKind | undefined;
+
+  if (skills.level !== undefined) {
+    next.level = Math.max(1, Math.round(skills.level));
+    appliedFields.push('level');
+  }
+  if (skills.magic !== undefined) {
+    next.magicLevel = Math.max(0, Math.round(skills.magic));
+    appliedFields.push('magicLevel');
+  }
+  if (current.vocation === 'em') {
+    if (skills.fist !== undefined) {
+      next.meleeSkill = Math.max(10, Math.round(skills.fist));
+      appliedFields.push('meleeSkill');
+    }
+  } else if (current.vocation === 'ek') {
+    if (skills.bestEkMeleeSkill) {
+      next.meleeSkill = Math.max(10, Math.round(skills.bestEkMeleeSkill.value));
+      ekMeleeSource = skills.bestEkMeleeSkill.skill;
+      appliedFields.push('meleeSkill');
+    }
+  } else if (skills.bestEkMeleeSkill) {
+    next.meleeSkill = Math.max(10, Math.round(skills.bestEkMeleeSkill.value));
+  }
+  if (skills.distance !== undefined) {
+    next.distanceSkill = Math.max(10, Math.round(skills.distance));
+    if (current.vocation === 'rp') {
+      appliedFields.push('distanceSkill');
+    }
+  }
+  if (skills.critChancePct !== undefined) {
+    next.critChancePct = Math.min(100, Math.max(0, skills.critChancePct));
+    appliedFields.push('critChancePct');
+  }
+  if (skills.critExtraDmgPct !== undefined) {
+    next.critExtraDmgPct = Math.max(0, skills.critExtraDmgPct);
+    appliedFields.push('critExtraDmgPct');
+  }
+
+  return { next, appliedFields, ekMeleeSource };
 }
 
 // ───────────────────────────── integração com o relatório ─────────────────────────────

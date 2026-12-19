@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,7 +6,7 @@ import { SpellDamageCalculator } from '@/components/SpellDamageCalculator';
 import { characterFromCombatStats } from '@/lib/characters';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { DEFAULT_POTIONS } from '@/lib/potions';
-import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
+import { type CharacterCombatStats, DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
 
 describe('SpellDamageCalculator', () => {
@@ -111,4 +112,73 @@ describe('SpellDamageCalculator', () => {
     await user.click(screen.getAllByRole('button', { name: 'Corrigir ordem' })[0]);
     expect(screen.queryByText(/Alerta de conflito:/i)).not.toBeInTheDocument();
   });
+
+  it('allows smooth editing of Melee Skill, Server Scale, and Mitigation without jumping on keystrokes', async () => {
+    const user = userEvent.setup();
+    const activeChar = characterFromCombatStats(
+      { ...DEFAULT_COMBAT_STATS, vocation: 'ek', meleeSkill: 102, serverMultiplierPct: 100 },
+      'rubinot',
+      1,
+      'EK Main',
+    );
+
+    function StatefulCalculator() {
+      const [stats, setStats] = useState<CharacterCombatStats>({
+        ...DEFAULT_COMBAT_STATS,
+        vocation: 'ek',
+        meleeSkill: 102,
+        monsterMitigationPct: 0.88,
+        serverMultiplierPct: 100,
+      });
+
+      return (
+        <SpellDamageCalculator
+          potions={DEFAULT_POTIONS}
+          stats={stats}
+          serverPreset="rubinot"
+          onChangeStats={setStats}
+          onResetStats={vi.fn()}
+          isSignedIn={true}
+          plan={PLAN_LIMITS.pro}
+          characters={[activeChar]}
+          activeCharacterSlot={activeChar.slotId}
+          currentCharacterPreview={activeChar}
+          onSelectCharacter={vi.fn()}
+          onRequestNewCharacter={vi.fn()}
+          onRequestEditCharacter={vi.fn()}
+          onRequestDeleteCharacter={vi.fn()}
+          onOpenPlans={vi.fn()}
+          simulations={[]}
+          onSaveSimulation={vi.fn().mockResolvedValue(undefined)}
+          onDeleteSimulation={vi.fn().mockResolvedValue(undefined)}
+          onRequireAuth={vi.fn()}
+        />
+      );
+    }
+
+    renderWithI18n(<StatefulCalculator />);
+
+    const meleeInput = document.getElementById('d-attr-melee') as HTMLInputElement;
+    expect(meleeInput.value).toBe('102');
+    await user.clear(meleeInput);
+    expect(meleeInput.value).toBe('');
+    await user.type(meleeInput, '8');
+    expect(meleeInput.value).toBe('8');
+    await user.type(meleeInput, '5');
+    expect(meleeInput.value).toBe('85');
+
+    const srvInput = document.getElementById('d-attr-srv') as HTMLInputElement;
+    await user.clear(srvInput);
+    expect(srvInput.value).toBe('');
+    await user.type(srvInput, '150');
+    expect(srvInput.value).toBe('150');
+
+    const mitInput = document.getElementById('d-attr-mit') as HTMLInputElement;
+    await user.clear(mitInput);
+    await user.type(mitInput, '1,25');
+    expect(mitInput.value).toBe('1,25');
+    await user.tab();
+    expect(mitInput.value).toBe('1.25');
+  });
 });
+

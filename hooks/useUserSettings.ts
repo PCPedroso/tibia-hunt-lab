@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useOptionalAuth } from '@/lib/firebase/auth-context';
 import {
   USER_SETTINGS_STORAGE_EVENT,
-  USER_SETTINGS_STORAGE_KEY,
   type UserSettings,
+  getUserSettingsStorageKey,
   parseUserSettings,
   resetUserSettingsInStorage,
   updateUserSettingsInStorage,
@@ -19,19 +20,23 @@ function subscribeUserSettings(onStoreChange: () => void): () => void {
   };
 }
 
-function getClientSnapshot(): string | null {
-  try {
-    return window.localStorage.getItem(USER_SETTINGS_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
 function getServerSnapshot(): string | null {
   return null;
 }
 
 export function useUserSettings() {
+  const authCtx = useOptionalAuth();
+  const uid = authCtx?.user?.uid ?? null;
+  const storageKey = getUserSettingsStorageKey(uid);
+
+  const getClientSnapshot = useCallback(() => {
+    try {
+      return window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  }, [storageKey]);
+
   const raw = useSyncExternalStore(
     subscribeUserSettings,
     getClientSnapshot,
@@ -40,15 +45,19 @@ export function useUserSettings() {
 
   const settings = useMemo<UserSettings>(() => parseUserSettings(raw), [raw]);
 
-  const updateSettings = useCallback((patch: Partial<UserSettings>) => {
-    return updateUserSettingsInStorage(patch);
-  }, []);
+  const updateSettings = useCallback(
+    (patch: Partial<UserSettings>) => {
+      return updateUserSettingsInStorage(patch, uid);
+    },
+    [uid],
+  );
 
   const resetSettings = useCallback(() => {
-    return resetUserSettingsInStorage();
-  }, []);
+    return resetUserSettingsInStorage(uid);
+  }, [uid]);
 
   return {
+    uid,
     settings,
     updateSettings,
     resetSettings,
