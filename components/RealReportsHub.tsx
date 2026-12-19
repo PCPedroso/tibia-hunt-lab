@@ -45,7 +45,14 @@ import {
   type ImportTourStep,
 } from '@/components/ImportReportTour';
 import { ReportsChartComparisonPanel } from '@/components/ReportsChartComparisonPanel';
+import { ReportCharacterPickerModal } from '@/components/ReportCharacterPickerModal';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
+import type { SkillsCapture } from '@/lib/analyserImage';
+import type { CharacterProfile } from '@/lib/characters';
+import {
+  evaluateSkillsUpdate,
+  type SkillsProfileSnapshot,
+} from '@/lib/skillsAnomaly';
 import { useI18n } from '@/lib/i18n/context';
 import {
   type PotionItem,
@@ -122,6 +129,12 @@ interface RealReportsHubProps {
     rec: HuntRotationRecommendation,
     report: RealHuntReport,
   ) => void;
+  characters?: CharacterProfile[];
+  activeCharacterSlotId?: string;
+  onUpdateCharacterSkills?: (
+    slotId: string | null,
+    capture: SkillsCapture,
+  ) => Promise<void> | void;
 }
 
 type DetailTab = 'overview' | 'supplies' | 'monsters' | 'compare';
@@ -249,6 +262,9 @@ export function RealReportsHub({
   onDeleteReport,
   onApplyToHunt,
   onApplyCombatSuggestion,
+  characters = [],
+  activeCharacterSlotId,
+  onUpdateCharacterSkills,
 }: RealReportsHubProps) {
   const { locale, dict, formatMsg } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -322,6 +338,13 @@ export function RealReportsHub({
     mode: 'create',
     targetReport: null,
   });
+  const [selectedCharacterSlotId, setSelectedCharacterSlotId] = useState<
+    string | null
+  >(null);
+  const [charPickerState, setCharPickerState] = useState<{
+    isOpen: boolean;
+    returnToImport: boolean;
+  }>({ isOpen: false, returnToImport: false });
 
   const sortedReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -613,6 +636,11 @@ export function RealReportsHub({
   }, [bestiarySummary, combatStats, potions, serverPreset, activeCombatPayload]);
 
   const openImportModal = () => {
+    if (characters.length > 1) {
+      setCharPickerState({ isOpen: true, returnToImport: false });
+      return;
+    }
+    setSelectedCharacterSlotId(characters[0]?.slotId ?? null);
     setModalState({
       isOpen: true,
       mode: 'create',
@@ -3192,6 +3220,23 @@ export function RealReportsHub({
           key={`${modalState.mode}-${modalState.targetReport?.id ?? 'new'}`}
           mode={modalState.mode}
           targetReport={modalState.targetReport}
+          targetCharacter={
+            modalState.mode === 'create'
+              ? (characters.find((c) => c.slotId === selectedCharacterSlotId) ??
+                  characters.find((c) => c.slotId === activeCharacterSlotId) ??
+                  characters[0] ??
+                  null)
+              : (characters.find(
+                  (c) => c.slotId === modalState.targetReport?.characterSlotId,
+                ) ??
+                  characters.find((c) => c.slotId === activeCharacterSlotId) ??
+                  characters[0] ??
+                  null)
+          }
+          canSwitchCharacter={characters.length > 1}
+          onRequestSwitchCharacter={() =>
+            setCharPickerState({ isOpen: true, returnToImport: true })
+          }
           defaultVocation={combatStats.vocation}
           potions={potions}
           combatStats={combatStats}
@@ -3200,14 +3245,15 @@ export function RealReportsHub({
           overflowKind={modalState.mode === 'create' ? overflowKind : null}
           savedReportsCount={savedReportsCount}
           maxReportsAllowed={maxReportsAllowed}
-          onClose={() =>
+          onClose={() => {
+            setCharPickerState({ isOpen: false, returnToImport: false });
             setModalState({
               isOpen: false,
               mode: 'create',
               targetReport: null,
-            })
-          }
-          onSave={(savedReport) => {
+            });
+          }}
+          onSave={(savedReport, skillsUpdate) => {
             if (modalState.mode === 'edit-extra') {
               onUpdateReport(savedReport);
             } else {
@@ -3215,11 +3261,44 @@ export function RealReportsHub({
               setSelectedId(savedReport.id);
               setActiveTab('overview');
             }
+            if (skillsUpdate && onUpdateCharacterSkills) {
+              void onUpdateCharacterSkills(
+                skillsUpdate.slotId,
+                skillsUpdate.capture,
+              );
+            }
+            setCharPickerState({ isOpen: false, returnToImport: false });
             setModalState({
               isOpen: false,
               mode: 'create',
               targetReport: null,
             });
+          }}
+        />
+      )}
+
+      {/* Character Picker Modal (before import when >1 char, or switch from critical alert) */}
+      {charPickerState.isOpen && characters.length > 1 && (
+        <ReportCharacterPickerModal
+          characters={characters}
+          activeCharacterSlotId={activeCharacterSlotId}
+          initialSelectedSlotId={
+            selectedCharacterSlotId ?? activeCharacterSlotId
+          }
+          onClose={() =>
+            setCharPickerState({ isOpen: false, returnToImport: false })
+          }
+          onSelect={(chosen) => {
+            setSelectedCharacterSlotId(chosen.slotId);
+            const returning = charPickerState.returnToImport;
+            setCharPickerState({ isOpen: false, returnToImport: false });
+            if (!returning) {
+              setModalState({
+                isOpen: true,
+                mode: 'create',
+                targetReport: null,
+              });
+            }
           }}
         />
       )}
@@ -3645,6 +3724,9 @@ function ReportsSideBySidePanel({
 interface ImportReportModalProps {
   mode: 'create' | 'edit-extra';
   targetReport: RealHuntReport | null;
+  targetCharacter: CharacterProfile | null;
+  canSwitchCharacter: boolean;
+  onRequestSwitchCharacter: () => void;
   defaultVocation: VocationId;
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
@@ -3654,12 +3736,18 @@ interface ImportReportModalProps {
   savedReportsCount: number;
   maxReportsAllowed: number;
   onClose: () => void;
-  onSave: (report: RealHuntReport) => void;
+  onSave: (
+    report: RealHuntReport,
+    skillsUpdate?: { slotId: string | null; capture: SkillsCapture },
+  ) => void;
 }
 
 function ImportReportModal({
   mode,
   targetReport,
+  targetCharacter,
+  canSwitchCharacter,
+  onRequestSwitchCharacter,
   defaultVocation,
   potions,
   combatStats,
@@ -3672,18 +3760,122 @@ function ImportReportModal({
   onSave,
 }: ImportReportModalProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const initialVocation =
+    targetReport?.vocation ?? targetCharacter?.vocation ?? defaultVocation;
   const [rawHuntInput, setRawHuntInput] = useState('');
   const [customTitle, setCustomTitle] = useState(targetReport?.title ?? '');
-  const [vocation, setVocation] = useState<VocationId>(
-    targetReport?.vocation ?? defaultVocation,
+  const currentTargetSlotId = targetCharacter?.slotId ?? null;
+  const pickPreferredSimId = useCallback(
+    (char: CharacterProfile | null, voc: VocationId) => {
+      if (char) {
+        const bySlot = combatSims.find((s) => s.characterSlotId === char.slotId);
+        if (bySlot) return bySlot.simId;
+      }
+      const sameVoc = combatSims.find(
+        (s) => s.payload.characterSnapshot?.vocation === voc,
+      );
+      return sameVoc?.simId ?? combatSims[0]?.simId ?? 'active';
+    },
+    [combatSims],
   );
-  const [selectedCompSource, setSelectedCompSource] = useState<string>(() => {
-    if (targetReport?.linkedCombatSimId) return targetReport.linkedCombatSimId;
-    const sameVoc = combatSims.find(
-      (s) => s.payload.characterSnapshot?.vocation === defaultVocation,
-    );
-    return sameVoc?.simId ?? combatSims[0]?.simId ?? 'active';
-  });
+  const [vocationOverride, setVocationOverride] = useState<{
+    slotId: string | null;
+    value: VocationId;
+  } | null>(null);
+  const vocation: VocationId =
+    vocationOverride && vocationOverride.slotId === currentTargetSlotId
+      ? vocationOverride.value
+      : (targetCharacter?.vocation ?? initialVocation);
+  const setVocation = useCallback(
+    (value: VocationId) =>
+      setVocationOverride({ slotId: currentTargetSlotId, value }),
+    [currentTargetSlotId],
+  );
+  const [compSourceOverride, setCompSourceOverride] = useState<{
+    slotId: string | null;
+    value: string;
+  } | null>(() =>
+    targetReport?.linkedCombatSimId
+      ? { slotId: currentTargetSlotId, value: targetReport.linkedCombatSimId }
+      : null,
+  );
+  const selectedCompSource: string =
+    compSourceOverride && compSourceOverride.slotId === currentTargetSlotId
+      ? compSourceOverride.value
+      : (targetReport?.linkedCombatSimId ??
+          pickPreferredSimId(targetCharacter, vocation));
+  const setSelectedCompSource = useCallback(
+    (value: string) =>
+      setCompSourceOverride({ slotId: currentTargetSlotId, value }),
+    [currentTargetSlotId],
+  );
+  const [pendingSkills, setPendingSkills] = useState<{
+    capture: SkillsCapture | null;
+    fileName?: string;
+    seq: number;
+  }>({ capture: null, seq: 0 });
+  const skillsProfileSnapshot: SkillsProfileSnapshot = useMemo(
+    () =>
+      targetCharacter
+        ? {
+            name: targetCharacter.name,
+            vocation: targetCharacter.vocation,
+            level: targetCharacter.level,
+            magicLevel: targetCharacter.magicLevel,
+            meleeSkill: targetCharacter.meleeSkill,
+            distanceSkill: targetCharacter.distanceSkill,
+            critChancePct: targetCharacter.critChancePct,
+            critExtraDmgPct: targetCharacter.critExtraDmgPct,
+          }
+        : {
+            name: '',
+            vocation: combatStats.vocation,
+            level: combatStats.level,
+            magicLevel: combatStats.magicLevel,
+            meleeSkill: combatStats.meleeSkill,
+            distanceSkill: combatStats.distanceSkill,
+            critChancePct: combatStats.critChancePct,
+            critExtraDmgPct: combatStats.critExtraDmgPct,
+          },
+    [targetCharacter, combatStats],
+  );
+  const skillsEvaluation = useMemo(() => {
+    if (!pendingSkills.capture || !pendingSkills.capture.ok) return null;
+    return evaluateSkillsUpdate({
+      current: skillsProfileSnapshot,
+      capture: pendingSkills.capture,
+      serverPreset: targetCharacter?.serverPreset ?? serverPreset,
+      serverMultiplierPct:
+        targetCharacter?.serverMultiplierPct ?? combatStats.serverMultiplierPct,
+      fileName: pendingSkills.fileName,
+    });
+  }, [
+    pendingSkills,
+    skillsProfileSnapshot,
+    targetCharacter,
+    serverPreset,
+    combatStats.serverMultiplierPct,
+  ]);
+  const handleSkillsRead = useCallback(
+    (capture: SkillsCapture | null, fileName?: string) => {
+      setPendingSkills((prev) => ({ capture, fileName, seq: prev.seq + 1 }));
+    },
+    [],
+  );
+  const applySkillsEvalKey = `${currentTargetSlotId ?? 'none'}:${pendingSkills.seq}:${skillsEvaluation?.severity ?? 'none'}:${skillsEvaluation?.defaultApplyChecked ? 1 : 0}`;
+  const [applySkillsOverride, setApplySkillsOverride] = useState<{
+    key: string;
+    checked: boolean;
+  } | null>(null);
+  const applySkillsChecked =
+    applySkillsOverride && applySkillsOverride.key === applySkillsEvalKey
+      ? applySkillsOverride.checked
+      : Boolean(skillsEvaluation?.defaultApplyChecked);
+  const setApplySkillsChecked = useCallback(
+    (checked: boolean) =>
+      setApplySkillsOverride({ key: applySkillsEvalKey, checked }),
+    [applySkillsEvalKey],
+  );
   const [huntError, setHuntError] = useState<string | null>(null);
   const [parsedBaseReport, setParsedBaseReport] = useState<RealHuntReport | null>(
     targetReport,
@@ -3865,26 +4057,48 @@ function ImportReportModal({
         }
       : undefined;
 
+    const skillsUpdate =
+      applySkillsChecked &&
+      skillsEvaluation?.hasChanges &&
+      pendingSkills.capture?.ok
+        ? {
+            slotId: targetCharacter?.slotId ?? null,
+            capture: pendingSkills.capture,
+          }
+        : undefined;
+
     if (mode === 'edit-extra') {
-      onSave({
-        ...parsedBaseReport,
-        title: customTitle.trim() || parsedBaseReport.title,
-        vocation,
-        analyserExtra: cleanExtra,
-      });
+      onSave(
+        {
+          ...parsedBaseReport,
+          title: customTitle.trim() || parsedBaseReport.title,
+          vocation,
+          characterSlotId:
+            parsedBaseReport.characterSlotId ?? targetCharacter?.slotId,
+          characterName:
+            parsedBaseReport.characterName ?? targetCharacter?.name,
+          analyserExtra: cleanExtra,
+        },
+        skillsUpdate,
+      );
       return;
     }
 
-    onSave({
-      ...parsedBaseReport,
-      title: customTitle.trim() || parsedBaseReport.title,
-      vocation,
-      analyserExtra: cleanExtra,
-      linkedCombatSimId: selectedCombatSimObj?.simId,
-      linkedCombatSnapshot: selectedCompPayload,
-      linkedCombatTitle: selectedCompTitle,
-      linkedCombatChanged: false,
-    });
+    onSave(
+      {
+        ...parsedBaseReport,
+        title: customTitle.trim() || parsedBaseReport.title,
+        vocation,
+        characterSlotId: targetCharacter?.slotId,
+        characterName: targetCharacter?.name,
+        analyserExtra: cleanExtra,
+        linkedCombatSimId: selectedCombatSimObj?.simId,
+        linkedCombatSnapshot: selectedCompPayload,
+        linkedCombatTitle: selectedCompTitle,
+        linkedCombatChanged: false,
+      },
+      skillsUpdate,
+    );
   };
 
   return (
@@ -3937,6 +4151,33 @@ function ImportReportModal({
           ref={modalBodyRef}
           className="p-5 overflow-y-auto flex flex-col gap-6"
         >
+          {targetCharacter && (
+            <div className="rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <span className="text-[var(--thl-text-muted)]">
+                  {dict.reports.charPickerTargetLabel}:{' '}
+                </span>
+                <span className="font-semibold text-[var(--thl-text)]">
+                  {targetCharacter.name}
+                </span>
+                <span className="font-mono tabular-nums text-[var(--thl-text-muted)]">
+                  {' '}
+                  · {VOCATION_META[targetCharacter.vocation].short} · Lv{' '}
+                  {formatNumber(targetCharacter.level, 0, locale)}
+                </span>
+              </div>
+              {canSwitchCharacter && (
+                <button
+                  type="button"
+                  onClick={onRequestSwitchCharacter}
+                  className="min-h-[34px] px-3 rounded-lg border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-accent)] hover:border-[var(--thl-accent)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {dict.reports.charPickerSwitchBtn}
+                </button>
+              )}
+            </div>
+          )}
+
           {mode === 'create' && overflowKind && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -4002,6 +4243,15 @@ function ImportReportModal({
                 </label>
               </div>
 
+              {/* Default folder & explicit override for Hunting_Session */}
+              <ImportFolderBar
+                kind="huntSession"
+                onSelectFile={(file) => {
+                  void file.text().then((text) => tryParseHuntText(text));
+                }}
+              />
+
+              {/* Dropzone */}
               <div
                 data-tour-id="import-hunt-source"
                 className="flex flex-col gap-3"
@@ -4190,6 +4440,12 @@ function ImportReportModal({
                 onApply={handleApplyPrintExtra}
                 knownItemNames={knownSupplyNames}
                 isPriced={isSupplyPriced}
+                onSkillsRead={handleSkillsRead}
+                skillsEvaluation={skillsEvaluation}
+                applySkillsChecked={applySkillsChecked}
+                onToggleApplySkills={setApplySkillsChecked}
+                canSwitchCharacter={canSwitchCharacter}
+                onSwitchCharacter={onRequestSwitchCharacter}
                 baseReport={
                   parsedBaseReport
                     ? {
@@ -4217,6 +4473,48 @@ function ImportReportModal({
                     />
                     <span>{dict.reports.ocrSuccessNotice}</span>
                   </p>
+                )}
+                {pendingSkills.capture?.ok && skillsEvaluation?.hasChanges && (
+                  <div
+                    className={`rounded-lg border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      skillsEvaluation.severity === 'critical'
+                        ? 'border-rose-500/50 bg-rose-500/10'
+                        : skillsEvaluation.severity === 'warn'
+                          ? 'border-amber-500/45 bg-amber-500/10'
+                          : 'border-[var(--thl-border)] bg-[var(--thl-bg)]'
+                    }`}
+                  >
+                    <label className="flex items-center gap-2 min-h-[34px] cursor-pointer text-[var(--thl-text)]">
+                      <input
+                        type="checkbox"
+                        checked={applySkillsChecked}
+                        onChange={(e) => setApplySkillsChecked(e.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-[var(--thl-accent)]"
+                      />
+                      <span>
+                        {dict.reports.printSkillsApplyToggle} (
+                        <span className="font-mono tabular-nums">
+                          {skillsEvaluation.diffs
+                            .map(
+                              (d) =>
+                                `${dict.reports.printSkillsFieldLabels[d.field]} ${d.from}→${d.to}`,
+                            )
+                            .join(' · ')}
+                        </span>
+                        )
+                      </span>
+                    </label>
+                    {skillsEvaluation.severity === 'critical' &&
+                      canSwitchCharacter && (
+                        <button
+                          type="button"
+                          onClick={onRequestSwitchCharacter}
+                          className="min-h-[34px] px-3 rounded-lg border border-rose-400/60 bg-rose-500/15 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {dict.reports.charPickerSwitchBtn}
+                        </button>
+                      )}
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">

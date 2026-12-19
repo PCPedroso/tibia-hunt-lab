@@ -177,4 +177,37 @@ describe('AnalyserImageImport', () => {
     await user.type(screen.getByLabelText('Nome do item 2'), 'Xyz Potion');
     expect(screen.getByText('Sem preço conhecido: você define o preço depois, na aba Supplies.')).toBeInTheDocument();
   });
+
+  it('lê opcionalmente o painel Skills do mesmo PNG e aciona onSkillsRead sem quebrar prints sem Skills', async () => {
+    const user = userEvent.setup();
+    const onSkillsRead = vi.fn();
+    renderWithI18n(
+      <AnalyserImageImport
+        onApply={vi.fn()}
+        decodeImage={decodeImage}
+        storage={memoryStorage()}
+        onSkillsRead={onSkillsRead}
+      />,
+    );
+
+    await user.upload(screen.getByTestId('analyser-print-input'), pngFile('koreno-skills-left.png'));
+    expect(await screen.findByText('Painel Skills detectado no print')).toBeInTheDocument();
+    expect(onSkillsRead).toHaveBeenCalledTimes(1);
+    const [skillsCapture, skillsFileName] = onSkillsRead.mock.calls[0];
+    expect(skillsFileName).toBe('koreno-skills-left.png');
+    expect(skillsCapture).toMatchObject({
+      found: true,
+      ok: true,
+      level: 20,
+      magic: 24,
+      fist: 34,
+    });
+
+    await user.upload(screen.getByTestId('analyser-print-input'), pngFile('osordep-168-left.png'));
+    await waitFor(() => {
+      expect(onSkillsRead).toHaveBeenCalledTimes(2);
+    });
+    expect(onSkillsRead.mock.calls[1]).toEqual([null, 'osordep-168-left.png']);
+    expect(screen.queryByText('Painel Skills detectado no print')).not.toBeInTheDocument();
+  });
 });

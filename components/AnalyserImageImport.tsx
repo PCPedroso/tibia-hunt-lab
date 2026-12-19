@@ -18,6 +18,7 @@ import {
   inspectPngFingerprint,
   parseNativeCaptureFilename,
   readAnalyserCapture,
+  readSkillsCapture,
   SPRITE_SIZE,
   type AnalyserCapture,
   type AnalyserIssue,
@@ -25,8 +26,10 @@ import {
   type BaseReportTotals,
   type NativeCaptureName,
   type PixelImage,
+  type SkillsCapture,
   type SpriteImage,
 } from '@/lib/analyserImage';
+import type { SkillsEvaluationResult } from '@/lib/skillsAnomaly';
 import { decodePrintBlob, hasPngSignature, PrintDecodeError } from '@/lib/analyserImageDecode';
 import { useI18n } from '@/lib/i18n/context';
 import type { AnalyserExtraData } from '@/lib/realReports';
@@ -55,10 +58,21 @@ export interface AnalyserImageImportProps {
   knownItemNames?: string[];
   /** Diz se o app sabe o preço do item com esse nome (para avisar antes de salvar). */
   isPriced?: (name: string) => boolean;
+  /** Callback opcional acionado quando o mesmo PNG é lido para o painel Skills. */
+  onSkillsRead?: (capture: SkillsCapture | null, fileName?: string) => void;
+  /** Resultado da avaliação de anomalias calculado pelo componente pai. */
+  skillsEvaluation?: SkillsEvaluationResult | null;
+  /** Estado controlado do toggle "Atualizar Skills do personagem ao salvar". */
+  applySkillsChecked?: boolean;
+  onToggleApplySkills?: (checked: boolean) => void;
+  /** Permite trocar o personagem alvo direto a partir de um alerta crítico. */
+  canSwitchCharacter?: boolean;
+  onSwitchCharacter?: () => void;
 }
 
 interface ReadResult {
   capture: AnalyserCapture;
+  skills: SkillsCapture | null;
   nativeName: NativeCaptureName | null;
   /** null = desconhecido (imagem colada: o navegador recodifica o arquivo). */
   nativeStructure: boolean | null;
@@ -126,6 +140,12 @@ export function AnalyserImageImport({
   baseReport,
   knownItemNames,
   isPriced,
+  onSkillsRead,
+  skillsEvaluation,
+  applySkillsChecked,
+  onToggleApplySkills,
+  canSwitchCharacter,
+  onSwitchCharacter,
 }: AnalyserImageImportProps) {
   const { locale, dict, formatMsg } = useI18n();
   const d = dict.reports;
@@ -154,22 +174,31 @@ export function AnalyserImageImport({
         }
         const pixels = await (decodeImage ?? decodePrintBlob)(blob);
         const capture = readAnalyserCapture(pixels);
+        let skills: SkillsCapture | null = null;
+        try {
+          const readSkills = readSkillsCapture(pixels);
+          skills = readSkills.found ? readSkills : null;
+        } catch {
+          skills = null;
+        }
         const entries = loadSupplyDictionary(storage);
         dictionaryRef.current = entries;
         const matches = (capture.supply?.items ?? []).map((item) => matchSupplyIcon(entries, item.sprite));
         if (token !== readToken.current) return;
-        setResult({ capture, nativeName, nativeStructure, matches });
+        setResult({ capture, skills, nativeName, nativeStructure, matches });
         setItemNames(matches.map((m) => m.name ?? ''));
         setStatus('done');
+        onSkillsRead?.(skills, fileName);
       } catch (err) {
         if (token !== readToken.current) return;
         setStatus('idle');
+        onSkillsRead?.(null, fileName);
         if (err instanceof PrintDecodeError && err.code === 'not_png') setError(d.printErrNotPng);
         else if (err instanceof PrintDecodeError && err.code === 'too_large') setError(d.printErrTooLarge);
         else setError(`${d.ocrErrorPrefix}${err instanceof Error ? err.message : ''}`.trim());
       }
     },
-    [decodeImage, storage, d.printErrNotPng, d.printErrTooLarge, d.ocrErrorPrefix],
+    [decodeImage, storage, d.printErrNotPng, d.printErrTooLarge, d.ocrErrorPrefix, onSkillsRead],
   );
 
   // Ctrl+V em qualquer lugar do modal com uma imagem copiada.
@@ -422,6 +451,134 @@ export function AnalyserImageImport({
                   );
                 })}
               </ul>
+            </div>
+          )}
+
+          {result.skills && (
+            <div
+              className={`rounded-lg border p-3 flex flex-col gap-2 text-xs ${
+                skillsEvaluation?.severity === 'critical'
+                  ? 'border-rose-500/50 bg-rose-500/10'
+                  : skillsEvaluation?.severity === 'warn'
+                    ? 'border-amber-500/45 bg-amber-500/10'
+                    : 'border-[var(--thl-border)] bg-[var(--thl-bg)]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--thl-text)]">
+                  {d.printSkillsDetectedTitle}
+                </span>
+                {skillsEvaluation?.severity === 'critical' && (
+                  <span className="text-[11px] font-semibold text-rose-300">
+                    {d.printSkillsSeverityCriticalTitle}
+                  </span>
+                )}
+                {skillsEvaluation?.severity === 'warn' && (
+                  <span className="text-[11px] font-semibold text-amber-300">
+                    {d.printSkillsSeverityWarnTitle}
+                  </span>
+                )}
+                {skillsEvaluation?.severity === 'info' && (
+                  <span className="text-[11px] font-medium text-emerald-300">
+                    {d.printSkillsSeverityInfoTitle}
+                  </span>
+                )}
+              </div>
+
+              {!result.skills.ok ? (
+                <p className="flex items-start gap-1.5 text-amber-300">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{d.printSkillsCollapsedWarn}</span>
+                </p>
+              ) : skillsEvaluation ? (
+                <>
+                  {!skillsEvaluation.hasChanges ? (
+                    <p className="flex items-center gap-1.5 text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{d.printSkillsNoChanges}</span>
+                    </p>
+                  ) : (
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                      {skillsEvaluation.diffs.map((diff) => {
+                        const label = d.printSkillsFieldLabels[diff.field];
+                        const suffix =
+                          diff.field === 'critChancePct' || diff.field === 'critExtraDmgPct'
+                            ? '%'
+                            : '';
+                        return (
+                          <div
+                            key={diff.field}
+                            className="flex items-baseline justify-between gap-2"
+                          >
+                            <dt className="text-[var(--thl-text-muted)]">
+                              {label}
+                              {diff.sourceSkill ? ` (${diff.sourceSkill})` : ''}
+                            </dt>
+                            <dd className="font-mono tabular-nums text-[var(--thl-text)]">
+                              {fmt(diff.from)}
+                              {suffix} → {fmt(diff.to)}
+                              {suffix}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  )}
+
+                  {skillsEvaluation.flags.length > 0 && (
+                    <ul className="flex flex-col gap-1" role={skillsEvaluation.severity === 'critical' ? 'alert' : undefined}>
+                      {skillsEvaluation.flags.map((flag, idx) => {
+                        const template = d.skillsAnomalyMessages[flag.code] ?? flag.code;
+                        const text = formatMsg(template, flag.params);
+                        return (
+                          <li
+                            key={`${flag.code}-${idx}`}
+                            className={`flex items-start gap-1.5 ${
+                              flag.severity === 'critical'
+                                ? 'text-rose-300'
+                                : flag.severity === 'warn'
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-300'
+                            }`}
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                            <span>{text}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {skillsEvaluation.hasChanges && onToggleApplySkills && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--thl-border)]/70">
+                      <label className="flex items-center gap-2 min-h-[36px] cursor-pointer text-[var(--thl-text)]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(applySkillsChecked)}
+                          onChange={(e) => onToggleApplySkills(e.target.checked)}
+                          className="h-4 w-4 shrink-0 accent-[var(--thl-accent)]"
+                        />
+                        <span>{d.printSkillsApplyToggle}</span>
+                      </label>
+                      {skillsEvaluation.severity === 'critical' &&
+                        canSwitchCharacter &&
+                        onSwitchCharacter && (
+                          <button
+                            type="button"
+                            onClick={onSwitchCharacter}
+                            className="min-h-[36px] px-3 rounded-lg border border-rose-400/60 bg-rose-500/15 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            {d.charPickerSwitchBtn}
+                          </button>
+                        )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="font-mono tabular-nums text-[var(--thl-text-muted)]">
+                  {result.skills.fieldsRead.join(' · ')}
+                </p>
+              )}
             </div>
           )}
 
