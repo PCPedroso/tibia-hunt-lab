@@ -474,7 +474,6 @@ export function GitHubSyncPanel({
           status.localVersion &&
           payload.baseBranch === status.baseBranch &&
           remoteCommitSha.toLowerCase() !== status.localVersion.commitHash.toLowerCase() &&
-          !payload.mixedBaseWarning &&
           (!payload.skippedOversized || payload.skippedOversized.length === 0) &&
           payloadActionable.length === 0,
       );
@@ -504,6 +503,15 @@ export function GitHubSyncPanel({
                     ...prev,
                     localVersion: anchorPayload.anchor,
                     lastPrStatus: null,
+                  }
+                : prev,
+            );
+            setDiff((prev) =>
+              prev && prev.baseCommit.sha.toLowerCase() === remoteCommitSha.toLowerCase()
+                ? {
+                    ...prev,
+                    anchorCommitSha: anchorPayload.anchor.commitHash,
+                    mixedBaseWarning: null,
                   }
                 : prev,
             );
