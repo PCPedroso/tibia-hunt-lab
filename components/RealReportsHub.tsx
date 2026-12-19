@@ -45,7 +45,6 @@ import {
   type ImportTourStep,
 } from '@/components/ImportReportTour';
 import { ReportsChartComparisonPanel } from '@/components/ReportsChartComparisonPanel';
-import { ImportFolderBar } from '@/components/ImportFolderBar';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import { useI18n } from '@/lib/i18n/context';
 import {
