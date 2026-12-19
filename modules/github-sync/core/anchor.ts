@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { CommitSummary, LocalVersionAnchor } from '../types';
-import { DEFAULT_ANCHOR_FILE_NAME } from './policies';
+import { DEFAULT_ANCHOR_FILE_NAME, LEGACY_ANCHOR_FILE_NAME } from './policies';
 
 const SHA_REGEX = /^[a-f0-9]{7,40}$/i;
 
@@ -9,11 +9,26 @@ export async function readLocalVersionAnchor(
   rootDir: string = process.cwd(),
   anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
 ): Promise<LocalVersionAnchor | null> {
+  const resolvedRoot = path.resolve(rootDir);
   try {
-    const versionPath = path.join(path.resolve(rootDir), anchorFileName);
+    const versionPath = path.join(resolvedRoot, anchorFileName);
     const raw = await fs.readFile(versionPath, 'utf8');
     return parseVersionAnchorJson(raw);
-  } catch {
+  } catch (err) {
+    if (
+      anchorFileName === DEFAULT_ANCHOR_FILE_NAME &&
+      (err as NodeJS.ErrnoException)?.code === 'ENOENT'
+    ) {
+      try {
+        const legacyRaw = await fs.readFile(
+          path.join(resolvedRoot, LEGACY_ANCHOR_FILE_NAME),
+          'utf8',
+        );
+        return parseVersionAnchorJson(legacyRaw);
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
 }
@@ -91,9 +106,24 @@ export async function readRawAnchorFile(
   rootDir: string,
   anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
 ): Promise<string | null> {
+  const resolvedRoot = path.resolve(rootDir);
   try {
-    return await fs.readFile(path.join(path.resolve(rootDir), anchorFileName), 'utf8');
-  } catch {
+    return await fs.readFile(path.join(resolvedRoot, anchorFileName), 'utf8');
+  } catch (err) {
+    if (
+      anchorFileName === DEFAULT_ANCHOR_FILE_NAME &&
+      (err as NodeJS.ErrnoException)?.code === 'ENOENT'
+    ) {
+      try {
+        const legacyRaw = await fs.readFile(
+          path.join(resolvedRoot, LEGACY_ANCHOR_FILE_NAME),
+          'utf8',
+        );
+        return parseVersionAnchorJson(legacyRaw) ? legacyRaw : null;
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
 }

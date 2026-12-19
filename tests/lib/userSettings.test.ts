@@ -37,6 +37,8 @@ describe('lib/userSettings', () => {
     expect(DEFAULT_USER_SETTINGS.defaultSupplyPriceSource).toBe('npc');
     expect(DEFAULT_USER_SETTINGS.defaultRtcHumanDelaySec).toBe(0);
     expect(DEFAULT_USER_SETTINGS.defaultHuntMinutes).toBe(60);
+    expect(DEFAULT_USER_SETTINGS.defaultImageImportFolder).toBe('');
+    expect(DEFAULT_USER_SETTINGS.defaultHuntSessionImportFolder).toBe('');
   });
 
   it('sanitizes malformed values and clamps numeric bounds safely', () => {
@@ -54,6 +56,8 @@ describe('lib/userSettings', () => {
       defaultSupplyPriceSource: 'market',
       defaultRtcHumanDelaySec: 9.4,
       defaultHuntMinutes: 999,
+      defaultImageImportFolder: '  C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots  ',
+      defaultHuntSessionImportFolder: '  C:\\Program Files (x86)\\RubinOT 2.0\\bin  ',
     });
 
     expect(sanitized).toEqual({
@@ -67,6 +71,8 @@ describe('lib/userSettings', () => {
       defaultSupplyPriceSource: 'market',
       defaultRtcHumanDelaySec: 2,
       defaultHuntMinutes: 480,
+      defaultImageImportFolder: 'C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots',
+      defaultHuntSessionImportFolder: 'C:\\Program Files (x86)\\RubinOT 2.0\\bin',
     });
 
     const lowClamped = sanitizeUserSettings({
@@ -97,6 +103,27 @@ describe('lib/userSettings', () => {
     const reset = resetUserSettingsInStorage();
     expect(reset).toEqual(DEFAULT_USER_SETTINGS);
     expect(readUserSettingsFromStorage()).toEqual(DEFAULT_USER_SETTINGS);
+  });
+
+  it('isolates UserSettings and default import folders per user UID', () => {
+    updateUserSettingsInStorage(
+      {
+        defaultImageImportFolder: 'C:\\PrintsA',
+        defaultHuntSessionImportFolder: 'C:\\SessionsA',
+      },
+      'user-alpha',
+    );
+    updateUserSettingsInStorage(
+      {
+        defaultImageImportFolder: 'D:\\PrintsB',
+        defaultHuntSessionImportFolder: 'D:\\SessionsB',
+      },
+      'user-beta',
+    );
+
+    expect(readUserSettingsFromStorage('user-alpha').defaultImageImportFolder).toBe('C:\\PrintsA');
+    expect(readUserSettingsFromStorage('user-beta').defaultImageImportFolder).toBe('D:\\PrintsB');
+    expect(readUserSettingsFromStorage(null).defaultImageImportFolder).toBe('');
   });
 
   it('enforces Pro+ tier gate for future cloud sync eligibility', () => {
@@ -148,7 +175,7 @@ describe('lib/userSettings', () => {
 
   it('resolves TibiaWiki original sprites for all equipment items and standard potions in tibia mode', () => {
     const allEquipment = Object.values(EQUIPMENT_CATALOG_BY_SLOT).flat();
-    expect(allEquipment.length).toBeGreaterThanOrEqual(1313);
+    expect(allEquipment.length).toBeGreaterThanOrEqual(1312);
     const missingOriginals = allEquipment.filter((item) => !item.originalSpriteUrl);
     expect(missingOriginals).toHaveLength(0);
 

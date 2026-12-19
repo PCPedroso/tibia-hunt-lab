@@ -1,10 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Cloud,
+  Copy,
   Database,
+  FolderOpen,
   Palette,
   RotateCcw,
   Shield,
@@ -14,7 +17,16 @@ import {
 } from 'lucide-react';
 import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
 import { PotionVialThumb } from '@/components/PotionVialThumb';
+import { useImportFolders } from '@/hooks/useImportFolders';
 import { useUserSettings } from '@/hooks/useUserSettings';
+import { useOptionalAuth } from '@/lib/firebase/auth-context';
+import {
+  clearUserFolderHandles,
+  getDirectoryPickerSupport,
+  getRubinOtDefaultFolder,
+  pickDirectoryHandleNative,
+  type ImportFolderKind,
+} from '@/lib/importFolders';
 import { getEquipmentItem } from '@/lib/equipment';
 import type {
   KnightMeleeClass,
@@ -63,11 +75,31 @@ export function SettingsView({
   onOpenPlans,
   onNavigate,
 }: SettingsViewProps) {
-  const { locale, dict } = useI18n();
+  const { locale, dict, formatMsg } = useI18n();
   const s = dict.settings;
-  const { settings, updateSettings, resetSettings } = useUserSettings();
+  const authCtx = useOptionalAuth();
+  const { uid, settings, updateSettings, resetSettings } = useUserSettings();
+  const { handles, setDefaultFolder, clearDefaultFolder } = useImportFolders();
   const [cacheRevision, setCacheRevision] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [folderDrafts, setFolderDrafts] = useState<{
+    images?: string;
+    huntSession?: string;
+  }>({});
+  const imageFolderDraft = folderDrafts.images ?? settings.defaultImageImportFolder;
+  const huntFolderDraft = folderDrafts.huntSession ?? settings.defaultHuntSessionImportFolder;
+  const setImageFolderDraft = (value: string) =>
+    setFolderDrafts((prev) => ({ ...prev, images: value }));
+  const setHuntFolderDraft = (value: string) =>
+    setFolderDrafts((prev) => ({ ...prev, huntSession: value }));
+  const clearFolderDraftOverride = (kind: ImportFolderKind) =>
+    setFolderDrafts((prev) => ({ ...prev, [kind]: undefined }));
+  const imageDirInputRef = useRef<HTMLInputElement>(null);
+  const huntDirInputRef = useRef<HTMLInputElement>(null);
+
+  const pickerSupport = useMemo(() => getDirectoryPickerSupport(), []);
+  const userScopeLabel = authCtx?.user?.email || dict.plans.badgeVisitor;
 
   const previewHelmet = useMemo(
     () => getEquipmentItem('helmet', 'falcon_coif') ?? null,
@@ -94,6 +126,57 @@ export function SettingsView({
     setFeedbackMessage(msg);
   };
 
+  const handleSaveFolderPath = async (
+    kind: ImportFolderKind,
+    nextPath: string,
+    handle?: FileSystemDirectoryHandle | null,
+  ) => {
+    setFolderError(null);
+    const res = await setDefaultFolder(kind, nextPath, handle);
+    if (!res.ok) {
+      setFolderError(s.folderCollisionError);
+      clearFolderDraftOverride(kind);
+      return;
+    }
+    clearFolderDraftOverride(kind);
+    showToast(nextPath.trim() ? s.folderSavedToast : s.folderClearedToast);
+  };
+
+  const handlePickFolderSetting = async (kind: ImportFolderKind) => {
+    setFolderError(null);
+    const picked = await pickDirectoryHandleNative(kind);
+    if (picked.status === 'picked') {
+      await handleSaveFolderPath(kind, picked.folderName, picked.handle);
+      return;
+    }
+    if (picked.status === 'blocked') {
+      const ref = kind === 'images' ? imageDirInputRef.current : huntDirInputRef.current;
+      ref?.click();
+    }
+  };
+
+  const handleFallbackDirectorySelected = async (
+    kind: ImportFolderKind,
+    fileList: FileList | null,
+  ) => {
+    if (!fileList || fileList.length === 0) return;
+    const first = fileList[0] as File & { webkitRelativePath?: string };
+    const rel = first.webkitRelativePath ?? '';
+    const folderName = rel.split('/')[0]?.trim();
+    if (!folderName) return;
+    await handleSaveFolderPath(kind, folderName, null);
+  };
+
+  const handleCopyFolderPath = async (pathValue: string) => {
+    if (!pathValue.trim()) return;
+    try {
+      await navigator.clipboard?.writeText(pathValue.trim());
+      showToast(s.copiedPathToast);
+    } catch {
+      // Ignore clipboard permission errors in headless/restricted contexts
+    }
+  };
+
   const handleClearCacheTarget = (target: LocalCacheTarget) => {
     clearSelectiveLocalCache(target);
     setCacheRevision((v) => v + 1);
@@ -102,6 +185,9 @@ export function SettingsView({
 
   const handleResetSettings = () => {
     resetSettings();
+    setFolderDrafts({});
+    setFolderError(null);
+    void clearUserFolderHandles(uid);
     showToast(s.resetDefaultsDone);
   };
 
@@ -735,7 +821,188 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Section 4: Local Cache Diagnostics & Reset */}
+      {/* Section 4: Default Import Folders (Images vs Hunting_Session) */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--thl-border)] pb-4">
+          <div className="flex items-start gap-3">
+            <FolderOpen className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+                {s.sectionImportFoldersTitle}
+              </h2>
+              <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                {s.sectionImportFoldersSub}
+              </p>
+              <p className="text-[11px] text-[var(--thl-text-muted)] mt-1">
+                {formatMsg(s.importFoldersUserScopeNote, { scope: userScopeLabel })} ·{' '}
+                <span className="text-[var(--thl-text)] font-medium">{s.importFoldersDistinctRule}</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-2.5">
+          {s.importFoldersBrowserNote}
+          {!pickerSupport.canUseNativeDirectoryPicker && (
+            <span className="block mt-1 text-amber-400">{s.folderIframeFallbackNote}</span>
+          )}
+        </p>
+
+        {folderError && (
+          <div
+            role="alert"
+            className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{folderError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4">
+          {(
+            [
+              {
+                kind: 'images' as const,
+                inputId: 'settings-image-folder',
+                label: s.imageFolderLabel,
+                hint: s.imageFolderHint,
+                draft: imageFolderDraft,
+                setDraft: setImageFolderDraft,
+                saved: settings.defaultImageImportFolder,
+                handle: handles.images,
+                dirRef: imageDirInputRef,
+              },
+              {
+                kind: 'huntSession' as const,
+                inputId: 'settings-hunt-session-folder',
+                label: s.huntSessionFolderLabel,
+                hint: s.huntSessionFolderHint,
+                draft: huntFolderDraft,
+                setDraft: setHuntFolderDraft,
+                saved: settings.defaultHuntSessionImportFolder,
+                handle: handles.huntSession,
+                dirRef: huntDirInputRef,
+              },
+            ] as const
+          ).map((item) => {
+            const hasChanges = item.draft.trim() !== item.saved.trim();
+            return (
+              <div
+                key={item.kind}
+                className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-4 flex flex-col gap-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor={item.inputId}
+                    className="text-sm font-medium text-[var(--thl-text)]"
+                  >
+                    {item.label}
+                  </label>
+                  {item.handle && (
+                    <span className="text-[11px] font-mono text-emerald-400 inline-flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{s.folderLinkedBadge}</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id={item.inputId}
+                    type="text"
+                    value={item.draft}
+                    onChange={(e) => {
+                      setFolderError(null);
+                      item.setDraft(e.target.value);
+                    }}
+                    placeholder={s.folderPlaceholderEmpty}
+                    className="flex-1 min-h-[40px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
+                  />
+                  {hasChanges && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveFolderPath(item.kind, item.draft)}
+                      className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer hover:opacity-90 whitespace-nowrap"
+                    >
+                      {s.savePathBtn}
+                    </button>
+                  )}
+                </div>
+
+                <span className="text-[11px] text-[var(--thl-text-muted)] font-mono break-all">
+                  {item.hint}
+                </span>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handlePickFolderSetting(item.kind)}
+                    className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                    <span>{s.linkFolderBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = getRubinOtDefaultFolder(item.kind);
+                      item.setDraft(def);
+                      void handleSaveFolderPath(item.kind, def);
+                    }}
+                    className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer"
+                  >
+                    {s.useRubinotDefaultBtn}
+                  </button>
+
+                  {item.draft.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyFolderPath(item.draft)}
+                      className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{s.copyPathBtn}</span>
+                    </button>
+                  )}
+
+                  {(item.saved.trim() || item.handle || item.draft.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearFolderDraftOverride(item.kind);
+                        setFolderError(null);
+                        void clearDefaultFolder(item.kind).then(() =>
+                          showToast(s.folderClearedToast),
+                        );
+                      }}
+                      className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-rose-500/60 text-xs font-medium text-[var(--thl-text-muted)] hover:text-rose-300 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{s.clearFolderBtn}</span>
+                    </button>
+                  )}
+
+                  <input
+                    ref={item.dirRef}
+                    type="file"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="sr-only"
+                    {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+                    onChange={(e) => {
+                      void handleFallbackDirectorySelected(item.kind, e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 5: Local Cache Diagnostics & Reset */}
       <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--thl-border)] pb-4">
           <div className="flex items-start gap-3">

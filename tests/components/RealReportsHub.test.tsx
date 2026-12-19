@@ -2,15 +2,18 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RealReportsHub } from '@/components/RealReportsHub';
+import { IMPORT_TOUR_STORAGE_KEY } from '@/components/ImportReportTour';
 import type { CombatSimPayload, SavedSimulation } from '@/lib/firebase/workspaceSync';
 import { clearClientCreatureCache } from '@/lib/creatureCache';
 import type { CreatureBestiaryInfo } from '@/lib/creatures';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { DEFAULT_POTIONS } from '@/lib/potions';
 import { buildAnalyserExtra, readAnalyserCapture } from '@/lib/analyserImage';
+import * as analyserImageDecode from '@/lib/analyserImageDecode';
+import type { CharacterProfile } from '@/lib/characters';
 import { createDemoRealReport, type RealHuntReport } from '@/lib/realReports';
 import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
@@ -69,6 +72,7 @@ const MOCK_CREATURES_DB: Record<string, CreatureBestiaryInfo> = {
 };
 
 beforeEach(() => {
+  localStorage.setItem(IMPORT_TOUR_STORAGE_KEY, '1');
   clearClientCreatureCache();
   vi.stubGlobal(
     'fetch',
@@ -198,15 +202,9 @@ describe('RealReportsHub', () => {
     );
 
     expect(screen.getByText('Nenhum relatório real importado ainda')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Testar com Sessão de Exemplo' }));
-
-    expect(onCreateReport).toHaveBeenCalledTimes(1);
-    expect(onCreateReport.mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        vocation: 'rp',
-        linkedCombatChanged: false,
-      }),
-    );
+    expect(screen.queryByRole('button', { name: 'Testar com Sessão de Exemplo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Como obter JSON e Print' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -235,8 +233,8 @@ describe('RealReportsHub', () => {
 
     await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
 
-    expect(onCreateReport).toHaveBeenCalledTimes(2);
-    expect(onCreateReport.mock.calls[1][0]).toEqual(
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onCreateReport.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         durationSeconds: 600,
         xpGain: 1_350_000,
@@ -397,23 +395,23 @@ describe('RealReportsHub · overflow confirmation (quota full, signed in)', () =
 
   it('Free: warns the oldest saved report will get a 30 min countdown, and only proceeds after confirming', async () => {
     const user = userEvent.setup();
-    const { onCreateReport } = renderHub({
+    renderHub({
       reports: [mkReport('Hunt Antiga', 1000)],
     });
 
-    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('Hunt Antiga');
     expect(dialog).toHaveTextContent('30 min');
-    expect(onCreateReport).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(onCreateReport).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     await user.click(screen.getByRole('button', { name: 'Entendi, continuar' }));
-    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('Free: with a report already on the countdown, warns it will be deleted now', async () => {
@@ -438,32 +436,32 @@ describe('RealReportsHub · overflow confirmation (quota full, signed in)', () =
 
   it('Pro: names the oldest report and offers to delete it, without any countdown or plans redirect', async () => {
     const user = userEvent.setup();
-    const { onCreateReport, onOpenPlans } = renderHub({
+    const { onOpenPlans } = renderHub({
       plan: PLAN_LIMITS.pro,
       savedReportsCount: 25,
       reports: [mkReport('Mais Nova', 3000), mkReport('Mais Antiga', 1000), mkReport('Meio', 2000)],
     });
 
-    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('Mais Antiga');
     expect(dialog).not.toHaveTextContent('30 min');
-    expect(onCreateReport).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Excluir o mais antigo e continuar' }));
-    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(onOpenPlans).not.toHaveBeenCalled();
   });
 
   it('shows no warning while there is free saved quota', async () => {
     const user = userEvent.setup();
-    const { onCreateReport } = renderHub({
+    renderHub({
       plan: PLAN_LIMITS.pro,
       savedReportsCount: 3,
     });
-    await user.click(screen.getByRole('button', { name: 'Carregar Exemplo (Stonerefiner)' }));
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
 
@@ -631,3 +629,597 @@ describe('RealReportsHub · bestiary audit & rotation advisor', () => {
     );
   });
 });
+
+describe('RealReportsHub · graphical report comparison', () => {
+  const makeRpArrowReport = (opts: {
+    id: string;
+    title: string;
+    sessionStart: string;
+    sessionEnd: string;
+    supplies: number;
+    loot: number;
+    xpGain: number;
+    arrowName: string;
+    arrowCount: number;
+  }): RealHuntReport => ({
+    ...createDemoRealReport(),
+    id: opts.id,
+    title: opts.title,
+    vocation: 'rp',
+    sessionStart: opts.sessionStart,
+    sessionEnd: opts.sessionEnd,
+    sessionLengthRaw: '01:00h',
+    durationSeconds: 3600,
+    xpGain: opts.xpGain,
+    rawXpGain: Math.round(opts.xpGain / 1.5),
+    xpHourGame: opts.xpGain,
+    rawXpHourGame: Math.round(opts.xpGain / 1.5),
+    loot: opts.loot,
+    supplies: opts.supplies,
+    balance: opts.loot - opts.supplies,
+    damage: 7_200_000,
+    damageHourGame: 7_200_000,
+    analyserExtra: {
+      suppliesUsed: [
+        { name: opts.arrowName, count: opts.arrowCount },
+        { name: 'Great Spirit Potion', count: 350 },
+        { name: 'Avalanche Rune', count: 200 },
+        { name: 'Brown Mushroom', count: 40 },
+      ],
+      damageByElement: { Physical: 60, Holy: 40 },
+    },
+  });
+
+  const renderThreeRpReports = () => {
+    const repCrystalline = makeRpArrowReport({
+      id: 'rp-crystal',
+      title: 'Asura · Crystalline Arrow',
+      sessionStart: '2026-12-16, 10:00:00',
+      sessionEnd: '2026-12-16, 11:00:00',
+      supplies: 110_000,
+      loot: 420_000,
+      xpGain: 3_600_000,
+      arrowName: 'Crystalline Arrow',
+      arrowCount: 1500,
+    });
+    const repBurst = makeRpArrowReport({
+      id: 'rp-burst',
+      title: 'Asura · Burst Arrow',
+      sessionStart: '2026-12-17, 10:00:00',
+      sessionEnd: '2026-12-17, 11:00:00',
+      supplies: 95_000,
+      loot: 380_000,
+      xpGain: 3_300_000,
+      arrowName: 'Burst Arrow',
+      arrowCount: 1500,
+    });
+    const repDiamond = makeRpArrowReport({
+      id: 'rp-diamond',
+      title: 'Asura · Diamond Arrow',
+      sessionStart: '2026-12-18, 10:00:00',
+      sessionEnd: '2026-12-18, 11:00:00',
+      supplies: 250_000,
+      loot: 460_000,
+      xpGain: 4_500_000,
+      arrowName: 'Diamond Arrow',
+      arrowCount: 1500,
+    });
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[repCrystalline, repBurst, repDiamond]}
+        savedReportsCount={3}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+  };
+
+  it('opens graphical report, selects multiple reports, highlights arrow cost driver, and switches focus/scales', async () => {
+    const user = userEvent.setup();
+    renderThreeRpReports();
+
+    await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+
+    expect(
+      screen.getByRole('region', { name: 'Relatório Gráfico Comparativo de Hunts' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('3 selecionado(s)')).toBeInTheDocument();
+
+    // Diamond Arrow must appear as top driver card and inside the supply item X-ray
+    expect(screen.getByText('Maior Impacto nos Supplies')).toBeInTheDocument();
+    expect(screen.getAllByText('Diamond Arrow').length).toBeGreaterThan(0);
+
+    // Quick preset: Últimos 2 drops selection to 2 reports
+    await user.click(screen.getByRole('button', { name: 'Últimos 2' }));
+    expect(screen.getByText('2 selecionado(s)')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Asura · Diamond Arrow' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Asura · Burst Arrow' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Asura · Crystalline Arrow' })).not.toBeChecked();
+
+    // Unchecking one leaves < 2 selected and shows guard state
+    await user.click(screen.getByRole('checkbox', { name: 'Asura · Burst Arrow' }));
+    expect(screen.getByText('1 selecionado(s)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Selecione pelo menos 2 relatórios salvos'),
+    ).toBeInTheDocument();
+
+    // Restore all 3 via Todos button
+    await user.click(screen.getByRole('button', { name: 'Todos' }));
+    expect(screen.getByText('3 selecionado(s)')).toBeInTheDocument();
+
+    // Toggle supply scale to 100% and switch baseline
+    await user.click(screen.getByRole('button', { name: 'Proporção 100%' }));
+    const setBaselineButtons = screen.getAllByRole('button', { name: 'Definir base' });
+    await user.click(setBaselineButtons[0]);
+
+    // Filter focus tabs & verify top-3 cap in Raio-X Item a Item
+    await user.click(screen.getByRole('tab', { name: 'Supplies' }));
+    expect(
+      screen.getByText('Composição dos Supplies por Categoria'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Economia por Hora · Loot vs. Supplies vs. Saldo'),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText('Diamond Arrow').length).toBeGreaterThan(0);
+    expect(screen.getByText('Crystalline Arrow')).toBeInTheDocument();
+    expect(screen.getByText('Burst Arrow')).toBeInTheDocument();
+    // 4th+ items (unchanged across hunts) are omitted when capped to top 3
+    expect(screen.queryByText('Great Spirit Potion')).not.toBeInTheDocument();
+    expect(screen.queryByText('Avalanche Rune')).not.toBeInTheDocument();
+    expect(screen.queryByText('Brown Mushroom')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'XP & Eficiência' }));
+    expect(
+      screen.getByText('Custo-Benefício · XP/h, Custo/1kk XP e DPS Real'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('RealReportsHub · inline report renaming', () => {
+  it('renames a report inline from the saved list pencil icon and from the detail header pencil icon', async () => {
+    const user = userEvent.setup();
+    const onUpdateReport = vi.fn();
+    const report: RealHuntReport = {
+      ...createDemoRealReport(),
+      id: 'rep-glooth',
+      title: 'Glooth Bandit · 2026-12-18',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[report]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={onUpdateReport}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+
+    // 1. Rename via sidebar card pencil icon
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Renomear relatório: Glooth Bandit · 2026-12-18',
+      }),
+    );
+    const listInput = screen.getByLabelText('Novo nome do relatório');
+    await user.clear(listInput);
+    await user.type(listInput, 'Glooth Bandit · Burst Arrow{Enter}');
+
+    expect(onUpdateReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'rep-glooth',
+        title: 'Glooth Bandit · Burst Arrow',
+      }),
+    );
+
+    // 2. Cancel rename on Escape without emitting another update
+    await user.click(screen.getByRole('button', { name: 'Renomear relatório' }));
+    const detailInput = screen.getByLabelText('Novo nome do relatório');
+    await user.type(detailInput, ' Rascunho{Escape}');
+    expect(onUpdateReport).toHaveBeenCalledTimes(1);
+
+    // 3. Save rename via detail header check button
+    await user.click(screen.getByRole('button', { name: 'Renomear relatório' }));
+    const detailInput2 = screen.getByLabelText('Novo nome do relatório');
+    await user.clear(detailInput2);
+    await user.type(detailInput2, 'Glooth Bandit · Diamond Arrow');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(onUpdateReport).toHaveBeenCalledTimes(2);
+    expect(onUpdateReport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'rep-glooth',
+        title: 'Glooth Bandit · Diamond Arrow',
+      }),
+    );
+  });
+});
+
+describe('RealReportsHub · import JSON & screenshot help', () => {
+  it('opens help dialog from the import modal with JSON/screenshot instructions and closes cleanly', async () => {
+    const user = userEvent.setup();
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Como obter JSON e Print',
+      }),
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Como exportar o JSON e capturar o Print do jogo',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Export to Json/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Take Screenshot/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(
+        'Skills · Loot Analyser · Supply Analyser · Impact Analyser · Input Analyser',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByAltText(
+        'Tela de Options do jogo mostrando General Hotkeys e o filtro Take Screenshot configurado em Misc.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Entendi' }));
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Como exportar o JSON e capturar o Print do jogo',
+      }),
+    ).not.toBeInTheDocument();
+    // Underlying import modal remains open
+    expect(
+      screen.getByRole('heading', { name: 'Importar Relatório de Hunt' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('RealReportsHub · import report guided tour', () => {
+  it('auto-opens on first visit, highlights help, navigates all 5 steps, persists dismissal, and replays via Guia da tela', async () => {
+    localStorage.removeItem(IMPORT_TOUR_STORAGE_KEY);
+    const user = userEvent.setup();
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+      />,
+    );
+
+    // First time opening Import Report modal triggers the tour at step 1 / 5
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Ajuda: como gerar o JSON e o Print' }),
+    ).toBeInTheDocument();
+
+    // Open contextual Help dialog from Step 1 and close it cleanly back into the tour
+    await user.click(screen.getByRole('button', { name: 'Abrir ajuda JSON e Print' }));
+    expect(
+      screen.getByRole('heading', {
+        name: 'Como exportar o JSON e capturar o Print do jogo',
+      }),
+    ).toBeInTheDocument();
+    // Tour pauses while Help dialog is open
+    expect(screen.queryByText('1 / 5')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Entendi' }));
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+
+    // Step forward and back
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByText('2 / 5')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Nome e vocação do relatório' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+
+    // Advance to final step 5 / 5 and finish
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByText('3 / 5')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByText('4 / 5')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByText('5 / 5')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Concluir' }));
+
+    expect(localStorage.getItem(IMPORT_TOUR_STORAGE_KEY)).toBe('1');
+    expect(screen.queryByText('5 / 5')).not.toBeInTheDocument();
+
+    // Close and reopen Import modal: tour does NOT auto-open again
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(screen.queryByText('1 / 5')).not.toBeInTheDocument();
+
+    // Replay tour manually via "Guia da tela" button and dismiss with "Pular guia"
+    await user.click(screen.getByRole('button', { name: 'Guia da tela' }));
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Pular guia' })[0]);
+    expect(screen.queryByText('1 / 5')).not.toBeInTheDocument();
+  });
+
+  it('skips picker with 1 character and binds characterSlotId/characterName on save', async () => {
+    const user = userEvent.setup();
+    const onCreateReport = vi.fn();
+    localStorage.setItem(IMPORT_TOUR_STORAGE_KEY, '1');
+    const onlyChar: CharacterProfile = {
+      slotId: 'slot_1',
+      slotIndex: 1,
+      name: 'Solo Mage',
+      serverPreset: 'rubinot',
+      vocation: 'ms',
+      level: 210,
+      magicLevel: 90,
+      meleeSkill: 20,
+      distanceSkill: 18,
+      weaponAttack: 0,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ms' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={onCreateReport}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[onlyChar]}
+        activeCharacterSlotId="slot_1"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(screen.queryByRole('heading', { name: 'Selecionar personagem' })).not.toBeInTheDocument();
+    expect(screen.getByText('Solo Mage')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
+      target: { value: SAMPLE_HUNT_TXT },
+    });
+    await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
+
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onCreateReport.mock.calls[0][0]).toMatchObject({
+      characterSlotId: 'slot_1',
+      characterName: 'Solo Mage',
+      vocation: 'ms',
+    });
+  });
+
+  it('opens character picker with 2+ characters, protects critical Skills mismatch with switch button, and updates after switching', async () => {
+    const user = userEvent.setup();
+    const onCreateReport = vi.fn();
+    const onUpdateCharacterSkills = vi.fn();
+    localStorage.setItem(IMPORT_TOUR_STORAGE_KEY, '1');
+
+    const pngBuf = readFileSync(
+      path.join(__dirname, '..', 'fixtures', 'analyser', 'koreno-skills-left.png'),
+    );
+    const decodedPng = PNG.sync.read(pngBuf);
+    vi.spyOn(analyserImageDecode, 'decodePrintBlob').mockResolvedValue({
+      width: decodedPng.width,
+      height: decodedPng.height,
+      data: decodedPng.data,
+    });
+
+    const ekChar: CharacterProfile = {
+      slotId: 'slot_1',
+      slotIndex: 1,
+      name: 'Kina Forte',
+      serverPreset: 'global',
+      vocation: 'ek',
+      level: 320,
+      magicLevel: 11,
+      meleeSkill: 110,
+      distanceSkill: 20,
+      weaponAttack: 54,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+    const monkChar: CharacterProfile = {
+      slotId: 'slot_2',
+      slotIndex: 2,
+      name: 'Koreno',
+      serverPreset: 'rubinot',
+      vocation: 'em',
+      level: 18,
+      magicLevel: 22,
+      meleeSkill: 32,
+      distanceSkill: 11,
+      weaponAttack: 40,
+      knightWeaponMode: 'physical',
+      knightWeaponElement: 'Ice',
+      critChancePct: 10,
+      critExtraDmgPct: 50,
+      wheelBonusPct: 0,
+      serverMultiplierPct: 100,
+      referenceManaPotionId: 'mana-potion',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[]}
+        savedReportsCount={0}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ek' }}
+        serverPreset="global"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={onCreateReport}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[ekChar, monkChar]}
+        activeCharacterSlotId="slot_1"
+        onUpdateCharacterSkills={onUpdateCharacterSkills}
+      />,
+    );
+
+    // Picker opens first because there are 2 characters
+    await user.click(screen.getByRole('button', { name: 'Importar Relatório' }));
+    expect(
+      screen.getByRole('heading', { name: 'Selecionar personagem' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Continuar para importação/i }));
+
+    // Fill base hunt report
+    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
+      target: { value: SAMPLE_HUNT_TXT },
+    });
+
+    // Upload koreno-skills-left.png while EK is selected -> critical mismatch!
+    const file = new File([new Uint8Array(pngBuf)], 'Koreno_20_2026-12-18_20-00-00.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByTestId('analyser-print-input'), file);
+
+    expect(
+      await screen.findByText(/Possível print de outro personagem ou erro crítico/i),
+    ).toBeInTheDocument();
+    const applyToggleBefore = screen.getByLabelText(
+      /Atualizar Skills do personagem ao salvar/i,
+    ) as HTMLInputElement;
+    expect(applyToggleBefore.checked).toBe(false);
+
+    // Click "Trocar personagem" right inside the critical alert without losing the loaded print
+    const switchButtons = screen.getAllByRole('button', { name: 'Trocar personagem' });
+    await user.click(switchButtons[switchButtons.length - 1]);
+    expect(
+      screen.getByRole('heading', { name: 'Selecionar personagem' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Koreno/i }));
+    await user.click(screen.getByRole('button', { name: /Continuar para importação/i }));
+
+    // Re-evaluated automatically against Koreno (EM): no critical alert, checkbox auto-checked
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Possível print de outro personagem ou erro crítico/i),
+      ).not.toBeInTheDocument();
+      const applyToggleAfter = screen.getByLabelText(
+        /Atualizar Skills do personagem ao salvar/i,
+      ) as HTMLInputElement;
+      expect(applyToggleAfter.checked).toBe(true);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
+
+    expect(onCreateReport).toHaveBeenCalledTimes(1);
+    expect(onCreateReport.mock.calls[0][0]).toMatchObject({
+      characterSlotId: 'slot_2',
+      characterName: 'Koreno',
+      vocation: 'em',
+    });
+    expect(onUpdateCharacterSkills).toHaveBeenCalledTimes(1);
+    expect(onUpdateCharacterSkills.mock.calls[0][0]).toBe('slot_2');
+    expect(onUpdateCharacterSkills.mock.calls[0][1]).toMatchObject({
+      level: 20,
+      magic: 24,
+      fist: 34,
+    });
+  });
+});
+
+

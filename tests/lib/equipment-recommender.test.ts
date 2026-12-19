@@ -145,12 +145,12 @@ describe('lib/equipment-recommender', () => {
   });
 
   it('surfaces bounded 1-step cross-slot opportunity when 2nd weakest slot next step beats anchor next step without recursive chaining', () => {
-    // Low-tier boots + Zaoan Legs vs Falcon Coif on EK level 400
+    // Steel Boots + Zaoan Legs vs Falcon Coif on EK level 400
     let loadout = createEmptyEquipmentLoadout();
     loadout = equipItemOnLoadout(
       loadout,
       'boots',
-      getEquipmentItem('boots', 'boots_of_haste')!,
+      getEquipmentItem('boots', 'steel_boots')!,
     );
     loadout = equipItemOnLoadout(
       loadout,
@@ -398,8 +398,8 @@ describe('lib/equipment-recommender', () => {
       expect(rpQuiverRank.bestForLevel.item.category).toBe('quiver');
     }
 
-    // Switching RP preference to Crossbow recommends Crossbows
-    const rpCrossbow = recommendNextEquipmentUpgrade({
+    // In physical-only Defense, crossbows have no Armor/Def/Physical%/Shielding, so none are falsely pushed as Defense upgrades
+    const rpCrossbowDef = recommendNextEquipmentUpgrade({
       loadout: rpLoadout,
       vocation: 'rp',
       level: 400,
@@ -407,9 +407,22 @@ describe('lib/equipment-recommender', () => {
       playstyle: 'solo',
       paladinWeaponClass: 'crossbow',
     });
-    const rpXbowRank = rpCrossbow.slotRankings.find((s) => s.slot === 'weapon');
-    expect(rpCrossbow.effectivePaladinWeaponClass).toBe('crossbow');
-    expect(rpXbowRank?.bestForLevel?.item.category).toBe('crossbow');
+    const rpXbowDefRank = rpCrossbowDef.slotRankings.find((s) => s.slot === 'weapon');
+    expect(rpCrossbowDef.effectivePaladinWeaponClass).toBe('crossbow');
+    expect(rpXbowDefRank?.atLevelCap).toBe(true);
+
+    // Switching RP preference to Crossbow in Attack recommends Crossbows
+    const rpCrossbowAtk = recommendNextEquipmentUpgrade({
+      loadout: rpLoadout,
+      vocation: 'rp',
+      level: 400,
+      focus: 'attack',
+      playstyle: 'solo',
+      paladinWeaponClass: 'crossbow',
+    });
+    const rpXbowAtkRank = rpCrossbowAtk.slotRankings.find((s) => s.slot === 'weapon');
+    expect(rpCrossbowAtk.effectivePaladinWeaponClass).toBe('crossbow');
+    expect(rpXbowAtkRank?.bestForLevel?.item.category).toBe('crossbow');
 
     // Druid (ed): strictly Rod + Spellbook across Defense / Attack / Healing
     let edLoadout = equipItemOnLoadout(
@@ -479,5 +492,258 @@ describe('lib/equipment-recommender', () => {
     const emWep = emRes.slotRankings.find((s) => s.slot === 'weapon');
     if (emWep?.nextUpgrade) expect(emWep.nextUpgrade.item.category).toBe('fist');
     if (emWep?.bestForLevel) expect(emWep.bestForLevel.item.category).toBe('fist');
+  });
+
+  it('ignores elemental resistances and non-physical stats in Defense (Gearwheel Chain vs Onyx Pendant / Cobra Amulet)', () => {
+    const gearwheel = getEquipmentItem('amulet', 'gearwheel_chain')!;
+    const onyx = getEquipmentItem('amulet', 'onyx_pendant')!;
+    const cobra = getEquipmentItem('amulet', 'the_cobra_amulet')!;
+
+    const gearScore = scoreEquipmentItemForContext('amulet', gearwheel, {
+      vocation: 'rp',
+      focus: 'defense',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    });
+    const onyxScore = scoreEquipmentItemForContext('amulet', onyx, {
+      vocation: 'rp',
+      focus: 'defense',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    });
+    const cobraScore = scoreEquipmentItemForContext('amulet', cobra, {
+      vocation: 'rp',
+      focus: 'defense',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    });
+
+    // Onyx Pendant (Armor 2, Death 2%) must NEVER outrank Gearwheel Chain (Armor 3)
+    expect(onyxScore.score).toBeLessThan(gearScore.score);
+    // Cobra Amulet (Armor 4, Death 9%) only gets credit for Armor +1 (11.2 vs 8.9)
+    expect(cobraScore.score).toBeCloseTo(11.2, 2);
+    expect(gearScore.score).toBeCloseTo(8.9, 2);
+
+    const loadout = equipItemOnLoadout(
+      createEmptyEquipmentLoadout(),
+      'amulet',
+      gearwheel,
+    );
+    const res = recommendNextEquipmentUpgrade({
+      loadout,
+      vocation: 'rp',
+      level: 261,
+      focus: 'defense',
+      playstyle: 'solo',
+      paladinWeaponClass: 'bow',
+    });
+    const amuletRank = res.slotRankings.find((s) => s.slot === 'amulet');
+    expect(amuletRank).toBeDefined();
+    expect(amuletRank?.nextUpgrade?.item.id).not.toBe('onyx_pendant');
+    expect(amuletRank?.bestForLevel?.item.id).not.toBe('the_cobra_amulet');
+    for (const d of amuletRank?.nextUpgrade?.deltas ?? []) {
+      expect(['physical', 'armor', 'defense', 'shielding']).toContain(d.key);
+    }
+
+    // Adding non-physical stats (elemental resist, ML, skill, leech, imbues, reflect, speed) must not alter Defense score
+    const baseItem = {
+      ...gearwheel,
+      resist: { Physical: 5 },
+      bonuses: {},
+      imbueSlots: 0,
+      upgradeClass: 0,
+    };
+    const pollutedItem = {
+      ...baseItem,
+      resist: { Physical: 5, Death: 25, Fire: 20, Ice: 15 },
+      bonuses: {
+        magicLevel: 6,
+        distanceSkill: 5,
+        lifeLeechPct: 10,
+        manaLeechPct: 8,
+        damageReflection: 20,
+        speed: 40,
+      },
+      imbueSlots: 3,
+      upgradeClass: 4,
+    };
+    expect(
+      scoreEquipmentItemForContext('armor', pollutedItem, {
+        vocation: 'rp',
+        focus: 'defense',
+        playstyle: 'solo',
+        knightWeaponClass: 'sword',
+      }).score,
+    ).toBe(
+      scoreEquipmentItemForContext('armor', baseItem, {
+        vocation: 'rp',
+        focus: 'defense',
+        playstyle: 'solo',
+        knightWeaponClass: 'sword',
+      }).score,
+    );
+  });
+
+  it('keeps Attack focused on offensive stats, ignores defense/utility noise, and differentiates Solo vs Party weights', () => {
+    const cleanWeapon = {
+      ...getEquipmentItem('weapon', 'bright_sword')!,
+      armor: 0,
+      resist: {},
+      bonuses: { swordSkill: 2, critChancePct: 5 },
+      imbueSlots: 2,
+      upgradeClass: 0,
+    };
+    const noisyWeapon = {
+      ...cleanWeapon,
+      armor: 10,
+      resist: { Physical: 12, Death: 20, Fire: 20 },
+      bonuses: { ...cleanWeapon.bonuses, damageReflection: 30, speed: 50 },
+      upgradeClass: 4,
+    };
+
+    expect(
+      scoreEquipmentItemForContext('weapon', noisyWeapon, {
+        vocation: 'ek',
+        focus: 'attack',
+        playstyle: 'solo',
+        knightWeaponClass: 'sword',
+      }).score,
+    ).toBe(
+      scoreEquipmentItemForContext('weapon', cleanWeapon, {
+        vocation: 'ek',
+        focus: 'attack',
+        playstyle: 'solo',
+        knightWeaponClass: 'sword',
+      }).score,
+    );
+
+    // Solo favors direct weapon atk/crit/imbue; Party favors ML/skill/cooldown augments
+    const mlHeavyItem = {
+      ...getEquipmentItem('helmet', 'royal_helmet')!,
+      bonuses: { magicLevel: 5, distanceSkill: 4 },
+      imbueSlots: 0,
+      augments: 'Divine Caldera -> -2s cooldown',
+    };
+    const critImbueItem = {
+      ...getEquipmentItem('helmet', 'royal_helmet')!,
+      bonuses: { critChancePct: 6, critExtraDmgPct: 20 },
+      imbueSlots: 2,
+      augments: '',
+    };
+
+    const mlSolo = scoreEquipmentItemForContext('helmet', mlHeavyItem, {
+      vocation: 'rp',
+      focus: 'attack',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    const mlParty = scoreEquipmentItemForContext('helmet', mlHeavyItem, {
+      vocation: 'rp',
+      focus: 'attack',
+      playstyle: 'party',
+      knightWeaponClass: 'sword',
+    }).score;
+    const critSolo = scoreEquipmentItemForContext('helmet', critImbueItem, {
+      vocation: 'rp',
+      focus: 'attack',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    const critParty = scoreEquipmentItemForContext('helmet', critImbueItem, {
+      vocation: 'rp',
+      focus: 'attack',
+      playstyle: 'party',
+      knightWeaponClass: 'sword',
+    }).score;
+
+    expect(mlParty).toBeGreaterThan(mlSolo);
+    expect(critSolo).toBeGreaterThan(critParty);
+
+    // Attack deltas never contain defense-only keys
+    const ekLoadout = equipItemOnLoadout(
+      createEmptyEquipmentLoadout(),
+      'weapon',
+      getEquipmentItem('weapon', 'bright_sword')!,
+    );
+    const atkRes = recommendNextEquipmentUpgrade({
+      loadout: ekLoadout,
+      vocation: 'ek',
+      level: 500,
+      focus: 'attack',
+      playstyle: 'party',
+      knightWeaponClass: 'sword',
+    });
+    for (const d of atkRes.anchorSlot?.bestForLevel?.deltas ?? []) {
+      expect([
+        'attack',
+        'atkMod',
+        'ml',
+        'skill',
+        'crit',
+        'critExtra',
+        'augment',
+        'augmentCd',
+        'imbues',
+      ]).toContain(d.key);
+    }
+  });
+
+  it('ignores elemental resistances and speed in Healing & Sustain focus and excludes Fish Tail (Equipped)', () => {
+    expect(getEquipmentItem('boots', 'fish_tail_equipped')).toBeNull();
+
+    const baseAmulet = getEquipmentItem('amulet', 'gearwheel_chain')!;
+    const withElemAndSpeed = {
+      ...baseAmulet,
+      resist: { Death: 15, Ice: 12, Fire: 10 },
+      bonuses: { speed: 300 },
+    };
+    expect(
+      scoreEquipmentItemForContext('amulet', withElemAndSpeed, {
+        vocation: 'ed',
+        focus: 'healing',
+        playstyle: 'party',
+        knightWeaponClass: 'sword',
+      }).score,
+    ).toBe(
+      scoreEquipmentItemForContext('amulet', baseAmulet, {
+        vocation: 'ed',
+        focus: 'healing',
+        playstyle: 'party',
+        knightWeaponClass: 'sword',
+      }).score,
+    );
+
+    expect(
+      isPermanentNonConsumableItem({
+        ...getEquipmentItem('boots', 'boots_of_haste')!,
+        id: 'some_internal_equipped',
+        name: 'Some Item (Equipped)',
+      }),
+    ).toBe(false);
+    expect(
+      isPermanentNonConsumableItem({
+        ...getEquipmentItem('boots', 'boots_of_haste')!,
+        id: 'some_internal_unequipped',
+        name: 'Some Item (Unequipped)',
+      }),
+    ).toBe(false);
+
+    const rpLoadout = equipItemOnLoadout(
+      createEmptyEquipmentLoadout(),
+      'boots',
+      getEquipmentItem('boots', 'boots_of_haste')!,
+    );
+    const healRes = recommendNextEquipmentUpgrade({
+      loadout: rpLoadout,
+      vocation: 'rp',
+      level: 261,
+      focus: 'healing',
+      playstyle: 'solo',
+    });
+    const bootsRank = healRes.slotRankings.find((s) => s.slot === 'boots');
+    expect(bootsRank?.bestForLevel?.item.id).not.toBe('fish_tail_equipped');
+    for (const d of bootsRank?.bestForLevel?.deltas ?? []) {
+      expect(d.key).not.toBe('speed');
+    }
   });
 });

@@ -83,6 +83,10 @@ import {
 } from '@/lib/realReports';
 import type { HuntRotationRecommendation } from '@/lib/creatures';
 import {
+  applySkillsToCombatStats,
+  type SkillsCapture,
+} from '@/lib/analyserImage';
+import {
   CharacterEditorModal,
   PlansModal,
   VisitorAuthPromptModal,
@@ -294,7 +298,7 @@ const NAV_CONFIG: Array<{
 ];
 
 export function PotionLabWorkspace() {
-  const { locale, setLocale, dict } = useI18n();
+  const { locale, setLocale, dict, formatMsg } = useI18n();
   const { user, authReady, signOutUser } = useAuth();
   const storedRaw = useSyncExternalStore(
     (cb) => subscribeKey(STORAGE_EVENT, cb),
@@ -437,6 +441,15 @@ export function PotionLabWorkspace() {
     expiresAtMs: number;
   } | null>(null);
   const [temporaryReportExpired, setTemporaryReportExpired] = useState(false);
+  const [skillsToast, setSkillsToast] = useState<string | null>(null);
+  const skillsToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (skillsToastTimerRef.current) {
+        clearTimeout(skillsToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const isCloudMatched = Boolean(uid && cloudUid === uid);
   const isAdmin = Boolean(isCloudMatched && isAdminState && user?.emailVerified);
@@ -1125,6 +1138,98 @@ export function PotionLabWorkspace() {
       }
       return remaining;
     });
+  };
+
+  const handleApplySkillsToCharacter = async (
+    slotId: string | null,
+    capture: SkillsCapture,
+  ) => {
+    const showSkillsToast = (message: string) => {
+      setSkillsToast(message);
+      if (skillsToastTimerRef.current) {
+        clearTimeout(skillsToastTimerRef.current);
+      }
+      skillsToastTimerRef.current = setTimeout(() => {
+        setSkillsToast(null);
+      }, 4500);
+    };
+
+    const target = slotId
+      ? charactersState.find((c) => c.slotId === slotId) ?? null
+      : null;
+
+    if (!target) {
+      const result = applySkillsToCombatStats(capture, combatStats);
+      const changedLabels: string[] = [];
+      if (result.next.level !== combatStats.level)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.level);
+      if (result.next.magicLevel !== combatStats.magicLevel)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.magicLevel);
+      if (result.next.meleeSkill !== combatStats.meleeSkill)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.meleeSkill);
+      if (result.next.distanceSkill !== combatStats.distanceSkill)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.distanceSkill);
+      if (result.next.critChancePct !== combatStats.critChancePct)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.critChancePct);
+      if (result.next.critExtraDmgPct !== combatStats.critExtraDmgPct)
+        changedLabels.push(dict.reports.printSkillsFieldLabels.critExtraDmgPct);
+      if (changedLabels.length === 0) return;
+      writeCombatStatsToStorage(result.next, true);
+      showSkillsToast(
+        formatMsg(dict.reports.printSkillsUpdatedToast, {
+          charName: dict.reports.charPickerTargetLabel,
+          fields: changedLabels.join(', '),
+        }),
+      );
+      return;
+    }
+
+    const baseStats = applyCharacterToCombatStats(target, combatStats);
+    const result = applySkillsToCombatStats(capture, baseStats);
+    const changedLabels: string[] = [];
+    if (result.next.level !== target.level)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.level);
+    if (result.next.magicLevel !== target.magicLevel)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.magicLevel);
+    if (result.next.meleeSkill !== target.meleeSkill)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.meleeSkill);
+    if (result.next.distanceSkill !== target.distanceSkill)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.distanceSkill);
+    if (result.next.critChancePct !== target.critChancePct)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.critChancePct);
+    if (result.next.critExtraDmgPct !== target.critExtraDmgPct)
+      changedLabels.push(dict.reports.printSkillsFieldLabels.critExtraDmgPct);
+    if (changedLabels.length === 0) return;
+
+    const updatedProfile: CharacterProfile = {
+      ...target,
+      level: result.next.level,
+      magicLevel: result.next.magicLevel,
+      meleeSkill: result.next.meleeSkill,
+      distanceSkill: result.next.distanceSkill,
+      critChancePct: result.next.critChancePct,
+      critExtraDmgPct: result.next.critExtraDmgPct,
+    };
+
+    setCharactersState((prev) =>
+      prev.map((c) => (c.slotId === updatedProfile.slotId ? updatedProfile : c)),
+    );
+    if (target.slotId === activeCharacterSlot) {
+      writeCombatStatsToStorage(result.next, true);
+    }
+    if (uid) {
+      try {
+        await saveCharacterSlot(uid, updatedProfile, false);
+      } catch (err) {
+        console.warn('Falha ao persistir atualização de Skills:', err);
+      }
+    }
+    showSkillsToast(
+      formatMsg(dict.reports.printSkillsUpdatedToast, {
+        charName: updatedProfile.name,
+        fields: changedLabels.join(', '),
+      }),
+    );
   };
 
   const handleSaveSimulation = async <
@@ -2603,6 +2708,9 @@ export function PotionLabWorkspace() {
                   onDeleteReport={handleDeleteRealReport}
                   onApplyToHunt={handleApplyReportToHunt}
                   onApplyCombatSuggestion={handleApplyCombatSuggestion}
+                  characters={characters}
+                  activeCharacterSlotId={activeCharacterSlot}
+                  onUpdateCharacterSkills={handleApplySkillsToCharacter}
                 />
               ) : safeActiveSection === 'settings' ? (
                 <SettingsView
@@ -2691,6 +2799,15 @@ export function PotionLabWorkspace() {
           isOpen={isVisitorPromptOpen}
           onClose={() => setIsVisitorPromptOpen(false)}
         />
+        {skillsToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-20 md:bottom-5 right-4 z-50 rounded-lg border border-emerald-500/45 bg-[var(--thl-surface)] px-4 py-2.5 text-xs font-medium text-[var(--thl-text)] shadow-xl"
+          >
+            {skillsToast}
+          </div>
+        )}
 
         <PlansModal
           isOpen={isPlansModalOpen}

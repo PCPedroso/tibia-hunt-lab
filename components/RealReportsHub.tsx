@@ -19,6 +19,7 @@ import {
   Clock,
   Coins,
   Columns2,
+  Compass,
   Crown,
   FileJson,
   Flame,
@@ -35,7 +36,23 @@ import {
   X,
 } from 'lucide-react';
 import { AnalyserImageImport } from '@/components/AnalyserImageImport';
+import { ImportExportHelpButton } from '@/components/ImportExportHelpButton';
+import { ImportFolderBar } from '@/components/ImportFolderBar';
+import {
+  ImportReportTour,
+  hasSeenImportTour,
+  markImportTourSeen,
+  type ImportTourStep,
+} from '@/components/ImportReportTour';
+import { ReportsChartComparisonPanel } from '@/components/ReportsChartComparisonPanel';
+import { ReportCharacterPickerModal } from '@/components/ReportCharacterPickerModal';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
+import type { SkillsCapture } from '@/lib/analyserImage';
+import type { CharacterProfile } from '@/lib/characters';
+import {
+  evaluateSkillsUpdate,
+  type SkillsProfileSnapshot,
+} from '@/lib/skillsAnomaly';
 import { useI18n } from '@/lib/i18n/context';
 import {
   type PotionItem,
@@ -64,7 +81,6 @@ import {
   computeCombatSimulationElementShares,
   computeSustainCoverage,
   listKnownSupplyNames,
-  createDemoRealReport,
   formatDurationExact,
   normalizeHuntReport,
   parseHuntAnalyserInput,
@@ -113,6 +129,12 @@ interface RealReportsHubProps {
     rec: HuntRotationRecommendation,
     report: RealHuntReport,
   ) => void;
+  characters?: CharacterProfile[];
+  activeCharacterSlotId?: string;
+  onUpdateCharacterSkills?: (
+    slotId: string | null,
+    capture: SkillsCapture,
+  ) => Promise<void> | void;
 }
 
 type DetailTab = 'overview' | 'supplies' | 'monsters' | 'compare';
@@ -240,6 +262,9 @@ export function RealReportsHub({
   onDeleteReport,
   onApplyToHunt,
   onApplyCombatSuggestion,
+  characters = [],
+  activeCharacterSlotId,
+  onUpdateCharacterSkills,
 }: RealReportsHubProps) {
   const { locale, dict, formatMsg } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -257,9 +282,17 @@ export function RealReportsHub({
   const [loadedBatchKey, setLoadedBatchKey] = useState<string | null>(null);
   const [editingPriceItemKey, setEditingPriceItemKey] = useState<string | null>(null);
   const [editingPriceValue, setEditingPriceValue] = useState<string>('');
+  const [editingTitleTarget, setEditingTitleTarget] = useState<{
+    reportId: string;
+    area: 'list' | 'detail';
+  } | null>(null);
+  const [editingTitleValue, setEditingTitleValue] = useState<string>('');
   const [isSideBySideOpen, setIsSideBySideOpen] = useState(false);
+  const [isChartCompareOpen, setIsChartCompareOpen] = useState(false);
   const [compareReportAId, setCompareReportAId] = useState<string>('');
   const [compareReportBId, setCompareReportBId] = useState<string>('');
+  const [chartSelectedIdsState, setChartSelectedIdsState] = useState<string[] | null>(null);
+  const [chartBaselineIdState, setChartBaselineIdState] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -292,7 +325,7 @@ export function RealReportsHub({
     ? (reports.find((r) => r.id === temporaryReportId) ?? null)
     : null;
   const [pendingOverflowAction, setPendingOverflowAction] = useState<
-    'import' | 'demo' | null
+    'import' | null
   >(null);
   const canSideBySideCompare = isSignedIn && reports.length >= 2;
 
@@ -305,6 +338,13 @@ export function RealReportsHub({
     mode: 'create',
     targetReport: null,
   });
+  const [selectedCharacterSlotId, setSelectedCharacterSlotId] = useState<
+    string | null
+  >(null);
+  const [charPickerState, setCharPickerState] = useState<{
+    isOpen: boolean;
+    returnToImport: boolean;
+  }>({ isOpen: false, returnToImport: false });
 
   const sortedReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -409,6 +449,30 @@ export function RealReportsHub({
       reportsByRecency[1]
     );
   }, [reportsByRecency, compareReportBId, resolvedCompareReportA]);
+
+  const resolvedChartSelectedIds = useMemo(() => {
+    const validIds = new Set(reportsByRecency.map((r) => r.id));
+    if (chartSelectedIdsState !== null) {
+      return chartSelectedIdsState.filter((id) => validIds.has(id));
+    }
+    return reportsByRecency
+      .slice(0, Math.min(3, reportsByRecency.length))
+      .map((r) => r.id);
+  }, [reportsByRecency, chartSelectedIdsState]);
+
+  const resolvedChartBaselineId = useMemo(() => {
+    if (
+      chartBaselineIdState &&
+      resolvedChartSelectedIds.includes(chartBaselineIdState)
+    ) {
+      return chartBaselineIdState;
+    }
+    return (
+      resolvedChartSelectedIds[resolvedChartSelectedIds.length - 1] ??
+      resolvedChartSelectedIds[0] ??
+      ''
+    );
+  }, [resolvedChartSelectedIds, chartBaselineIdState]);
 
   const resolvedSupplies = useMemo(() => {
     if (!selectedReport?.analyserExtra) return [];
@@ -572,6 +636,11 @@ export function RealReportsHub({
   }, [bestiarySummary, combatStats, potions, serverPreset, activeCombatPayload]);
 
   const openImportModal = () => {
+    if (characters.length > 1) {
+      setCharPickerState({ isOpen: true, returnToImport: false });
+      return;
+    }
+    setSelectedCharacterSlotId(characters[0]?.slotId ?? null);
     setModalState({
       isOpen: true,
       mode: 'create',
@@ -591,53 +660,10 @@ export function RealReportsHub({
     openImportModal();
   };
 
-  const handleLoadDemo = () => {
-    if (isVisitorCapReached) {
-      onRequireAuth();
-      return;
-    }
-    if (overflowKind) {
-      setPendingOverflowAction('demo');
-      return;
-    }
-    runLoadDemo();
-  };
-
   const confirmOverflowAction = () => {
     const action = pendingOverflowAction;
     setPendingOverflowAction(null);
     if (action === 'import') openImportModal();
-    if (action === 'demo') runLoadDemo();
-  };
-
-  const runLoadDemo = () => {
-    const baseDemo = createDemoRealReport();
-    const matchingRpSim = combatSims.find(
-      (s) => s.payload.characterSnapshot?.vocation === 'rp',
-    );
-    const draft = readCombatRotationDraft();
-    const demoSnapshot =
-      matchingRpSim?.payload ??
-      buildActiveCombatSimPayload(
-        potions,
-        {
-          ...combatStats,
-          vocation: 'rp',
-        },
-        serverPreset === 'rubinot',
-        draft,
-      );
-    const demo: RealHuntReport = {
-      ...baseDemo,
-      linkedCombatSimId: matchingRpSim?.simId,
-      linkedCombatSnapshot: demoSnapshot,
-      linkedCombatTitle:
-        matchingRpSim?.title ?? `${VOCATION_META.rp.label} · ${dict.reports.importCompActiveOption}`,
-      linkedCombatChanged: false,
-    };
-    onCreateReport(demo);
-    setSelectedId(demo.id);
-    setActiveTab('overview');
   };
 
   const handleSaveUnitPrice = (itemName: string) => {
@@ -657,6 +683,29 @@ export function RealReportsHub({
       customItemPrices: nextPrices,
     });
     setEditingPriceItemKey(null);
+  };
+
+  const startEditingTitle = (
+    report: RealHuntReport,
+    area: 'list' | 'detail',
+  ) => {
+    setEditingTitleTarget({ reportId: report.id, area });
+    setEditingTitleValue(report.title);
+  };
+
+  const handleSaveReportTitle = (report: RealHuntReport) => {
+    const trimmed = editingTitleValue.trim();
+    if (!trimmed) {
+      setEditingTitleTarget(null);
+      return;
+    }
+    if (trimmed !== report.title) {
+      onUpdateReport({
+        ...report,
+        title: trimmed,
+      });
+    }
+    setEditingTitleTarget(null);
   };
 
   const handleApplyHunt = (report: RealHuntReport) => {
@@ -714,40 +763,54 @@ export function RealReportsHub({
           </span>
 
           {canSideBySideCompare && (
-            <button
-              type="button"
-              onClick={() => setIsSideBySideOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isSideBySideOpen
-                  ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
-                  : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {isSideBySideOpen
-                  ? dict.reports.sideCompareCloseBtn
-                  : dict.reports.sideCompareBtn}
-              </span>
-            </button>
-          )}
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsChartCompareOpen((v) => {
+                    const next = !v;
+                    if (next) setIsSideBySideOpen(false);
+                    return next;
+                  });
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isChartCompareOpen
+                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isChartCompareOpen
+                    ? dict.reports.chartCompareCloseBtn
+                    : dict.reports.chartCompareBtn}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleLoadDemo}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {isAtCap ? (
-              <Lock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : overflowKind === 'replace-oldest' ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : overflowKind ? (
-              <Clock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-            )}
-            <span>{dict.reports.loadDemoBtn}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSideBySideOpen((v) => {
+                    const next = !v;
+                    if (next) setIsChartCompareOpen(false);
+                    return next;
+                  });
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isSideBySideOpen
+                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isSideBySideOpen
+                    ? dict.reports.sideCompareCloseBtn
+                    : dict.reports.sideCompareBtn}
+                </span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -908,6 +971,20 @@ export function RealReportsHub({
         </>
       )}
 
+      {/* Multi-Report Graphical Comparison Panel (Logged-in users with 2+ reports) */}
+      {isChartCompareOpen && canSideBySideCompare && (
+        <ReportsChartComparisonPanel
+          reports={reportsByRecency}
+          selectedIds={resolvedChartSelectedIds}
+          baselineId={resolvedChartBaselineId}
+          potions={potions}
+          combatStats={combatStats}
+          onChangeSelectedIds={setChartSelectedIdsState}
+          onChangeBaselineId={setChartBaselineIdState}
+          onClose={() => setIsChartCompareOpen(false)}
+        />
+      )}
+
       {/* Side-by-Side 2-Report Comparator Panel (Logged-in users with 2+ reports) */}
       {isSideBySideOpen &&
         canSideBySideCompare &&
@@ -954,14 +1031,7 @@ export function RealReportsHub({
               <Upload className="w-4 h-4" aria-hidden="true" />
               <span>{dict.reports.emptyCta}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleLoadDemo}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-sm font-medium text-[var(--thl-text)] transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
-              <span>{dict.reports.emptyDemoCta}</span>
-            </button>
+            <ImportExportHelpButton />
           </div>
         </section>
       ) : (
@@ -1036,6 +1106,9 @@ export function RealReportsHub({
                 const metrics = normalizeHuntReport(rep);
                 const topMonster = rep.killedMonsters[0];
                 const isConfirmDelete = pendingDeleteId === rep.id;
+                const isEditingListTitle =
+                  editingTitleTarget?.reportId === rep.id &&
+                  editingTitleTarget?.area === 'list';
 
                 return (
                   <div
@@ -1046,25 +1119,80 @@ export function RealReportsHub({
                         : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
                     }`}
                   >
+                    <div className="flex items-start justify-between gap-2">
+                      {isEditingListTitle ? (
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value={editingTitleValue}
+                            onChange={(e) => setEditingTitleValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveReportTitle(rep);
+                              } else if (e.key === 'Escape') {
+                                setEditingTitleTarget(null);
+                              }
+                            }}
+                            aria-label={dict.reports.renameReportInputLabel}
+                            maxLength={80}
+                            className="min-w-0 flex-1 px-2 py-0.5 rounded bg-[var(--thl-bg)] border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-text)] focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveReportTitle(rep)}
+                            aria-label={dict.common.save}
+                            className="p-1 text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitleTarget(null)}
+                            aria-label={dict.common.cancel}
+                            className="p-1 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(rep.id);
+                              setPendingDeleteId(null);
+                            }}
+                            className="min-w-0 text-left text-xs font-semibold text-[var(--thl-text)] hover:text-[var(--thl-accent)] line-clamp-1 cursor-pointer transition-colors"
+                          >
+                            {rep.title}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditingTitle(rep, 'list')}
+                            aria-label={`${dict.reports.renameReportBtn}: ${rep.title}`}
+                            title={dict.reports.renameReportBtn}
+                            className="p-0.5 rounded text-[var(--thl-accent)] opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-accent)] shrink-0">
+                        {rep.vocation
+                          ? VOCATION_META[rep.vocation].short
+                          : rep.sourceFormat.toUpperCase()}
+                      </span>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedId(rep.id);
                         setPendingDeleteId(null);
                       }}
-                      className="w-full text-left flex flex-col gap-1.5 cursor-pointer"
+                      className="w-full text-left flex flex-col gap-1.5 mt-1.5 cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold text-[var(--thl-text)] line-clamp-1">
-                          {rep.title}
-                        </span>
-                        <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-accent)] shrink-0">
-                          {rep.vocation
-                            ? VOCATION_META[rep.vocation].short
-                            : rep.sourceFormat.toUpperCase()}
-                        </span>
-                      </div>
-
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--thl-text-muted)]">
                         <span className="truncate">
                           {topMonster
@@ -1155,9 +1283,60 @@ export function RealReportsHub({
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg md:text-xl font-bold text-[var(--thl-text)] truncate">
-                        {selectedReport.title}
-                      </h2>
+                      {editingTitleTarget?.reportId === selectedReport.id &&
+                      editingTitleTarget?.area === 'detail' ? (
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-md">
+                          <input
+                            type="text"
+                            value={editingTitleValue}
+                            onChange={(e) => setEditingTitleValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveReportTitle(selectedReport);
+                              } else if (e.key === 'Escape') {
+                                setEditingTitleTarget(null);
+                              }
+                            }}
+                            aria-label={dict.reports.renameReportInputLabel}
+                            maxLength={80}
+                            className="min-w-0 flex-1 px-2.5 py-1 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-accent)] font-display text-base md:text-lg font-bold text-[var(--thl-text)] focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveReportTitle(selectedReport)}
+                            aria-label={dict.common.save}
+                            className="p-1.5 text-emerald-400 hover:text-emerald-300 cursor-pointer shrink-0"
+                          >
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitleTarget(null)}
+                            aria-label={dict.common.cancel}
+                            className="p-1.5 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h2 className="font-display text-lg md:text-xl font-bold text-[var(--thl-text)] truncate">
+                            {selectedReport.title}
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startEditingTitle(selectedReport, 'detail')
+                            }
+                            aria-label={dict.reports.renameReportBtn}
+                            title={dict.reports.renameReportBtn}
+                            className="p-1 rounded text-[var(--thl-accent)] opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                       {selectedReport.vocation && (
                         <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] border border-[var(--thl-accent)]/30">
                           {VOCATION_META[selectedReport.vocation].label}
@@ -3041,6 +3220,23 @@ export function RealReportsHub({
           key={`${modalState.mode}-${modalState.targetReport?.id ?? 'new'}`}
           mode={modalState.mode}
           targetReport={modalState.targetReport}
+          targetCharacter={
+            modalState.mode === 'create'
+              ? (characters.find((c) => c.slotId === selectedCharacterSlotId) ??
+                  characters.find((c) => c.slotId === activeCharacterSlotId) ??
+                  characters[0] ??
+                  null)
+              : (characters.find(
+                  (c) => c.slotId === modalState.targetReport?.characterSlotId,
+                ) ??
+                  characters.find((c) => c.slotId === activeCharacterSlotId) ??
+                  characters[0] ??
+                  null)
+          }
+          canSwitchCharacter={characters.length > 1}
+          onRequestSwitchCharacter={() =>
+            setCharPickerState({ isOpen: true, returnToImport: true })
+          }
           defaultVocation={combatStats.vocation}
           potions={potions}
           combatStats={combatStats}
@@ -3049,14 +3245,15 @@ export function RealReportsHub({
           overflowKind={modalState.mode === 'create' ? overflowKind : null}
           savedReportsCount={savedReportsCount}
           maxReportsAllowed={maxReportsAllowed}
-          onClose={() =>
+          onClose={() => {
+            setCharPickerState({ isOpen: false, returnToImport: false });
             setModalState({
               isOpen: false,
               mode: 'create',
               targetReport: null,
-            })
-          }
-          onSave={(savedReport) => {
+            });
+          }}
+          onSave={(savedReport, skillsUpdate) => {
             if (modalState.mode === 'edit-extra') {
               onUpdateReport(savedReport);
             } else {
@@ -3064,11 +3261,44 @@ export function RealReportsHub({
               setSelectedId(savedReport.id);
               setActiveTab('overview');
             }
+            if (skillsUpdate && onUpdateCharacterSkills) {
+              void onUpdateCharacterSkills(
+                skillsUpdate.slotId,
+                skillsUpdate.capture,
+              );
+            }
+            setCharPickerState({ isOpen: false, returnToImport: false });
             setModalState({
               isOpen: false,
               mode: 'create',
               targetReport: null,
             });
+          }}
+        />
+      )}
+
+      {/* Character Picker Modal (before import when >1 char, or switch from critical alert) */}
+      {charPickerState.isOpen && characters.length > 1 && (
+        <ReportCharacterPickerModal
+          characters={characters}
+          activeCharacterSlotId={activeCharacterSlotId}
+          initialSelectedSlotId={
+            selectedCharacterSlotId ?? activeCharacterSlotId
+          }
+          onClose={() =>
+            setCharPickerState({ isOpen: false, returnToImport: false })
+          }
+          onSelect={(chosen) => {
+            setSelectedCharacterSlotId(chosen.slotId);
+            const returning = charPickerState.returnToImport;
+            setCharPickerState({ isOpen: false, returnToImport: false });
+            if (!returning) {
+              setModalState({
+                isOpen: true,
+                mode: 'create',
+                targetReport: null,
+              });
+            }
           }}
         />
       )}
@@ -3494,6 +3724,9 @@ function ReportsSideBySidePanel({
 interface ImportReportModalProps {
   mode: 'create' | 'edit-extra';
   targetReport: RealHuntReport | null;
+  targetCharacter: CharacterProfile | null;
+  canSwitchCharacter: boolean;
+  onRequestSwitchCharacter: () => void;
   defaultVocation: VocationId;
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
@@ -3503,12 +3736,18 @@ interface ImportReportModalProps {
   savedReportsCount: number;
   maxReportsAllowed: number;
   onClose: () => void;
-  onSave: (report: RealHuntReport) => void;
+  onSave: (
+    report: RealHuntReport,
+    skillsUpdate?: { slotId: string | null; capture: SkillsCapture },
+  ) => void;
 }
 
 function ImportReportModal({
   mode,
   targetReport,
+  targetCharacter,
+  canSwitchCharacter,
+  onRequestSwitchCharacter,
   defaultVocation,
   potions,
   combatStats,
@@ -3521,18 +3760,122 @@ function ImportReportModal({
   onSave,
 }: ImportReportModalProps) {
   const { locale, dict, formatMsg } = useI18n();
+  const initialVocation =
+    targetReport?.vocation ?? targetCharacter?.vocation ?? defaultVocation;
   const [rawHuntInput, setRawHuntInput] = useState('');
   const [customTitle, setCustomTitle] = useState(targetReport?.title ?? '');
-  const [vocation, setVocation] = useState<VocationId>(
-    targetReport?.vocation ?? defaultVocation,
+  const currentTargetSlotId = targetCharacter?.slotId ?? null;
+  const pickPreferredSimId = useCallback(
+    (char: CharacterProfile | null, voc: VocationId) => {
+      if (char) {
+        const bySlot = combatSims.find((s) => s.characterSlotId === char.slotId);
+        if (bySlot) return bySlot.simId;
+      }
+      const sameVoc = combatSims.find(
+        (s) => s.payload.characterSnapshot?.vocation === voc,
+      );
+      return sameVoc?.simId ?? combatSims[0]?.simId ?? 'active';
+    },
+    [combatSims],
   );
-  const [selectedCompSource, setSelectedCompSource] = useState<string>(() => {
-    if (targetReport?.linkedCombatSimId) return targetReport.linkedCombatSimId;
-    const sameVoc = combatSims.find(
-      (s) => s.payload.characterSnapshot?.vocation === defaultVocation,
-    );
-    return sameVoc?.simId ?? combatSims[0]?.simId ?? 'active';
-  });
+  const [vocationOverride, setVocationOverride] = useState<{
+    slotId: string | null;
+    value: VocationId;
+  } | null>(null);
+  const vocation: VocationId =
+    vocationOverride && vocationOverride.slotId === currentTargetSlotId
+      ? vocationOverride.value
+      : (targetCharacter?.vocation ?? initialVocation);
+  const setVocation = useCallback(
+    (value: VocationId) =>
+      setVocationOverride({ slotId: currentTargetSlotId, value }),
+    [currentTargetSlotId],
+  );
+  const [compSourceOverride, setCompSourceOverride] = useState<{
+    slotId: string | null;
+    value: string;
+  } | null>(() =>
+    targetReport?.linkedCombatSimId
+      ? { slotId: currentTargetSlotId, value: targetReport.linkedCombatSimId }
+      : null,
+  );
+  const selectedCompSource: string =
+    compSourceOverride && compSourceOverride.slotId === currentTargetSlotId
+      ? compSourceOverride.value
+      : (targetReport?.linkedCombatSimId ??
+          pickPreferredSimId(targetCharacter, vocation));
+  const setSelectedCompSource = useCallback(
+    (value: string) =>
+      setCompSourceOverride({ slotId: currentTargetSlotId, value }),
+    [currentTargetSlotId],
+  );
+  const [pendingSkills, setPendingSkills] = useState<{
+    capture: SkillsCapture | null;
+    fileName?: string;
+    seq: number;
+  }>({ capture: null, seq: 0 });
+  const skillsProfileSnapshot: SkillsProfileSnapshot = useMemo(
+    () =>
+      targetCharacter
+        ? {
+            name: targetCharacter.name,
+            vocation: targetCharacter.vocation,
+            level: targetCharacter.level,
+            magicLevel: targetCharacter.magicLevel,
+            meleeSkill: targetCharacter.meleeSkill,
+            distanceSkill: targetCharacter.distanceSkill,
+            critChancePct: targetCharacter.critChancePct,
+            critExtraDmgPct: targetCharacter.critExtraDmgPct,
+          }
+        : {
+            name: '',
+            vocation: combatStats.vocation,
+            level: combatStats.level,
+            magicLevel: combatStats.magicLevel,
+            meleeSkill: combatStats.meleeSkill,
+            distanceSkill: combatStats.distanceSkill,
+            critChancePct: combatStats.critChancePct,
+            critExtraDmgPct: combatStats.critExtraDmgPct,
+          },
+    [targetCharacter, combatStats],
+  );
+  const skillsEvaluation = useMemo(() => {
+    if (!pendingSkills.capture || !pendingSkills.capture.ok) return null;
+    return evaluateSkillsUpdate({
+      current: skillsProfileSnapshot,
+      capture: pendingSkills.capture,
+      serverPreset: targetCharacter?.serverPreset ?? serverPreset,
+      serverMultiplierPct:
+        targetCharacter?.serverMultiplierPct ?? combatStats.serverMultiplierPct,
+      fileName: pendingSkills.fileName,
+    });
+  }, [
+    pendingSkills,
+    skillsProfileSnapshot,
+    targetCharacter,
+    serverPreset,
+    combatStats.serverMultiplierPct,
+  ]);
+  const handleSkillsRead = useCallback(
+    (capture: SkillsCapture | null, fileName?: string) => {
+      setPendingSkills((prev) => ({ capture, fileName, seq: prev.seq + 1 }));
+    },
+    [],
+  );
+  const applySkillsEvalKey = `${currentTargetSlotId ?? 'none'}:${pendingSkills.seq}:${skillsEvaluation?.severity ?? 'none'}:${skillsEvaluation?.defaultApplyChecked ? 1 : 0}`;
+  const [applySkillsOverride, setApplySkillsOverride] = useState<{
+    key: string;
+    checked: boolean;
+  } | null>(null);
+  const applySkillsChecked =
+    applySkillsOverride && applySkillsOverride.key === applySkillsEvalKey
+      ? applySkillsOverride.checked
+      : Boolean(skillsEvaluation?.defaultApplyChecked);
+  const setApplySkillsChecked = useCallback(
+    (checked: boolean) =>
+      setApplySkillsOverride({ key: applySkillsEvalKey, checked }),
+    [applySkillsEvalKey],
+  );
   const [huntError, setHuntError] = useState<string | null>(null);
   const [parsedBaseReport, setParsedBaseReport] = useState<RealHuntReport | null>(
     targetReport,
@@ -3559,6 +3902,53 @@ function ImportReportModal({
   );
 
   const huntFileInputRef = useRef<HTMLInputElement>(null);
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(
+    () => mode === 'create' && !hasSeenImportTour(),
+  );
+
+  const closeTourAndRemember = useCallback(() => {
+    markImportTourSeen();
+    setIsTourOpen(false);
+  }, []);
+
+  const tourSteps: ImportTourStep[] = useMemo(() => {
+    const base: ImportTourStep[] = [
+      {
+        targetId: 'import-help',
+        title: dict.reports.importTourStepHelpTitle,
+        body: dict.reports.importTourStepHelpBody,
+        actionLabel: dict.reports.importTourOpenHelpBtn,
+        onAction: () => setIsHelpOpen(true),
+      },
+    ];
+    if (mode === 'create') {
+      base.push(
+        {
+          targetId: 'import-meta',
+          title: dict.reports.importTourStepMetaTitle,
+          body: dict.reports.importTourStepMetaBody,
+        },
+        {
+          targetId: 'import-hunt-source',
+          title: dict.reports.importTourStepFileTitle,
+          body: dict.reports.importTourStepFileBody,
+        },
+        {
+          targetId: 'import-build-link',
+          title: dict.reports.importTourStepBuildTitle,
+          body: dict.reports.importTourStepBuildBody,
+        },
+      );
+    }
+    base.push({
+      targetId: 'import-extra',
+      title: dict.reports.importTourStepExtraTitle,
+      body: dict.reports.importTourStepExtraBody,
+    });
+    return base;
+  }, [mode, dict.reports]);
 
   const activeCombatPayload = useMemo(
     () =>
@@ -3667,26 +4057,48 @@ function ImportReportModal({
         }
       : undefined;
 
+    const skillsUpdate =
+      applySkillsChecked &&
+      skillsEvaluation?.hasChanges &&
+      pendingSkills.capture?.ok
+        ? {
+            slotId: targetCharacter?.slotId ?? null,
+            capture: pendingSkills.capture,
+          }
+        : undefined;
+
     if (mode === 'edit-extra') {
-      onSave({
-        ...parsedBaseReport,
-        title: customTitle.trim() || parsedBaseReport.title,
-        vocation,
-        analyserExtra: cleanExtra,
-      });
+      onSave(
+        {
+          ...parsedBaseReport,
+          title: customTitle.trim() || parsedBaseReport.title,
+          vocation,
+          characterSlotId:
+            parsedBaseReport.characterSlotId ?? targetCharacter?.slotId,
+          characterName:
+            parsedBaseReport.characterName ?? targetCharacter?.name,
+          analyserExtra: cleanExtra,
+        },
+        skillsUpdate,
+      );
       return;
     }
 
-    onSave({
-      ...parsedBaseReport,
-      title: customTitle.trim() || parsedBaseReport.title,
-      vocation,
-      analyserExtra: cleanExtra,
-      linkedCombatSimId: selectedCombatSimObj?.simId,
-      linkedCombatSnapshot: selectedCompPayload,
-      linkedCombatTitle: selectedCompTitle,
-      linkedCombatChanged: false,
-    });
+    onSave(
+      {
+        ...parsedBaseReport,
+        title: customTitle.trim() || parsedBaseReport.title,
+        vocation,
+        characterSlotId: targetCharacter?.slotId,
+        characterName: targetCharacter?.name,
+        analyserExtra: cleanExtra,
+        linkedCombatSimId: selectedCombatSimObj?.simId,
+        linkedCombatSnapshot: selectedCompPayload,
+        linkedCombatTitle: selectedCompTitle,
+        linkedCombatChanged: false,
+      },
+      skillsUpdate,
+    );
   };
 
   return (
@@ -3698,23 +4110,74 @@ function ImportReportModal({
       <div className="w-full max-w-3xl rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[var(--thl-border)] flex items-center justify-between gap-3 shrink-0">
-          <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)]">
+          <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)] truncate">
             {mode === 'edit-extra'
               ? dict.reports.modalEditExtraTitle
               : dict.reports.modalNewTitle}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={dict.common.close}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsTourOpen(true)}
+              aria-label={dict.reports.importTourBtn}
+              title={dict.reports.importTourBtn}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Compass
+                className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">{dict.reports.importTourBtn}</span>
+            </button>
+            <div data-tour-id="import-help">
+              <ImportExportHelpButton
+                open={isHelpOpen}
+                onOpenChange={setIsHelpOpen}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={dict.common.close}
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="p-5 overflow-y-auto flex flex-col gap-6">
+        <div
+          ref={modalBodyRef}
+          className="p-5 overflow-y-auto flex flex-col gap-6"
+        >
+          {targetCharacter && (
+            <div className="rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <span className="text-[var(--thl-text-muted)]">
+                  {dict.reports.charPickerTargetLabel}:{' '}
+                </span>
+                <span className="font-semibold text-[var(--thl-text)]">
+                  {targetCharacter.name}
+                </span>
+                <span className="font-mono tabular-nums text-[var(--thl-text-muted)]">
+                  {' '}
+                  · {VOCATION_META[targetCharacter.vocation].short} · Lv{' '}
+                  {formatNumber(targetCharacter.level, 0, locale)}
+                </span>
+              </div>
+              {canSwitchCharacter && (
+                <button
+                  type="button"
+                  onClick={onRequestSwitchCharacter}
+                  className="min-h-[34px] px-3 rounded-lg border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-accent)] hover:border-[var(--thl-accent)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {dict.reports.charPickerSwitchBtn}
+                </button>
+              )}
+            </div>
+          )}
+
           {mode === 'create' && overflowKind && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -3745,7 +4208,10 @@ function ImportReportModal({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div
+                data-tour-id="import-meta"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+              >
                 <label className="sm:col-span-2 flex flex-col gap-1 text-xs">
                   <span className="text-[var(--thl-text-muted)] font-medium">
                     {dict.reports.reportTitleLabel}
@@ -3777,42 +4243,64 @@ function ImportReportModal({
                 </label>
               </div>
 
+              {/* Default folder & explicit override for Hunting_Session */}
+              <ImportFolderBar
+                kind="huntSession"
+                onSelectFile={(file) => {
+                  void file.text().then((text) => tryParseHuntText(text));
+                }}
+              />
+
               {/* Dropzone */}
               <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => void handleHuntDrop(e)}
-                onClick={() => huntFileInputRef.current?.click()}
-                className="rounded-xl border border-dashed border-[var(--thl-border)] hover:border-[var(--thl-accent)] bg-[var(--thl-bg)] p-4 text-center cursor-pointer transition-colors flex flex-col items-center gap-1.5"
+                data-tour-id="import-hunt-source"
+                className="flex flex-col gap-3"
               >
-                <FileJson className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
-                <span className="text-xs font-medium text-[var(--thl-text)]">
-                  {dict.reports.dropzoneLabel}
-                </span>
-                <span className="text-[11px] text-[var(--thl-text-muted)]">
-                  {dict.reports.dropzoneSub}
-                </span>
-                <input
-                  ref={huntFileInputRef}
-                  type="file"
-                  accept=".json,.txt,application/json,text/plain"
-                  onChange={(e) => void handleHuntFileChange(e)}
-                  className="hidden"
+                {/* Default folder & explicit override for Hunting_Session */}
+                <ImportFolderBar
+                  kind="huntSession"
+                  onSelectFile={(file) => {
+                    void file.text().then((text) => tryParseHuntText(text));
+                  }}
                 />
-              </div>
 
-              {/* Paste Hunt Analyser textarea */}
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="text-[var(--thl-text-muted)] font-medium">
-                  {dict.reports.pasteHuntLabel}
-                </span>
-                <textarea
-                  rows={4}
-                  value={rawHuntInput}
-                  onChange={(e) => tryParseHuntText(e.target.value)}
-                  placeholder={dict.reports.pasteHuntPlaceholder}
-                  className="w-full p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
-                />
-              </label>
+                {/* Dropzone */}
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => void handleHuntDrop(e)}
+                  onClick={() => huntFileInputRef.current?.click()}
+                  className="rounded-xl border border-dashed border-[var(--thl-border)] hover:border-[var(--thl-accent)] bg-[var(--thl-bg)] p-4 text-center cursor-pointer transition-colors flex flex-col items-center gap-1.5"
+                >
+                  <FileJson className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
+                  <span className="text-xs font-medium text-[var(--thl-text)]">
+                    {dict.reports.dropzoneLabel}
+                  </span>
+                  <span className="text-[11px] text-[var(--thl-text-muted)]">
+                    {dict.reports.dropzoneSub}
+                  </span>
+                  <input
+                    ref={huntFileInputRef}
+                    type="file"
+                    accept=".json,.txt,application/json,text/plain"
+                    onChange={(e) => void handleHuntFileChange(e)}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Paste Hunt Analyser textarea */}
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="text-[var(--thl-text-muted)] font-medium">
+                    {dict.reports.pasteHuntLabel}
+                  </span>
+                  <textarea
+                    rows={4}
+                    value={rawHuntInput}
+                    onChange={(e) => tryParseHuntText(e.target.value)}
+                    placeholder={dict.reports.pasteHuntPlaceholder}
+                    className="w-full p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
+                  />
+                </label>
+              </div>
 
               {huntError && (
                 <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
@@ -3834,7 +4322,10 @@ function ImportReportModal({
               )}
 
               {/* Mandatory Composition Link (Bloco A + RTC Caster) */}
-              <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex flex-col gap-2.5 mt-1">
+              <div
+                data-tour-id="import-build-link"
+                className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5 flex flex-col gap-2.5 mt-1"
+              >
                 <div>
                   <h4 className="text-xs font-semibold text-[var(--thl-text)] flex items-center gap-1.5">
                     <Swords className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
@@ -3895,7 +4386,10 @@ function ImportReportModal({
           )}
 
           {/* Step 2: Optional Supply & Impact Analyser Extra */}
-          <section className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]">
+          <section
+            data-tour-id="import-extra"
+            className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]"
+          >
             <div>
               <h3 className="text-sm font-semibold text-[var(--thl-text)]">
                 {dict.reports.step2Title}
@@ -3946,6 +4440,12 @@ function ImportReportModal({
                 onApply={handleApplyPrintExtra}
                 knownItemNames={knownSupplyNames}
                 isPriced={isSupplyPriced}
+                onSkillsRead={handleSkillsRead}
+                skillsEvaluation={skillsEvaluation}
+                applySkillsChecked={applySkillsChecked}
+                onToggleApplySkills={setApplySkillsChecked}
+                canSwitchCharacter={canSwitchCharacter}
+                onSwitchCharacter={onRequestSwitchCharacter}
                 baseReport={
                   parsedBaseReport
                     ? {
@@ -3973,6 +4473,48 @@ function ImportReportModal({
                     />
                     <span>{dict.reports.ocrSuccessNotice}</span>
                   </p>
+                )}
+                {pendingSkills.capture?.ok && skillsEvaluation?.hasChanges && (
+                  <div
+                    className={`rounded-lg border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      skillsEvaluation.severity === 'critical'
+                        ? 'border-rose-500/50 bg-rose-500/10'
+                        : skillsEvaluation.severity === 'warn'
+                          ? 'border-amber-500/45 bg-amber-500/10'
+                          : 'border-[var(--thl-border)] bg-[var(--thl-bg)]'
+                    }`}
+                  >
+                    <label className="flex items-center gap-2 min-h-[34px] cursor-pointer text-[var(--thl-text)]">
+                      <input
+                        type="checkbox"
+                        checked={applySkillsChecked}
+                        onChange={(e) => setApplySkillsChecked(e.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-[var(--thl-accent)]"
+                      />
+                      <span>
+                        {dict.reports.printSkillsApplyToggle} (
+                        <span className="font-mono tabular-nums">
+                          {skillsEvaluation.diffs
+                            .map(
+                              (d) =>
+                                `${dict.reports.printSkillsFieldLabels[d.field]} ${d.from}→${d.to}`,
+                            )
+                            .join(' · ')}
+                        </span>
+                        )
+                      </span>
+                    </label>
+                    {skillsEvaluation.severity === 'critical' &&
+                      canSwitchCharacter && (
+                        <button
+                          type="button"
+                          onClick={onRequestSwitchCharacter}
+                          className="min-h-[34px] px-3 rounded-lg border border-rose-400/60 bg-rose-500/15 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {dict.reports.charPickerSwitchBtn}
+                        </button>
+                      )}
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -4291,6 +4833,15 @@ function ImportReportModal({
           </button>
         </div>
       </div>
+
+      <ImportReportTour
+        isOpen={isTourOpen}
+        steps={tourSteps}
+        scrollContainerRef={modalBodyRef}
+        paused={isHelpOpen}
+        onComplete={closeTourAndRemember}
+        onSkip={closeTourAndRemember}
+      />
     </div>
   );
 }

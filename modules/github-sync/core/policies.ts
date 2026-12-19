@@ -9,12 +9,13 @@ import { matchesPolicyPattern, normalizeRepoPath } from './pathMatch';
 export { matchesPolicyPattern, normalizeRepoPath };
 
 export const DEFAULT_BACKUP_DIR_NAME = '.sync-backups';
-export const DEFAULT_ANCHOR_FILE_NAME = 'VERSION.json';
+export const DEFAULT_ANCHOR_FILE_NAME = '.github-sync-anchor.json';
+export const LEGACY_ANCHOR_FILE_NAME = 'VERSION.json';
 
 export const BASE_IGNORED_RULES_SUMMARY = [
   '.env e .env.* (mantendo .env.example)',
   '.git, .next, .next-dev, out, node_modules, dist, build, coverage, .turbo, .cache, .firebase, .sync-backups',
-  '.DS_Store, *.log (incl. firebase-debug.log / firestore-debug.log), DRAFT_firestore.rules, tsconfig.tsbuildinfo',
+  '.DS_Store, *.log (incl. firebase-debug.log / firestore-debug.log), DRAFT_firestore.rules, tsconfig.tsbuildinfo, .github-sync-anchor.json',
   'Chaves privadas e service accounts (*firebase-adminsdk*.json, *service-account*.json, *.pem, *.key)',
   'Pastas internas de ambiente (.aistudio, public/assets/aistudio) e arquivos acima de 4 MiB',
   'Observação: preserve sempre firebase-applet-config.json em atualizações vindas do GitHub (ou exclua-o se optar por mantê-lo fora do repositório)',
@@ -40,6 +41,7 @@ const IGNORED_EXACT_PREFIXES = ['public/assets/aistudio/'];
 
 const IGNORED_EXACT_FILES = new Set([
   '.ds_store',
+  '.github-sync-anchor.json',
   'draft_firestore.rules',
   'tsconfig.tsbuildinfo',
 ]);
@@ -47,7 +49,6 @@ const IGNORED_EXACT_FILES = new Set([
 const DEFAULT_PULL_PROTECTED_FILES = new Set([
   'firebase-applet-config.json',
   'firebase_applet_config.xml',
-  'version.json',
 ]);
 
 
@@ -93,6 +94,11 @@ export function isIgnoredRepoPath(
   const normalized = normalizeRepoPath(relPath);
   const lower = normalized.toLowerCase();
   const backupDir = (config?.backupDirName ?? DEFAULT_BACKUP_DIR_NAME).toLowerCase();
+  const anchorName = (config?.anchorFileName ?? DEFAULT_ANCHOR_FILE_NAME).toLowerCase();
+
+  if (lower === anchorName) {
+    return true;
+  }
 
   for (const prefix of IGNORED_EXACT_PREFIXES) {
     if (lower.startsWith(prefix)) return true;

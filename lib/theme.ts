@@ -58,8 +58,8 @@ export interface ServerPresetOption {
 export const SERVER_PRESETS: ServerPresetOption[] = [
   {
     id: 'global',
-    label: 'Tibia Global 100%',
-    mobileLabel: 'Global 100%',
+    label: 'Tibia Global',
+    mobileLabel: 'Global',
     defaultMultiplierPct: 100,
   },
   {
