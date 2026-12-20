@@ -120,6 +120,36 @@ function isForeignLock(entry: DiffEntry, actorEmail: string): boolean {
   return entry.lock.owner.trim().toLowerCase() !== actorEmail.trim().toLowerCase();
 }
 
+function detectRevertedPulledPaths(
+  pullRes: SyncPullResponse,
+  diffPayload: SyncDiffResponse | null,
+): string[] {
+  const reverted = new Set<string>(pullRes.integrityCheck?.revertedPaths ?? []);
+  const expectedMap = pullRes.integrityCheck?.expectedShaByPath;
+  if (!expectedMap || !diffPayload) {
+    return Array.from(reverted).sort((a, b) => a.localeCompare(b));
+  }
+
+  const diffByPath = new Map<string, DiffEntry>();
+  for (const entry of getAllEntries(diffPayload)) {
+    diffByPath.set(entry.path, entry);
+  }
+
+  for (const [relPath, expectedSha] of Object.entries(expectedMap)) {
+    const entry = diffByPath.get(relPath);
+    if (!entry) continue;
+    if (expectedSha === null) {
+      if (entry.localSha1) reverted.add(relPath);
+      continue;
+    }
+    if (!entry.localSha1 || entry.localSha1.toLowerCase() !== expectedSha.toLowerCase()) {
+      reverted.add(relPath);
+    }
+  }
+
+  return Array.from(reverted).sort((a, b) => a.localeCompare(b));
+}
+
 function computeSafeDefaultSelection(
   diff: SyncDiffResponse,
   direction: SyncDirection,
@@ -262,6 +292,8 @@ export function GitHubSyncPanel({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [publishResult, setPublishResult] = useState<SyncPublishResponse | null>(null);
   const [pullResult, setPullResult] = useState<SyncPullResponse | null>(null);
+  const [revertedAfterPullPaths, setRevertedAfterPullPaths] = useState<string[]>([]);
+  const integrityRecheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rollbackResult, setRollbackResult] = useState<RollbackResponse | null>(null);
 
   // Anchor adoption state
@@ -294,6 +326,15 @@ export function GitHubSyncPanel({
   useEffect(() => {
     directionRef.current = direction;
   }, [direction]);
+
+  useEffect(() => {
+    return () => {
+      if (integrityRecheckTimerRef.current) {
+        clearTimeout(integrityRecheckTimerRef.current);
+        integrityRecheckTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const fetchStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -409,15 +450,20 @@ export function GitHubSyncPanel({
     preserveBanners?: boolean;
     overrideDirection?: SyncDirection;
     silentError?: boolean;
-  } = {}) {
+  } = {}): Promise<SyncDiffResponse | null> {
     const activeDirection = options.overrideDirection ?? directionRef.current;
     setSubView('compare');
     setDiffLoading(true);
     setDiffError(null);
     if (!options.preserveBanners) {
+      if (integrityRecheckTimerRef.current) {
+        clearTimeout(integrityRecheckTimerRef.current);
+        integrityRecheckTimerRef.current = null;
+      }
       setSubmitError(null);
       setPublishResult(null);
       setPullResult(null);
+      setRevertedAfterPullPaths([]);
       setRollbackResult(null);
     }
     try {
@@ -436,7 +482,7 @@ export function GitHubSyncPanel({
         if (!options.silentError) {
           setDiffError(payload?.error ?? `Falha ao comparar arquivos (HTTP ${res.status}).`);
         }
-        return;
+        return null;
       }
       setDiff(payload);
       setDirection(activeDirection);
@@ -523,10 +569,12 @@ export function GitHubSyncPanel({
       } else if (!canAutoAlignAnchor) {
         setAutoAlignedShortHash(null);
       }
+      return payload;
     } catch (err) {
       if (!options.silentError) {
         setDiffError(err instanceof Error ? err.message : 'Erro de rede ao comparar.');
       }
+      return null;
     } finally {
       setDiffLoading(false);
     }
@@ -852,9 +900,14 @@ export function GitHubSyncPanel({
   async function handlePull(e: React.FormEvent) {
     e.preventDefault();
     if (!diff || selectedCount === 0 || !confirmPull || submitting) return;
+    if (integrityRecheckTimerRef.current) {
+      clearTimeout(integrityRecheckTimerRef.current);
+      integrityRecheckTimerRef.current = null;
+    }
     setSubmitting(true);
     setSubmitError(null);
     setPullResult(null);
+    setRevertedAfterPullPaths([]);
     try {
       const headers = await getAuthHeaders();
       const sortedPaths = Array.from(selectedPaths).sort();
@@ -894,11 +947,48 @@ export function GitHubSyncPanel({
       setConfirmPull(false);
       setBackupsLoadedOnce(false);
       await fetchStatus();
-      await runDiffComparison({
+      const postPullDiff = await runDiffComparison({
         preserveBanners: true,
         overrideDirection: 'pull',
         silentError: true,
       });
+
+      const immediateReverted = detectRevertedPulledPaths(payload, postPullDiff);
+      if (immediateReverted.length > 0) {
+        setRevertedAfterPullPaths(immediateReverted);
+      } else if (
+        payload.integrityCheck?.expectedShaByPath &&
+        Object.keys(payload.integrityCheck.expectedShaByPath).length > 0
+      ) {
+        const customBranch = branchInput.trim();
+        const defaultBranch = status?.baseBranch ?? 'main';
+        const delayedDiffUrl =
+          customBranch && customBranch !== defaultBranch
+            ? `${apiBaseUrl}/diff?branch=${encodeURIComponent(customBranch)}`
+            : `${apiBaseUrl}/diff`;
+        integrityRecheckTimerRef.current = setTimeout(() => {
+          integrityRecheckTimerRef.current = null;
+          void (async () => {
+            try {
+              const recheckHeaders = await getAuthHeaders();
+              const recheckRes = await fetch(delayedDiffUrl, {
+                headers: recheckHeaders,
+                cache: 'no-store',
+              });
+              const recheckPayload = (await recheckRes.json().catch(() => null)) as
+                | (SyncDiffResponse & { error?: string })
+                | null;
+              if (!recheckRes.ok || !recheckPayload?.ok) return;
+              const delayedReverted = detectRevertedPulledPaths(payload, recheckPayload);
+              if (delayedReverted.length > 0) {
+                setRevertedAfterPullPaths(delayedReverted);
+              }
+            } catch {
+              // Silent background verification; never interrupt the current workspace view
+            }
+          })();
+        }, 6000);
+      }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao baixar alterações.');
     } finally {
@@ -913,6 +1003,15 @@ export function GitHubSyncPanel({
         branch: res.branch,
         commitSha: res.commitSha,
         shortCommitSha: res.shortCommitSha,
+        anchorState: res.anchorState ?? 'unchanged',
+        integrityCheck: res.integrityCheck
+          ? {
+              checkedAtIso: res.integrityCheck.checkedAtIso,
+              expectedCount: res.integrityCheck.expectedCount,
+              verifiedCount: res.integrityCheck.verifiedCount,
+              revertedPaths: res.integrityCheck.revertedPaths,
+            }
+          : null,
         backupId: res.backupId ?? null,
         counts: res.counts,
         requiresInstall: res.requiresInstall,
@@ -967,7 +1066,12 @@ export function GitHubSyncPanel({
         setSubmitError(payload?.error ?? `Falha ao desfazer pull (HTTP ${res.status}).`);
         return;
       }
+      if (integrityRecheckTimerRef.current) {
+        clearTimeout(integrityRecheckTimerRef.current);
+        integrityRecheckTimerRef.current = null;
+      }
       setPullResult(null);
+      setRevertedAfterPullPaths([]);
       setRollbackResult(payload);
       setBackupsLoadedOnce(false);
       await fetchStatus();
@@ -1730,6 +1834,32 @@ export function GitHubSyncPanel({
               <span className="font-mono">{pullResult.skippedConflicts.join(', ')}</span>
             </p>
           ) : null}
+          {pullResult.anchorState === 'partial' ? (
+            <p className="text-[var(--gs-warn,#fbbf24)]">
+              Âncora parcial ativa: a base global não foi avançada porque restam divergências ou conflitos pendentes. Os arquivos aplicados foram registrados individualmente até a próxima sincronização completa.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {revertedAfterPullPaths.length > 0 ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-[var(--gs-danger,#f87171)]/50 bg-[var(--gs-danger-bg,rgba(239,68,68,0.14))] px-3.5 py-2.5 text-xs text-[var(--gs-text,#f1f3f9)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-danger,#f87171)]" />
+          <div className="space-y-1">
+            <p className="font-medium text-[var(--gs-danger,#f87171)]">
+              Reversão detectada após o pull ({revertedAfterPullPaths.length} arquivo(s))
+            </p>
+            <p className="text-[var(--gs-muted,#9ca3af)]">
+              O conteúdo em disco voltou a divergir logo após a gravação (comum quando o snapshot da IDE restaura o container). Esses arquivos não foram marcados como sincronizados na âncora local:{' '}
+              <span className="font-mono text-[var(--gs-text,#f1f3f9)]">
+                {revertedAfterPullPaths.join(', ')}
+              </span>
+              . Prefira aplicar essas alterações pelo editor da IDE ou pela integração nativa com o GitHub.
+            </p>
+          </div>
         </div>
       ) : null}
 

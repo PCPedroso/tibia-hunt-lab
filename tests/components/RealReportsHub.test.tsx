@@ -1400,5 +1400,325 @@ describe('RealReportsHub · hunt recognition & local RTC profiles', () => {
   });
 });
 
+describe('RealReportsHub · character isolation', () => {
+  const rpChar: CharacterProfile = {
+    slotId: 'slot_1',
+    slotIndex: 1,
+    name: 'Archer Main',
+    serverPreset: 'rubinot',
+    vocation: 'rp',
+    level: 250,
+    magicLevel: 28,
+    meleeSkill: 20,
+    distanceSkill: 108,
+    weaponAttack: 0,
+    knightWeaponMode: 'physical',
+    knightWeaponElement: 'Ice',
+    critChancePct: 10,
+    critExtraDmgPct: 50,
+    wheelBonusPct: 0,
+    serverMultiplierPct: 100,
+    referenceManaPotionId: 'mana-potion',
+  };
+
+  const emChar: CharacterProfile = {
+    slotId: 'slot_2',
+    slotIndex: 2,
+    name: 'Monk Alt',
+    serverPreset: 'rubinot',
+    vocation: 'em',
+    level: 120,
+    magicLevel: 12,
+    meleeSkill: 90,
+    distanceSkill: 15,
+    weaponAttack: 38,
+    knightWeaponMode: 'physical',
+    knightWeaponElement: 'Ice',
+    critChancePct: 10,
+    critExtraDmgPct: 50,
+    wheelBonusPct: 0,
+    serverMultiplierPct: 100,
+    referenceManaPotionId: 'mana-potion',
+  };
+
+  const ekNewChar: CharacterProfile = {
+    slotId: 'slot_3',
+    slotIndex: 3,
+    name: 'Fresh Knight',
+    serverPreset: 'rubinot',
+    vocation: 'ek',
+    level: 50,
+    magicLevel: 4,
+    meleeSkill: 70,
+    distanceSkill: 10,
+    weaponAttack: 30,
+    knightWeaponMode: 'physical',
+    knightWeaponElement: 'Ice',
+    critChancePct: 0,
+    critExtraDmgPct: 0,
+    wheelBonusPct: 0,
+    serverMultiplierPct: 100,
+    referenceManaPotionId: 'mana-potion',
+  };
+
+  const rpReport: RealHuntReport = {
+    ...createDemoRealReport(),
+    id: 'rep-rp-glooth',
+    title: 'Glooth Bandit · RP',
+    vocation: 'rp',
+    characterSlotId: 'slot_1',
+    characterName: 'Archer Main',
+    sessionStart: '2026-12-19, 10:00:00',
+    sessionEnd: '2026-12-19, 10:25:11',
+    durationSeconds: 1511,
+    supplies: 110_000,
+    loot: 210_000,
+    balance: 100_000,
+    createdAtMs: 3000,
+  };
+
+  const emReport1: RealHuntReport = {
+    ...createDemoRealReport(),
+    id: 'rep-em-stone-1',
+    title: 'Stonerefiner · EM 1',
+    vocation: 'em',
+    characterSlotId: 'slot_2',
+    characterName: 'Monk Alt',
+    sessionStart: '2026-12-19, 01:20:00',
+    sessionEnd: '2026-12-19, 01:40:35',
+    durationSeconds: 1235,
+    supplies: 28_000,
+    loot: 70_000,
+    balance: 42_000,
+    createdAtMs: 1000,
+  };
+
+  const emReport2: RealHuntReport = {
+    ...createDemoRealReport(),
+    id: 'rep-em-stone-2',
+    title: 'Stonerefiner · EM 2',
+    vocation: 'em',
+    characterSlotId: 'slot_2',
+    characterName: 'Monk Alt',
+    sessionStart: '2026-12-19, 12:00:00',
+    sessionEnd: '2026-12-19, 12:31:52',
+    durationSeconds: 1912,
+    supplies: 40_000,
+    loot: 107_000,
+    balance: 67_000,
+    createdAtMs: 2000,
+  };
+
+  it('excludes reports from other characters in the list and graphical comparison', async () => {
+    const user = userEvent.setup();
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[rpReport, emReport1, emReport2]}
+        savedReportsCount={3}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'em' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[rpChar, emChar]}
+        activeCharacterSlotId="slot_2"
+      />,
+    );
+
+    expect(screen.getAllByText('Stonerefiner · EM 2').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Stonerefiner · EM 1').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Glooth Bandit · RP')).not.toBeInTheDocument();
+    expect(screen.getByText('+1 em outros')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+    expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 2' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 1' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Glooth Bandit · RP' })).not.toBeInTheDocument();
+  });
+
+  it('shows a character-scoped empty state instead of recovering another character report', () => {
+    renderWithI18n(
+      <RealReportsHub
+        reports={[rpReport, emReport1, emReport2]}
+        savedReportsCount={3}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ek' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[rpChar, emChar, ekNewChar]}
+        activeCharacterSlotId="slot_3"
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Nenhum relatório para Fresh Knight (EK)' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Glooth Bandit · RP')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stonerefiner · EM 1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Relatório Gráfico' })).not.toBeInTheDocument();
+  });
+
+  it('labels legacy unassigned reports as Sem personagem in comparator and allows single and bulk association from the hunts list', async () => {
+    const user = userEvent.setup();
+    const onUpdateReport = vi.fn();
+
+    const legacyRp1: RealHuntReport = {
+      ...createDemoRealReport(),
+      id: 'rep-rp-legacy-1',
+      title: 'Glooth Legacy 1',
+      vocation: 'rp',
+      characterSlotId: undefined,
+      characterName: undefined,
+      linkedCombatSimId: 'old-sim-id',
+      createdAtMs: 1500,
+    };
+    const legacyRp2: RealHuntReport = {
+      ...createDemoRealReport(),
+      id: 'rep-rp-legacy-2',
+      title: 'Glooth Legacy 2',
+      vocation: 'rp',
+      characterSlotId: undefined,
+      characterName: undefined,
+      createdAtMs: 1400,
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[rpReport, legacyRp1, legacyRp2]}
+        savedReportsCount={3}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={onUpdateReport}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[rpChar, emChar]}
+        activeCharacterSlotId="slot_1"
+      />,
+    );
+
+    // Graphical comparator distinguishes legacy unassigned reports from other characters
+    await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+    expect(screen.getAllByText(/Sem personagem/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Outro personagem/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+
+    // Bulk bar shows exact count of unassigned reports and opens picker modal
+    expect(screen.getByText('2 sem personagem')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Associar todos' }));
+    expect(
+      screen.getByRole('heading', { name: 'Associar 2 relatórios' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmar associação' }));
+
+    expect(onUpdateReport).toHaveBeenCalledTimes(2);
+    expect(onUpdateReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'rep-rp-legacy-1',
+        characterSlotId: 'slot_1',
+        characterName: 'Archer Main',
+        vocation: 'rp',
+        linkedCombatSimId: undefined,
+      }),
+    );
+    expect(onUpdateReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'rep-rp-legacy-2',
+        characterSlotId: 'slot_1',
+        characterName: 'Archer Main',
+        vocation: 'rp',
+      }),
+    );
+  });
+
+  it('allows reassigning an already-assigned report to another character and clears incompatible linkedCombatSimId', async () => {
+    const user = userEvent.setup();
+    const onUpdateReport = vi.fn();
+
+    const assignedRp: RealHuntReport = {
+      ...rpReport,
+      linkedCombatSimId: 'combat-sim-rp',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[assignedRp]}
+        savedReportsCount={1}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={onUpdateReport}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[rpChar, emChar]}
+        activeCharacterSlotId="slot_1"
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Alterar personagem: Glooth Bandit · RP' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Associar relatório ao personagem' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Monk Alt/i }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar associação' }));
+
+    expect(onUpdateReport).toHaveBeenCalledTimes(1);
+    expect(onUpdateReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'rep-rp-glooth',
+        characterSlotId: 'slot_2',
+        characterName: 'Monk Alt',
+        vocation: 'em',
+        linkedCombatSimId: undefined,
+      }),
+    );
+  });
+});
 
 

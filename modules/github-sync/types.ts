@@ -166,6 +166,10 @@ export interface LocalVersionAnchor {
   syncSource: string;
   /** Per-file base SHA-1 overrides created after partial pulls or merges (null = absent at base). */
   fileBaseShas?: Record<string, string | null>;
+  /** Target remote commit SHA of the most recent partial pull that created fileBaseShas overrides. */
+  partialPullTargetSha?: string;
+  /** Number of files currently tracked as individual partial-pull overrides. */
+  partialPullFileCount?: number;
   lastPr?: {
     number: number;
     branchName: string;
@@ -432,6 +436,17 @@ export interface SyncPullCounts {
   skipped?: number;
 }
 
+export type PullAnchorState = 'full' | 'partial' | 'unchanged';
+
+export interface PostPullIntegrityResult {
+  checkedAtIso: string;
+  expectedCount: number;
+  verifiedCount: number;
+  revertedPaths: string[];
+  /** Git blob SHA-1 expected on disk immediately after pull (null = deleted). */
+  expectedShaByPath: Record<string, string | null>;
+}
+
 export interface SyncPullResponse {
   ok: true;
   branch: string;
@@ -446,6 +461,8 @@ export interface SyncPullResponse {
   requiresInstall: boolean;
   requiresRestart: boolean;
   hasFirebaseRulesChanges: boolean;
+  anchorState?: PullAnchorState;
+  integrityCheck?: PostPullIntegrityResult;
 }
 
 export interface AdoptAnchorRequest {

@@ -632,6 +632,12 @@ describe('3-way SyncEngine: diff, anchored PR, pull merge, backups, locks', () =
     expect(pullRes.counts.skipped).toBe(1);
     expect(pullRes.skippedConflicts).toEqual(['conf.txt']);
     expect(pullRes.backupId).toBeTruthy();
+    expect(pullRes.anchorState).toBe('partial');
+    expect(pullRes.integrityCheck?.expectedCount).toBe(2);
+    expect(pullRes.integrityCheck?.verifiedCount).toBe(2);
+    expect(pullRes.integrityCheck?.revertedPaths).toEqual([]);
+    expect(pullRes.integrityCheck?.expectedShaByPath['merge.txt']).toBeTruthy();
+    expect(pullRes.integrityCheck?.expectedShaByPath['package.json']).toBeTruthy();
 
     expect(await fs.readFile(path.join(dir, 'merge.txt'), 'utf8')).toBe('L1\nmid\nR1\n');
     expect(await fs.readFile(path.join(dir, 'conf.txt'), 'utf8')).toBe('local\n');
@@ -640,11 +646,22 @@ describe('3-way SyncEngine: diff, anchored PR, pull merge, backups, locks', () =
     expect(pkgAfter.dependencies.b).toBe('2');
     expect(pkgAfter.devDependencies['firebase-tools']).toBeUndefined();
 
-    // Partial pull preserves global anchor commitHash and tracks per-file overrides
+    // Partial pull preserves global anchor commitHash and tracks per-file overrides explicitly
     const anchorAfter = await readLocalVersionAnchor(dir);
     expect(anchorAfter?.commitHash).toBe(BASE_SHA);
+    expect(anchorAfter?.partialPullTargetSha).toBe(HEAD_SHA);
+    expect(anchorAfter?.partialPullFileCount).toBe(2);
     expect(anchorAfter?.fileBaseShas?.['merge.txt']).toBeTruthy();
     expect(anchorAfter?.fileBaseShas?.['conf.txt']).toBeUndefined();
+
+    const diffAfter = await engine.computeDiff({
+      rootDir: dir,
+      env: DEV_ENV,
+      fetchImpl: mock.fetchMock,
+    });
+    expect(diffAfter.mixedBaseWarning).toContain(BASE_SHA.slice(0, 7));
+    expect(diffAfter.mixedBaseWarning).toContain(HEAD_SHA.slice(0, 7));
+    expect(diffAfter.mixedBaseWarning).toContain('2 arquivo(s)');
 
     // Manual 1-click rollback restores original contents and anchor
     const rb = await engine.rollback(

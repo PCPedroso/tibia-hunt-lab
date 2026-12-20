@@ -1500,7 +1500,17 @@ export function PotionLabWorkspace() {
 
   const handleUpdateRealReport = (updated: RealHuntReport) => {
     if (!uid) {
-      const nextLocal = localRealReports.map((r) =>
+      let currentLocal = localRealReports;
+      try {
+        const raw = getLocalStorageSnapshot(REAL_REPORTS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) {
+          currentLocal = parsed as RealHuntReport[];
+        }
+      } catch {
+        // Fallback to memoized localRealReports
+      }
+      const nextLocal = currentLocal.map((r) =>
         r.id === updated.id ? updated : r,
       );
       writeJsonToStorage(
@@ -1526,14 +1536,18 @@ export function PotionLabWorkspace() {
     if (cloudSim) {
       const norm = normalizeHuntReport(updated);
       const summary = `${formatDurationExact(updated.durationSeconds)} · ${Math.round(norm.dpsAvgReal)} DPS`;
+      const targetSlotId =
+        updated.characterSlotId ?? cloudSim.characterSlotId ?? activeCharacter.slotId;
+      const targetCharName =
+        updated.characterName ?? cloudSim.characterName ?? activeCharacter.name;
       setSimulationsState((prev) =>
         prev.map((s) =>
           s.simId === cloudSim.simId
             ? {
                 ...s,
                 title: updated.title,
-                characterSlotId: activeCharacter.slotId,
-                characterName: activeCharacter.name,
+                characterSlotId: targetSlotId,
+                characterName: targetCharName,
                 summaryMetric: summary,
                 payload: updated,
                 updatedAtMs: Date.now(),
@@ -1546,8 +1560,8 @@ export function PotionLabWorkspace() {
         {
           ...cloudSim,
           title: updated.title,
-          characterSlotId: activeCharacter.slotId,
-          characterName: activeCharacter.name,
+          characterSlotId: targetSlotId,
+          characterName: targetCharName,
           summaryMetric: summary,
           payload: updated,
         },
