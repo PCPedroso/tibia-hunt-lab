@@ -36,6 +36,7 @@ import {
   Swords,
   Trash2,
   Upload,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { AnalyserImageImport } from '@/components/AnalyserImageImport';
@@ -262,6 +263,27 @@ function computeReportElementShares(report: RealHuntReport): Array<{
   }).filter((item) => item.damage > 0);
 }
 
+function getReportComparisonScope(report: RealHuntReport): string {
+  if (report.characterSlotId) return `slot:${report.characterSlotId}`;
+  return `voc:${report.vocation}`;
+}
+
+function doesReportBelongToCharacter(
+  report: RealHuntReport,
+  targetChar: CharacterProfile,
+  allCharacters: CharacterProfile[],
+): boolean {
+  if (report.characterSlotId) {
+    return report.characterSlotId === targetChar.slotId;
+  }
+  // Legacy reports without characterSlotId only belong to the first character of the same vocation
+  if (report.vocation !== targetChar.vocation) return false;
+  const firstOfVocation = allCharacters.find(
+    (c) => c.vocation === targetChar.vocation,
+  );
+  return !firstOfVocation || firstOfVocation.slotId === targetChar.slotId;
+}
+
 export function RealReportsHub({
   reports,
   savedReportsCount,
@@ -377,7 +399,25 @@ export function RealReportsHub({
   const [pendingOverflowAction, setPendingOverflowAction] = useState<
     'import' | null
   >(null);
-  const canSideBySideCompare = isSignedIn && reports.length >= 2;
+  const activeCharacter = useMemo(
+    () =>
+      characters.find((c) => c.slotId === activeCharacterSlotId) ??
+      characters[0] ??
+      null,
+    [characters, activeCharacterSlotId],
+  );
+
+  const characterReports = useMemo(() => {
+    if (!activeCharacter) return reports;
+    return reports.filter((r) =>
+      doesReportBelongToCharacter(r, activeCharacter, characters),
+    );
+  }, [reports, activeCharacter, characters]);
+
+  const otherCharacterReportsCount = Math.max(
+    0,
+    reports.length - characterReports.length,
+  );
 
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
@@ -395,18 +435,29 @@ export function RealReportsHub({
     isOpen: boolean;
     returnToImport: boolean;
   }>({ isOpen: false, returnToImport: false });
+  const [reassignModalState, setReassignModalState] = useState<{
+    isOpen: boolean;
+    reports: RealHuntReport[];
+  }>({ isOpen: false, reports: [] });
+
+  const unassignedCharacterReports = useMemo(
+    () => characterReports.filter((r) => !r.characterSlotId),
+    [characterReports],
+  );
 
   const sortedReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return [...reports]
+    return [...characterReports]
       .sort((a, b) => b.createdAtMs - a.createdAtMs)
       .filter((r) => {
-        if (vocFilter !== 'all' && r.vocation !== vocFilter) return false;
+        if (!activeCharacter && vocFilter !== 'all' && r.vocation !== vocFilter) {
+          return false;
+        }
         if (!q) return true;
         if (r.title.toLowerCase().includes(q)) return true;
         return r.killedMonsters.some((m) => m.name.toLowerCase().includes(q));
       });
-  }, [reports, searchQuery, vocFilter]);
+  }, [characterReports, activeCharacter, searchQuery, vocFilter]);
 
   const selectedReport = useMemo(() => {
     if (sortedReports.length === 0) return null;
@@ -449,7 +500,20 @@ export function RealReportsHub({
     if (selectedReport.linkedCombatSnapshot) {
       return null;
     }
-    return combatSims[0] ?? null;
+    return (
+      combatSims.find((s) => {
+        if (
+          selectedReport.characterSlotId &&
+          s.characterSlotId &&
+          s.characterSlotId !== selectedReport.characterSlotId
+        ) {
+          return false;
+        }
+        const simVoc = s.payload.characterSnapshot?.vocation;
+        if (simVoc && simVoc !== selectedReport.vocation) return false;
+        return true;
+      }) ?? null
+    );
   }, [combatSims, selectedReport]);
 
   const activeCombatPayload = useMemo<CombatSimPayload | null>(() => {
@@ -477,7 +541,23 @@ export function RealReportsHub({
 
   // Comparator defaults: A (left, base) = the most recent session, B = the session just
   // before it. Recency comes from the session date inside each report, not from import order.
-  const reportsByRecency = useMemo(() => sortReportsByRecency(reports), [reports]);
+  // Strictly isolated to the active character's reports and matching character/vocation scope.
+  const reportsByRecency = useMemo(
+    () => sortReportsByRecency(characterReports),
+    [characterReports],
+  );
+
+  const canSideBySideCompare = useMemo(() => {
+    if (!isSignedIn || reportsByRecency.length < 2) return false;
+    const scopeCounts = new Map<string, number>();
+    for (const rep of reportsByRecency) {
+      const scope = getReportComparisonScope(rep);
+      const next = (scopeCounts.get(scope) ?? 0) + 1;
+      if (next >= 2) return true;
+      scopeCounts.set(scope, next);
+    }
+    return false;
+  }, [isSignedIn, reportsByRecency]);
 
   const resolvedCompareReportA = useMemo(() => {
     if (reportsByRecency.length === 0) return null;
@@ -488,25 +568,43 @@ export function RealReportsHub({
     return reportsByRecency[0];
   }, [reportsByRecency, compareReportAId]);
 
+  const comparableReportsB = useMemo(() => {
+    if (!resolvedCompareReportA) return [];
+    const scopeA = getReportComparisonScope(resolvedCompareReportA);
+    return reportsByRecency.filter((r) => getReportComparisonScope(r) === scopeA);
+  }, [reportsByRecency, resolvedCompareReportA]);
+
   const resolvedCompareReportB = useMemo(() => {
-    if (reportsByRecency.length < 2) return null;
+    if (comparableReportsB.length < 2) return null;
     if (compareReportBId) {
-      const exact = reportsByRecency.find((r) => r.id === compareReportBId);
-      if (exact) return exact;
+      const exact = comparableReportsB.find((r) => r.id === compareReportBId);
+      if (exact && exact.id !== resolvedCompareReportA?.id) return exact;
     }
     return (
-      reportsByRecency.find((r) => r.id !== resolvedCompareReportA?.id) ??
-      reportsByRecency[1]
+      comparableReportsB.find((r) => r.id !== resolvedCompareReportA?.id) ??
+      comparableReportsB[1] ??
+      null
     );
-  }, [reportsByRecency, compareReportBId, resolvedCompareReportA]);
+  }, [comparableReportsB, compareReportBId, resolvedCompareReportA]);
 
   const resolvedChartSelectedIds = useMemo(() => {
-    const validIds = new Set(reportsByRecency.map((r) => r.id));
+    const byId = new Map(reportsByRecency.map((r) => [r.id, r]));
     if (chartSelectedIdsState !== null) {
-      return chartSelectedIdsState.filter((id) => validIds.has(id));
+      const validReports = chartSelectedIdsState
+        .map((id) => byId.get(id))
+        .filter((r): r is RealHuntReport => Boolean(r));
+      if (validReports.length === 0) return [];
+      const anchorScope = getReportComparisonScope(validReports[0]);
+      return validReports
+        .filter((r) => getReportComparisonScope(r) === anchorScope)
+        .map((r) => r.id);
     }
+    const first = reportsByRecency[0];
+    if (!first) return [];
+    const anchorScope = getReportComparisonScope(first);
     return reportsByRecency
-      .slice(0, Math.min(3, reportsByRecency.length))
+      .filter((r) => getReportComparisonScope(r) === anchorScope)
+      .slice(0, 3)
       .map((r) => r.id);
   }, [reportsByRecency, chartSelectedIdsState]);
 
@@ -948,6 +1046,46 @@ export function RealReportsHub({
     setEditingTitleTarget(null);
   };
 
+  const handleAssignReportsToCharacter = (
+    targetReports: RealHuntReport[],
+    chosen: CharacterProfile,
+  ) => {
+    const movedIds = new Set<string>();
+    for (const rep of targetReports) {
+      const sameCharAndVoc =
+        rep.characterSlotId === chosen.slotId &&
+        rep.vocation === chosen.vocation &&
+        rep.characterName === chosen.name;
+      if (sameCharAndVoc) continue;
+      movedIds.add(rep.id);
+      const changedOwnerOrVoc =
+        rep.characterSlotId !== chosen.slotId ||
+        rep.vocation !== chosen.vocation;
+      onUpdateReport({
+        ...rep,
+        characterSlotId: chosen.slotId,
+        characterName: chosen.name,
+        vocation: chosen.vocation,
+        linkedCombatSimId: changedOwnerOrVoc
+          ? undefined
+          : rep.linkedCombatSimId,
+      });
+    }
+    if (movedIds.size > 0) {
+      setChartSelectedIdsState(null);
+      setChartBaselineIdState('');
+      if (
+        activeCharacter &&
+        chosen.slotId !== activeCharacter.slotId &&
+        selectedId &&
+        movedIds.has(selectedId)
+      ) {
+        setSelectedId(null);
+      }
+    }
+    setReassignModalState({ isOpen: false, reports: [] });
+  };
+
   const handleApplyHunt = (report: RealHuntReport) => {
     onApplyToHunt(report);
     setAppliedToastId(report.id);
@@ -1232,6 +1370,7 @@ export function RealReportsHub({
         resolvedCompareReportB && (
           <ReportsSideBySidePanel
             reports={reportsByRecency}
+            reportsB={comparableReportsB}
             reportA={resolvedCompareReportA}
             reportB={resolvedCompareReportB}
             temporaryReportId={temporaryReportId}
@@ -1249,17 +1388,21 @@ export function RealReportsHub({
         )}
 
       {/* Empty State */}
-      {reports.length === 0 ? (
+      {characterReports.length === 0 ? (
         <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-6 md:p-10 text-center flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/30 flex items-center justify-center text-[var(--thl-accent)]">
             <BarChart3 className="w-6 h-6" aria-hidden="true" />
           </div>
           <div className="max-w-lg flex flex-col gap-1.5">
             <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
-              {dict.reports.emptyTitle}
+              {activeCharacter && otherCharacterReportsCount > 0
+                ? `Nenhum relatório para ${activeCharacter.name} (${VOCATION_META[activeCharacter.vocation].short})`
+                : dict.reports.emptyTitle}
             </h2>
             <p className="text-[13px] text-[var(--thl-text-muted)] leading-relaxed">
-              {dict.reports.emptyBody}
+              {activeCharacter && otherCharacterReportsCount > 0
+                ? `${otherCharacterReportsCount} relatório(s) de outros personagens estão isolados para não misturar análises entre vocações ou personagens diferentes.`
+                : dict.reports.emptyBody}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -1281,7 +1424,7 @@ export function RealReportsHub({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--thl-text-muted)]">
                 {formatMsg(dict.reports.sessionCountText, {
-                  count: reports.length,
+                  count: characterReports.length,
                 })}
               </span>
               <span className="font-mono text-[11px] tabular-nums text-[var(--thl-text-muted)]">
@@ -1310,34 +1453,75 @@ export function RealReportsHub({
               />
             </div>
 
-            {/* Vocation Filter */}
-            <div className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => setVocFilter('all')}
-                className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                  vocFilter === 'all'
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'bg-[var(--thl-bg)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {dict.common.all}
-              </button>
-              {VOCATION_LIST.map((voc) => (
+            {/* Vocation Filter (shown when no single active character is selected) */}
+            {!activeCharacter ? (
+              <div className="flex flex-wrap gap-1">
                 <button
-                  key={voc}
                   type="button"
-                  onClick={() => setVocFilter(voc)}
-                  className={`min-h-[30px] px-2 rounded font-mono text-[11px] font-medium cursor-pointer transition-colors ${
-                    vocFilter === voc
+                  onClick={() => setVocFilter('all')}
+                  className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                    vocFilter === 'all'
                       ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
                       : 'bg-[var(--thl-bg)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)]'
                   }`}
                 >
-                  {VOCATION_META[voc].short}
+                  {dict.common.all}
                 </button>
-              ))}
-            </div>
+                {VOCATION_LIST.map((voc) => (
+                  <button
+                    key={voc}
+                    type="button"
+                    onClick={() => setVocFilter(voc)}
+                    className={`min-h-[30px] px-2 rounded font-mono text-[11px] font-medium cursor-pointer transition-colors ${
+                      vocFilter === voc
+                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                        : 'bg-[var(--thl-bg)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)]'
+                    }`}
+                  >
+                    {VOCATION_META[voc].short}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--thl-text-muted)]">
+                  <span className="truncate">
+                    Personagem:{' '}
+                    <strong className="font-semibold text-[var(--thl-text)]">
+                      {activeCharacter.name}
+                    </strong>{' '}
+                    <span className="font-mono">
+                      ({VOCATION_META[activeCharacter.vocation].short})
+                    </span>
+                  </span>
+                  {otherCharacterReportsCount > 0 && (
+                    <span className="font-mono tabular-nums shrink-0">
+                      +{otherCharacterReportsCount} em outros
+                    </span>
+                  )}
+                </div>
+                {unassignedCharacterReports.length > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
+                    <span className="text-amber-200 truncate">
+                      {unassignedCharacterReports.length} sem personagem
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReassignModalState({
+                          isOpen: true,
+                          reports: unassignedCharacterReports,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <UserCheck className="w-3 h-3" aria-hidden="true" />
+                      <span>Associar todos</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Report List */}
             <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pr-0.5">
@@ -1503,6 +1687,23 @@ export function RealReportsHub({
                             })}
                           </span>
                         )}
+                        {!rep.characterSlotId && characters.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReassignModalState({
+                                isOpen: true,
+                                reports: [rep],
+                              })
+                            }
+                            aria-label={`Associar personagem: ${rep.title}`}
+                            title="Associar este relatório a um personagem"
+                            className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap transition-colors"
+                          >
+                            <UserCheck className="w-3 h-3" aria-hidden="true" />
+                            <span>Associar</span>
+                          </button>
+                        )}
                       </div>
 
                       {isConfirmDelete ? (
@@ -1527,15 +1728,36 @@ export function RealReportsHub({
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeleteId(rep.id)}
-                          aria-label={dict.reports.deleteReportBtn}
-                          title={dict.reports.deleteReportBtn}
-                          className="p-1 rounded text-[var(--thl-text-muted)] hover:text-rose-400 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {rep.characterSlotId && characters.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReassignModalState({
+                                  isOpen: true,
+                                  reports: [rep],
+                                })
+                              }
+                              aria-label={`Alterar personagem: ${rep.title}`}
+                              title="Alterar personagem associado"
+                              className="p-1 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] cursor-pointer"
+                            >
+                              <UserCheck
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteId(rep.id)}
+                            aria-label={dict.reports.deleteReportBtn}
+                            title={dict.reports.deleteReportBtn}
+                            className="p-1 rounded text-[var(--thl-text-muted)] hover:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1548,10 +1770,11 @@ export function RealReportsHub({
           {selectedReport && normalized && (
             <section className="lg:col-span-8 flex flex-col gap-4">
               {/* Report Title & Quick Actions Card */}
-              <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 md:p-5 flex flex-col gap-4">
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 md:p-5 flex flex-col gap-3.5">
+                <div className="flex flex-col gap-3">
+                  {/* Top Row: Title + Badges | Action Buttons */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
                       {editingTitleTarget?.reportId === selectedReport.id &&
                       editingTitleTarget?.area === 'detail' ? (
                         <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-md">
@@ -1607,39 +1830,73 @@ export function RealReportsHub({
                         </div>
                       )}
                       {selectedReport.vocation && (
-                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] border border-[var(--thl-accent)]/30">
+                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] border border-[var(--thl-accent)]/30 shrink-0 whitespace-nowrap">
                           {VOCATION_META[selectedReport.vocation].label}
                         </span>
                       )}
                       {selectedReport.id === temporaryReportId && (
-                        <span className="font-mono text-[11px] font-medium tabular-nums px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300">
+                        <span className="font-mono text-[11px] font-medium tabular-nums px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300 shrink-0 whitespace-nowrap">
                           {formatMsg(dict.reports.tempBadgeLabel, {
                             time: tempCountdown,
                           })}
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--thl-text-muted)] mt-1">
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                        <Clock className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-                        {dict.reports.exactDurationLabel}:{' '}
-                        <strong className="text-[var(--thl-text)]">
-                          {normalized.durationFormatted}
-                        </strong>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModalState({
+                            isOpen: true,
+                            mode: 'edit-extra',
+                            targetReport: selectedReport,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                        <span>{dict.reports.editExtraBtn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleApplyHunt(selectedReport)}
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                      >
+                        <span>{dict.reports.applyToHuntBtn}</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Full-width Metadata Rows: Duration, Session Timestamps & Hunt Location */}
+                  <div className="flex flex-col gap-1.5 pt-2.5 border-t border-[var(--thl-border)]/50 text-xs text-[var(--thl-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums whitespace-nowrap">
+                        <Clock className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                        <span>
+                          {dict.reports.exactDurationLabel}:{' '}
+                          <strong className="text-[var(--thl-text)]">
+                            {normalized.durationFormatted}
+                          </strong>
+                        </span>
                       </span>
+
                       {selectedReport.sessionStart && (
-                        <span className="font-mono text-[11px]">
+                        <span className="font-mono text-[11px] tabular-nums whitespace-nowrap">
                           {selectedReport.sessionStart} → {selectedReport.sessionEnd}
                         </span>
                       )}
                     </div>
+
                     {selectedHuntMeta && (
                       <div
                         data-testid="selected-hunt-recognition"
-                        className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs"
+                        className="flex items-center gap-1.5 min-w-0"
                       >
                         {editingHuntReportId === selectedReport.id ? (
-                          <div className="flex items-center gap-1 max-w-sm">
+                          <div className="flex items-center gap-1 w-full max-w-sm">
                             <input
                               type="text"
                               value={editingHuntValue}
@@ -1677,7 +1934,7 @@ export function RealReportsHub({
                           <>
                             <span
                               title={getHuntMetaHint(selectedHuntMeta)}
-                              className="inline-flex items-center gap-1.5 text-[11px] text-[var(--thl-text-muted)]"
+                              className="inline-flex items-center gap-1.5 text-[11px] text-[var(--thl-text-muted)] min-w-0"
                             >
                               {selectedHuntMeta.nameSource === 'user-renamed' ? (
                                 <BookmarkCheck
@@ -1695,10 +1952,10 @@ export function RealReportsHub({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span className="font-medium text-[var(--thl-text)]">
+                              <span className="font-medium text-[var(--thl-text)] truncate">
                                 {selectedHuntMeta.displayName}
                               </span>
-                              <span className="font-mono text-[10px] tabular-nums text-[var(--thl-text-muted)]">
+                              <span className="font-mono text-[10px] tabular-nums text-[var(--thl-text-muted)] shrink-0">
                                 ({selectedHuntMeta.matchScorePct}%)
                               </span>
                               <Info
@@ -1722,32 +1979,6 @@ export function RealReportsHub({
                         )}
                       </div>
                     )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setModalState({
-                          isOpen: true,
-                          mode: 'edit-extra',
-                          targetReport: selectedReport,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-                      <span>{dict.reports.editExtraBtn}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleApplyHunt(selectedReport)}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-                    >
-                      <span>{dict.reports.applyToHuntBtn}</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
                   </div>
                 </div>
 
@@ -3732,12 +3963,44 @@ export function RealReportsHub({
           }}
         />
       )}
+
+      {/* Reassign / Associate Saved Report(s) to Character Modal */}
+      {reassignModalState.isOpen &&
+        reassignModalState.reports.length > 0 &&
+        characters.length > 0 && (
+          <ReportCharacterPickerModal
+            characters={characters}
+            activeCharacterSlotId={activeCharacterSlotId}
+            initialSelectedSlotId={
+              reassignModalState.reports[0]?.characterSlotId ??
+              activeCharacterSlotId
+            }
+            title={
+              reassignModalState.reports.length === 1
+                ? 'Associar relatório ao personagem'
+                : `Associar ${reassignModalState.reports.length} relatórios`
+            }
+            subtitle={
+              reassignModalState.reports.length === 1
+                ? `Escolha a qual personagem "${reassignModalState.reports[0].title}" pertence. A vocação será ajustada se necessário e builds vinculadas incompatíveis serão removidas.`
+                : 'Escolha a qual personagem todos os relatórios sem atribuição exibidos nesta lista pertencem. A vocação será ajustada se necessário.'
+            }
+            confirmLabel="Confirmar associação"
+            onClose={() =>
+              setReassignModalState({ isOpen: false, reports: [] })
+            }
+            onSelect={(chosen) =>
+              handleAssignReportsToCharacter(reassignModalState.reports, chosen)
+            }
+          />
+        )}
     </div>
   );
 }
 
 interface ReportsSideBySidePanelProps {
   reports: RealHuntReport[];
+  reportsB: RealHuntReport[];
   reportA: RealHuntReport;
   reportB: RealHuntReport;
   temporaryReportId: string | null;
@@ -3755,6 +4018,7 @@ interface ReportsSideBySidePanelProps {
 
 function ReportsSideBySidePanel({
   reports,
+  reportsB,
   reportA,
   reportB,
   temporaryReportId,
@@ -3883,7 +4147,7 @@ function ReportsSideBySidePanel({
             onChange={(e) => onSelectB(e.target.value)}
             className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] cursor-pointer"
           >
-            {reports.map((rep) => (
+            {reportsB.map((rep) => (
               <option key={rep.id} value={rep.id}>
                 {rep.title}
                 {rep.vocation ? ` · ${VOCATION_META[rep.vocation].short}` : ''}
@@ -4607,7 +4871,6 @@ function ImportReportModal({
               )}
             </div>
           )}
-
           {mode === 'create' && overflowKind && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -4673,15 +4936,6 @@ function ImportReportModal({
                 </label>
               </div>
 
-              {/* Default folder & explicit override for Hunting_Session */}
-              <ImportFolderBar
-                kind="huntSession"
-                onSelectFile={(file) => {
-                  void file.text().then((text) => tryParseHuntText(text));
-                }}
-              />
-
-              {/* Dropzone */}
               <div
                 data-tour-id="import-hunt-source"
                 className="flex flex-col gap-3"
