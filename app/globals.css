@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --font-schibsted: 'Schibsted Grotesk';
+  --font-commissioner: 'Commissioner';
+  --font-spline-mono: 'Spline Sans Mono';
+}
+
 @theme inline {
   --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;

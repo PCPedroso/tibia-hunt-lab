@@ -195,6 +195,24 @@ function computeSafeDefaultSelection(
 
 function relationLabel(entry: DiffEntry, isThreeWay: boolean): { text: string; tone: string } {
   if (isThreeWay && entry.relation) {
+    if (entry.relation === 'local-only') {
+      if (entry.status === 'deleted') {
+        return { text: 'Ausente aqui (no GitHub)', tone: 'text-[var(--gs-warn,#fbbf24)]' };
+      }
+      if (entry.status === 'added') {
+        return { text: 'Só local · Novo', tone: 'text-[var(--gs-ok,#34d399)]' };
+      }
+      return { text: 'Só local · Modificado', tone: 'text-[var(--gs-ok,#34d399)]' };
+    }
+    if (entry.relation === 'remote-only') {
+      if (entry.status === 'deleted') {
+        return { text: 'Só remoto · Novo', tone: 'text-[var(--gs-info,#60a5fa)]' };
+      }
+      if (entry.status === 'added') {
+        return { text: 'Removido no GitHub', tone: 'text-[var(--gs-warn,#fbbf24)]' };
+      }
+      return { text: 'Só remoto · Modificado', tone: 'text-[var(--gs-info,#60a5fa)]' };
+    }
     const map: Record<ThreeWayRelation, { text: string; tone: string }> = {
       'local-only': { text: 'Só local', tone: 'text-[var(--gs-ok,#34d399)]' },
       'remote-only': { text: 'Só remoto', tone: 'text-[var(--gs-info,#60a5fa)]' },
@@ -255,8 +273,18 @@ function describeEntryActionHint(
   }
   if (direction === 'pull') {
     if (isThreeWay && entry.relation === 'local-only') {
+      if (entry.status === 'deleted') {
+        return checked
+          ? 'Não existe aqui, mas existe no GitHub — aplicar Baixar vai restaurar este arquivo.'
+          : 'Ausente aqui (existe no GitHub) — marque para restaurá-lo ou deixe desmarcado para mantê-lo fora.';
+      }
+      if (entry.status === 'added') {
+        return checked
+          ? 'Atenção: existe só localmente — marcar em Baixar pode remover este arquivo local.'
+          : 'Arquivo novo só aqui — deixe desmarcado para mantê-lo localmente.';
+      }
       return checked
-        ? 'Atenção: existe só localmente — marcar em Baixar pode reverter ou remover sua mudança.'
+        ? 'Atenção: alterado só localmente — marcar em Baixar pode reverter sua alteração local.'
         : 'Nada novo no GitHub — deixe desmarcado para manter sua mudança local.';
     }
     if (entry.policy?.action === 'json-preserve-keys') {
@@ -275,6 +303,16 @@ function describeEntryActionHint(
         : 'Desmarcado — ambos os lados mudaram trechos diferentes.';
     }
     if (isThreeWay && entry.relation === 'remote-only') {
+      if (entry.status === 'added') {
+        return checked
+          ? 'Atenção: removido no GitHub — aplicar Baixar vai apagar este arquivo localmente.'
+          : 'Removido no GitHub — marque para apagar aqui ou deixe desmarcado para manter.';
+      }
+      if (entry.status === 'deleted') {
+        return checked
+          ? 'Será baixado para este ambiente (arquivo novo no GitHub).'
+          : 'Desmarcado — este arquivo novo do GitHub não será baixado.';
+      }
       return checked
         ? 'Será atualizado localmente com a versão do GitHub.'
         : 'Desmarcado — a versão do GitHub não será baixada.';
@@ -283,6 +321,11 @@ function describeEntryActionHint(
   }
 
   // Push mode
+  if (isThreeWay && entry.relation === 'local-only' && entry.status === 'deleted') {
+    return checked
+      ? 'Atenção: este arquivo não existe aqui — enviar vai REMOVER o arquivo do GitHub.'
+      : 'Ausente aqui (existe no GitHub) — deixe desmarcado para não removê-lo do GitHub (ou use Baixar para restaurar).';
+  }
   if (entry.policy?.action === 'manual-review') {
     return checked
       ? 'Será incluído no Envio — confirme no diff que a mudança está intencional.'
@@ -736,10 +779,23 @@ export function GitHubSyncPanel({
     );
   }, [preservedEnvEntries, searchQuery]);
 
-  const selectedLocalOnlyInPullCount = useMemo(() => {
+  const selectedLocalOnlyOverwriteInPullCount = useMemo(() => {
     if (direction !== 'pull' || !isThreeWay) return 0;
     return actionableEntries.filter(
-      (entry) => entry.relation === 'local-only' && selectedPaths.has(entry.path),
+      (entry) =>
+        entry.relation === 'local-only' &&
+        entry.status !== 'deleted' &&
+        selectedPaths.has(entry.path),
+    ).length;
+  }, [actionableEntries, direction, isThreeWay, selectedPaths]);
+
+  const selectedLocalOnlyRestoreInPullCount = useMemo(() => {
+    if (direction !== 'pull' || !isThreeWay) return 0;
+    return actionableEntries.filter(
+      (entry) =>
+        entry.relation === 'local-only' &&
+        entry.status === 'deleted' &&
+        selectedPaths.has(entry.path),
     ).length;
   }, [actionableEntries, direction, isThreeWay, selectedPaths]);
 
@@ -1235,8 +1291,12 @@ export function GitHubSyncPanel({
         return;
       }
       setConfirmingAdopt(false);
+      const hadDiff = Boolean(diff);
       setDiff(null);
       await fetchStatus();
+      if (hadDiff) {
+        await runDiffComparison({ preserveBanners: true });
+      }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Erro de rede ao adotar âncora.');
     } finally {
@@ -1804,29 +1864,75 @@ export function GitHubSyncPanel({
 
       {/* Merged PR anchor reminder */}
       {status?.lastPrStatus?.state === 'merged' && status.environment === 'development' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs">
-          <div className="flex min-w-0 flex-1 items-start gap-2">
-            <GitPullRequest className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
-            <div>
-              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
-                Pull Request #{status.lastPrStatus.number} foi mergeado em {status.baseBranch}
-              </p>
-              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
-                Compare e faça Pull para alinhar a âncora local ao commit de merge sem divergências antigas.
-              </p>
+        (() => {
+          const mergeSha = status.lastPrStatus.mergeCommitSha?.toLowerCase() ?? '';
+          const headSha = status.remoteHead?.sha?.toLowerCase() ?? '';
+          const canAlignDirectlyToMerge = Boolean(
+            mergeSha &&
+              headSha &&
+              mergeSha === headSha &&
+              effectiveTargetBranch === status.baseBranch,
+          );
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <GitPullRequest className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+                <div>
+                  <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                    Pull Request #{status.lastPrStatus.number} foi mergeado em {status.baseBranch}
+                  </p>
+                  <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                    {canAlignDirectlyToMerge
+                      ? 'Nenhum outro commit entrou depois do seu PR. Alinhe a âncora local ao merge para evitar falsos conflitos nas próximas edições.'
+                      : 'Compare e faça Pull para alinhar a âncora local ao commit de merge sem divergências antigas.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {canAlignDirectlyToMerge ? (
+                  !confirmingAdopt ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingAdopt(true)}
+                      className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-ok,#34d399)]/40 bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-ok,#34d399)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                    >
+                      Alinhar âncora ao merge
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={adoptingAnchor}
+                        onClick={() => setConfirmingAdopt(false)}
+                        className="rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1.5 text-xs"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={adoptingAnchor}
+                        onClick={() => void handleAdoptAnchor()}
+                        className="rounded bg-[var(--gs-accent,#d4a24c)] px-2.5 py-1.5 text-xs font-semibold text-[var(--gs-bg,#0c0e14)] disabled:opacity-50"
+                      >
+                        {adoptingAnchor ? 'Salvando...' : 'Confirmar âncora'}
+                      </button>
+                    </>
+                  )
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleDirectionChange('pull');
+                    void runDiffComparison({ preserveBanners: true, overrideDirection: 'pull' });
+                  }}
+                  className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+                >
+                  Verificar alinhamento
+                </button>
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              handleDirectionChange('pull');
-              void runDiffComparison({ preserveBanners: true, overrideDirection: 'pull' });
-            }}
-            className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
-          >
-            Verificar alinhamento
-          </button>
-        </div>
+          );
+        })()
       ) : null}
 
       {/* Result banners */}
@@ -2303,11 +2409,20 @@ export function GitHubSyncPanel({
                       </div>
                     ) : null}
 
-                    {selectedLocalOnlyInPullCount > 0 ? (
+                    {selectedLocalOnlyOverwriteInPullCount > 0 ? (
                       <div className="flex items-start gap-2 rounded-md border border-[var(--gs-warn,#fbbf24)]/40 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-3 py-2 text-[11px] text-[var(--gs-warn,#fbbf24)]">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                          <span className="font-mono tabular-nums">{selectedLocalOnlyInPullCount}</span> arquivo(s) <strong>Só local</strong> marcado(s) em <strong>Baixar</strong> — aplicar pode reverter ou remover suas alterações locais.
+                          <span className="font-mono tabular-nums">{selectedLocalOnlyOverwriteInPullCount}</span> arquivo(s) <strong>Só local</strong> marcado(s) em <strong>Baixar</strong> — aplicar pode reverter ou remover suas alterações locais.
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {selectedLocalOnlyRestoreInPullCount > 0 ? (
+                      <div className="flex items-start gap-2 rounded-md border border-[var(--gs-info,#60a5fa)]/40 bg-[var(--gs-surface-high,#1a1e2b)] px-3 py-2 text-[11px] text-[var(--gs-info,#60a5fa)]">
+                        <Download className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          <span className="font-mono tabular-nums">{selectedLocalOnlyRestoreInPullCount}</span> arquivo(s) <strong>ausente(s) aqui</strong> marcado(s) em <strong>Baixar</strong> — aplicar vai restaurá-lo(s) do GitHub.
                         </span>
                       </div>
                     ) : null}
@@ -2483,9 +2598,22 @@ export function GitHubSyncPanel({
                                   {actionHint ? (
                                     <span
                                       className={`mt-0.5 block text-[11px] leading-snug ${
-                                        checked && direction === 'pull' && isThreeWay && entry.relation === 'local-only'
+                                        checked &&
+                                        isThreeWay &&
+                                        ((direction === 'pull' &&
+                                          ((entry.relation === 'local-only' && entry.status !== 'deleted') ||
+                                            (entry.relation === 'remote-only' && entry.status === 'added'))) ||
+                                          (direction === 'push' &&
+                                            entry.relation === 'local-only' &&
+                                            entry.status === 'deleted'))
                                           ? 'text-[var(--gs-warn,#fbbf24)]'
-                                          : 'text-[var(--gs-muted,#9ca3af)]'
+                                          : checked &&
+                                              direction === 'pull' &&
+                                              isThreeWay &&
+                                              entry.relation === 'local-only' &&
+                                              entry.status === 'deleted'
+                                            ? 'text-[var(--gs-info,#60a5fa)]'
+                                            : 'text-[var(--gs-muted,#9ca3af)]'
                                       }`}
                                     >
                                       {actionHint}

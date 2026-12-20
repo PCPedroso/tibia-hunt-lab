@@ -28,6 +28,7 @@ export default function createNextConfig(phase: string): NextConfig {
         },
       ],
     },
+    productionBrowserSourceMaps: false,
     output: 'standalone',
     outputFileTracingExcludes: {
       '*': [
@@ -36,10 +37,19 @@ export default function createNextConfig(phase: string): NextConfig {
         '.next-dev/**',
         'docs/**',
         'scripts/**',
+        'tests/**',
+        'coverage/**',
+        '.aistudio/**',
+        '.sync-backups/**',
       ],
     },
     experimental: {
       webpackMemoryOptimizations: true,
+      webpackBuildWorker: true,
+      preloadEntriesOnStart: false,
+      serverSourceMaps: false,
+      cpus: 1,
+      staticGenerationMaxConcurrency: 2,
     },
     transpilePackages: ['motion'],
     webpack: (config, {dev}) => {
