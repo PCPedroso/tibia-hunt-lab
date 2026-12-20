@@ -15,7 +15,9 @@ import type {
   LocalVersionAnchor,
   LockStore,
   OpenPrSummary,
+  PostPullIntegrityResult,
   PrFileOverlap,
+  PullAnchorState,
   RollbackRequest,
   RollbackResponse,
   RunValidationResponse,
@@ -336,6 +338,10 @@ async function resolveBaseAnchor(params: {
   const overrides = anchor.fileBaseShas;
   let mixedBaseWarning: string | null = null;
   if (overrides && Object.keys(overrides).length > 0) {
+    const overrideCount = Object.keys(overrides).length;
+    const partialTargetShort = anchor.partialPullTargetSha
+      ? anchor.partialPullTargetSha.slice(0, 7)
+      : null;
     for (const [filePath, sha] of Object.entries(overrides)) {
       if (sha === null) {
         baseBlobs.delete(filePath);
@@ -343,7 +349,10 @@ async function resolveBaseAnchor(params: {
         baseBlobs.set(filePath, { sha, size: 0 });
       }
     }
-    mixedBaseWarning = `Base mista ativa: ${Object.keys(overrides).length} arquivo(s) foram atualizados em pulls parciais e usam base individual até a próxima sincronização completa.`;
+    mixedBaseWarning =
+      partialTargetShort && partialTargetShort.toLowerCase() !== anchor.shortHash.toLowerCase()
+        ? `Base mista ativa: âncora global em ${anchor.shortHash}, mas ${overrideCount} arquivo(s) foram baixados em pull parcial de ${partialTargetShort} e usam base individual até a próxima sincronização completa.`
+        : `Base mista ativa: ${overrideCount} arquivo(s) foram atualizados em pulls parciais e usam base individual até a próxima sincronização completa.`;
   }
 
   return {
@@ -354,6 +363,53 @@ async function resolveBaseAnchor(params: {
     anchorWarning: null,
     baseBlobs,
     mixedBaseWarning,
+  };
+}
+
+async function verifyPulledFilesIntegrity(
+  rootDir: string,
+  expectedShaByPath: Record<string, string | null>,
+): Promise<PostPullIntegrityResult> {
+  const entries = Object.entries(expectedShaByPath);
+  const revertedPaths: string[] = [];
+  let verifiedCount = 0;
+
+  for (const [relPath, expectedSha] of entries) {
+    const absPath = path.join(rootDir, relPath);
+    if (expectedSha === null) {
+      try {
+        await fs.access(absPath);
+        revertedPaths.push(relPath);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+          verifiedCount += 1;
+        } else {
+          revertedPaths.push(relPath);
+        }
+      }
+      continue;
+    }
+
+    try {
+      const actualBuf = await fs.readFile(absPath);
+      const actualSha = computeGitBlobSha1(actualBuf);
+      if (actualSha.toLowerCase() === expectedSha.toLowerCase()) {
+        verifiedCount += 1;
+      } else {
+        revertedPaths.push(relPath);
+      }
+    } catch {
+      revertedPaths.push(relPath);
+    }
+  }
+
+  revertedPaths.sort((a, b) => a.localeCompare(b));
+  return {
+    checkedAtIso: new Date().toISOString(),
+    expectedCount: entries.length,
+    verifiedCount,
+    revertedPaths,
+    expectedShaByPath,
   };
 }
 
@@ -2284,11 +2340,13 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         };
         const appliedPaths: string[] = [];
         const mergedPaths: string[] = [];
+        const expectedShaByPath: Record<string, string | null> = {};
 
         try {
           for (const file of plannedWrites) {
             const absTarget = await assertConfinedFileTarget(rootDir, realRoot, file.path);
             await writeFileAtomic(absTarget, file.buf);
+            expectedShaByPath[file.path] = computeGitBlobSha1(file.buf);
             if (!file.existedLocally) counts.created += 1;
             else if (file.merged) {
               counts.merged = (counts.merged ?? 0) + 1;
@@ -2302,6 +2360,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           for (const relPath of plannedDeletes) {
             const absTarget = await assertConfinedDeleteTarget(rootDir, realRoot, relPath);
             await fs.unlink(absTarget);
+            expectedShaByPath[relPath] = null;
             counts.deleted += 1;
             appliedPaths.push(relPath);
           }
@@ -2314,6 +2373,9 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           throw writeErr;
         }
 
+        const integrityCheck = await verifyPulledFilesIntegrity(rootDir, expectedShaByPath);
+        const revertedSet = new Set(integrityCheck.revertedPaths);
+
         await pruneBackups(rootDir, maxBackups, backupDirName);
 
         // Update decoupled local anchor (.github-sync-anchor.json) cleanly after pull
@@ -2323,12 +2385,17 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           remoteHasVersionAnchor ||
           input.initializeAnchor === true;
 
+        let anchorState: PullAnchorState = 'unchanged';
         if (shouldTrackAnchor && input.initializeAnchor !== false) {
           const appliedMap = new Map<string, string | null>();
-          for (const w of plannedWrites) appliedMap.set(w.path, w.remoteSha);
-          for (const d of plannedDeletes) appliedMap.set(d, null);
+          for (const w of plannedWrites) {
+            if (!revertedSet.has(w.path)) appliedMap.set(w.path, w.remoteSha);
+          }
+          for (const d of plannedDeletes) {
+            if (!revertedSet.has(d)) appliedMap.set(d, null);
+          }
 
-          let hasRemainingRemoteChanges = skippedConflicts.length > 0;
+          let hasRemainingRemoteChanges = skippedConflicts.length > 0 || revertedSet.size > 0;
           if (!hasRemainingRemoteChanges) {
             for (const [remotePath, remoteBlob] of allRemoteBlobs.entries()) {
               if (isPullProtectedRepoPath(remotePath, projectConfig)) continue;
@@ -2368,16 +2435,24 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
             for (const [p, sha] of appliedMap.entries()) {
               nextOverrides[p] = sha;
             }
+            const nextOverrideCount = Object.keys(nextOverrides).length;
             await writeLocalVersionAnchor(
               rootDir,
               {
                 ...anchorInfo.anchor,
                 syncedAtIso: new Date().toISOString(),
                 syncSource: `github_pull:${options.actorEmail}`,
-                fileBaseShas: nextOverrides,
+                ...(nextOverrideCount > 0
+                  ? {
+                      fileBaseShas: nextOverrides,
+                      partialPullTargetSha: headInfo.commit.sha,
+                      partialPullFileCount: nextOverrideCount,
+                    }
+                  : {}),
               },
               anchorFileName,
             );
+            anchorState = 'partial';
           } else if (!hasRemainingRemoteChanges || input.initializeAnchor === true) {
             await writeLocalVersionAnchor(
               rootDir,
@@ -2390,6 +2465,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
               }),
               anchorFileName,
             );
+            anchorState = 'full';
           }
         }
 
@@ -2419,6 +2495,8 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           requiresInstall,
           requiresRestart,
           hasFirebaseRulesChanges,
+          anchorState,
+          integrityCheck,
         };
       });
     },

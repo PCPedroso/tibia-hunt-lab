@@ -52,6 +52,11 @@ interface ReportsChartComparisonPanelProps {
   onClose: () => void;
 }
 
+function getReportScopeKey(report: RealHuntReport): string {
+  if (report.characterSlotId) return `slot:${report.characterSlotId}`;
+  return `voc:${report.vocation}`;
+}
+
 function formatSignedDeltaPct(
   value: number,
   baselineValue: number,
@@ -84,10 +89,30 @@ export function ReportsChartComparisonPanel({
   const [hoveredReportId, setHoveredReportId] = useState<string | null>(null);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const selectedReports = useMemo(
+  const rawSelectedReports = useMemo(
     () => reports.filter((r) => selectedSet.has(r.id)),
     [reports, selectedSet],
   );
+
+  const activeScopeKey = useMemo(() => {
+    const baselineRep = rawSelectedReports.find((r) => r.id === baselineId);
+    if (baselineRep) return getReportScopeKey(baselineRep);
+    if (rawSelectedReports[0]) return getReportScopeKey(rawSelectedReports[0]);
+    return null;
+  }, [rawSelectedReports, baselineId]);
+
+  const selectedReports = useMemo(() => {
+    if (!activeScopeKey) return [];
+    return rawSelectedReports.filter(
+      (r) => getReportScopeKey(r) === activeScopeKey,
+    );
+  }, [rawSelectedReports, activeScopeKey]);
+
+  const compatibleReports = useMemo(() => {
+    const fallbackScope = activeScopeKey ?? (reports[0] ? getReportScopeKey(reports[0]) : null);
+    if (!fallbackScope) return [];
+    return reports.filter((r) => getReportScopeKey(r) === fallbackScope);
+  }, [reports, activeScopeKey]);
 
   const comparison = useMemo(
     () =>
@@ -116,6 +141,8 @@ export function ReportsChartComparisonPanel({
   );
 
   const toggleReportSelection = (reportId: string) => {
+    const target = reports.find((r) => r.id === reportId);
+    if (!target) return;
     if (selectedSet.has(reportId)) {
       const next = selectedIds.filter((id) => id !== reportId);
       onChangeSelectedIds(next);
@@ -124,15 +151,20 @@ export function ReportsChartComparisonPanel({
       }
       return;
     }
-    const next = [...selectedIds, reportId];
+    const targetScope = getReportScopeKey(target);
+    if (activeScopeKey && targetScope !== activeScopeKey) {
+      return;
+    }
+    const next = [...selectedReports.map((r) => r.id), reportId];
     onChangeSelectedIds(next);
-    if (!baselineId) {
+    if (!baselineId || !selectedReports.some((r) => r.id === baselineId)) {
       onChangeBaselineId(reportId);
     }
   };
 
   const applyQuickSelection = (limit: number | 'all') => {
-    const slice = limit === 'all' ? reports : reports.slice(0, limit);
+    const slice =
+      limit === 'all' ? compatibleReports : compatibleReports.slice(0, limit);
     const nextIds = slice.map((r) => r.id);
     onChangeSelectedIds(nextIds);
     // Keep oldest selected as baseline by default so "before -> after" reads intuitively
@@ -235,6 +267,9 @@ export function ReportsChartComparisonPanel({
           {reports.map((rep) => {
             const selectedIdx = selectedReports.findIndex((r) => r.id === rep.id);
             const isSelected = selectedIdx !== -1;
+            const isIncompatible =
+              Boolean(activeScopeKey) &&
+              getReportScopeKey(rep) !== activeScopeKey;
             const isBaseline =
               isSelected && comparison.highlights.baselineReportId === rep.id;
             const color = isSelected ? colorForIndex(selectedIdx) : null;
@@ -253,13 +288,20 @@ export function ReportsChartComparisonPanel({
                 className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 transition-colors ${
                   isSelected
                     ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]/70'
-                    : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
+                    : isIncompatible
+                      ? 'bg-[var(--thl-bg)] border-[var(--thl-border)] opacity-50'
+                      : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
                 }`}
               >
-                <label className="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer">
+                <label
+                  className={`flex items-start gap-2.5 min-w-0 flex-1 ${
+                    isIncompatible ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <input
                     type="checkbox"
                     checked={isSelected}
+                    disabled={isIncompatible}
                     onChange={() => toggleReportSelection(rep.id)}
                     className="sr-only"
                     aria-label={rep.title}
@@ -289,10 +331,16 @@ export function ReportsChartComparisonPanel({
                     </span>
                     <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] block mt-0.5 truncate">
                       {rep.vocation ? VOCATION_META[rep.vocation].short : 'Hunt'}
+                      {rep.characterName ? ` · ${rep.characterName}` : ''}
                       {' · '}
                       {formatDurationExact(rep.durationSeconds)}
                       {' · '}
                       {formatGpCompact(suppliesHour, locale)}/h
+                      {isIncompatible
+                        ? !rep.characterSlotId
+                          ? ' · Sem personagem'
+                          : ' · Outro personagem'
+                        : ''}
                     </span>
                   </span>
                 </label>

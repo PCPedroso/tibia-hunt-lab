@@ -1,21 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, EyeOff, X } from 'lucide-react';
+import { ArrowRight, Check, Scale, SkipForward, X } from 'lucide-react';
 import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
-import { useUserSettings } from '@/hooks/useUserSettings';
-import {
-  EQUIPMENT_ELEMENTS,
-  type EquipmentItem,
-  type EquipmentSlotId,
-  shouldShowSpritePendingBadge,
+import type {
+  EquipmentElement,
+  EquipmentItem,
+  EquipmentSlotId,
 } from '@/lib/equipment';
 import type { SlotUpgradeCandidate } from '@/lib/equipment-recommender';
 import { useI18n } from '@/lib/i18n/context';
 
-interface UpgradeComparisonModalProps {
+export interface UpgradeComparisonModalProps {
   slot: EquipmentSlotId;
-  currentItem: EquipmentItem;
+  currentItem: EquipmentItem | null;
   candidate: SlotUpgradeCandidate;
   onClose: () => void;
   onEquip: () => void;
@@ -26,10 +24,10 @@ interface CompareRow {
   key: string;
   label: string;
   currentText: string;
-  nextText: string;
+  candidateText: string;
   diffText: string;
-  diffTone: 'positive' | 'negative' | 'neutral';
-  isDifferent: boolean;
+  diffTone: 'better' | 'worse' | 'neutral';
+  changed: boolean;
 }
 
 interface CompareSection {
@@ -38,64 +36,78 @@ interface CompareSection {
   rows: CompareRow[];
 }
 
-function fmtNum(val: number, suffix = ''): string {
-  const rounded = Number(val.toFixed(1));
-  return `${rounded}${suffix}`;
-}
+const RESIST_ELEMENTS: EquipmentElement[] = [
+  'Physical',
+  'Fire',
+  'Ice',
+  'Energy',
+  'Earth',
+  'Death',
+  'Holy',
+  'LifeDrain',
+  'ManaDrain',
+];
 
-function makeNumericRow(
-  key: string,
-  label: string,
-  currentVal: number,
-  nextVal: number,
-  options?: { suffix?: string; neutralDiff?: boolean; showIfZero?: boolean },
-): CompareRow | null {
-  const suffix = options?.suffix ?? '';
-  const cur = Number((currentVal || 0).toFixed(1));
-  const next = Number((nextVal || 0).toFixed(1));
-  if (!options?.showIfZero && cur === 0 && next === 0) return null;
-
-  const diff = Number((next - cur).toFixed(1));
-  const isDifferent = diff !== 0;
-  const diffText =
-    diff === 0 ? '—' : `${diff > 0 ? '+' : ''}${fmtNum(diff, suffix)}`;
-  const diffTone: CompareRow['diffTone'] = options?.neutralDiff
-    ? 'neutral'
-    : diff > 0
-      ? 'positive'
-      : diff < 0
-        ? 'negative'
-        : 'neutral';
-
+function makeNumericRow(params: {
+  key: string;
+  label: string;
+  currentVal?: number | null;
+  candidateVal?: number | null;
+  unit?: string;
+  lowerIsBetter?: boolean;
+  hideWhenBothZero?: boolean;
+}): CompareRow | null {
+  const {
+    key,
+    label,
+    currentVal,
+    candidateVal,
+    unit = '',
+    lowerIsBetter = false,
+    hideWhenBothZero = true,
+  } = params;
+  const a = currentVal ?? 0;
+  const b = candidateVal ?? 0;
+  if (hideWhenBothZero && a === 0 && b === 0) return null;
+  const delta = Number((b - a).toFixed(2));
+  const changed = delta !== 0;
+  let diffTone: CompareRow['diffTone'] = 'neutral';
+  if (changed) {
+    const isPositive = lowerIsBetter ? delta < 0 : delta > 0;
+    diffTone = isPositive ? 'better' : 'worse';
+  }
+  const diffText = changed
+    ? `${delta > 0 ? '+' : ''}${delta}${unit}`
+    : '—';
   return {
     key,
     label,
-    currentText: fmtNum(cur, suffix),
-    nextText: fmtNum(next, suffix),
+    currentText: a !== 0 || currentVal !== undefined ? `${a}${unit}` : '—',
+    candidateText: b !== 0 || candidateVal !== undefined ? `${b}${unit}` : '—',
     diffText,
     diffTone,
-    isDifferent,
+    changed,
   };
 }
 
-function makeTextRow(
-  key: string,
-  label: string,
-  currentVal?: string,
-  nextVal?: string,
-): CompareRow | null {
-  const cur = currentVal?.trim() || '';
-  const next = nextVal?.trim() || '';
-  if (!cur && !next) return null;
-  const isDifferent = cur !== next;
+function makeTextRow(params: {
+  key: string;
+  label: string;
+  currentText?: string | null;
+  candidateText?: string | null;
+}): CompareRow | null {
+  const a = params.currentText?.trim() || '';
+  const b = params.candidateText?.trim() || '';
+  if (!a && !b) return null;
+  const changed = a !== b;
   return {
-    key,
-    label,
-    currentText: cur || '—',
-    nextText: next || '—',
-    diffText: isDifferent ? '≠' : '—',
+    key: params.key,
+    label: params.label,
+    currentText: a || '—',
+    candidateText: b || '—',
+    diffText: changed ? '≠' : '—',
     diffTone: 'neutral',
-    isDifferent,
+    changed,
   };
 }
 
@@ -107,19 +119,14 @@ export function UpgradeComparisonModal({
   onEquip,
   onSkip,
 }: UpgradeComparisonModalProps) {
-  const { dict, formatMsg } = useI18n();
-  const { settings: userSettings } = useUserSettings();
+  const { dict } = useI18n();
   const eq = dict.equipment;
   const [diffOnly, setDiffOnly] = useState(true);
-
   const nextItem = candidate.item;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+      if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -127,470 +134,423 @@ export function UpgradeComparisonModal({
 
   const sections = useMemo<CompareSection[]>(() => {
     const baseRows = [
-      makeNumericRow('level', eq.compareLabelLevel, currentItem.levelRequired, nextItem.levelRequired, {
-        neutralDiff: true,
-        showIfZero: true,
+      makeNumericRow({
+        key: 'levelRequired',
+        label: eq.compareLabelLevel,
+        currentVal: currentItem?.levelRequired,
+        candidateVal: nextItem.levelRequired,
+        lowerIsBetter: true,
+        hideWhenBothZero: false,
       }),
-      makeNumericRow('class', eq.compareLabelClass, currentItem.upgradeClass, nextItem.upgradeClass),
-      makeNumericRow('imbues', eq.compareLabelImbues, currentItem.imbueSlots, nextItem.imbueSlots),
-      makeNumericRow('weight', eq.compareLabelWeight, currentItem.weightOz, nextItem.weightOz, {
-        suffix: ' oz',
-        neutralDiff: true,
+      makeNumericRow({
+        key: 'upgradeClass',
+        label: eq.compareLabelClass,
+        currentVal: currentItem?.upgradeClass,
+        candidateVal: nextItem.upgradeClass,
       }),
-      makeTextRow(
-        'hands',
-        eq.compareLabelHands,
-        currentItem.hands ? `${currentItem.hands}H` : undefined,
-        nextItem.hands ? `${nextItem.hands}H` : undefined,
-      ),
-      makeNumericRow('range', eq.compareLabelRange, currentItem.range ?? 0, nextItem.range ?? 0),
-      makeNumericRow('volume', eq.compareLabelVolume, currentItem.volume ?? 0, nextItem.volume ?? 0),
+      makeNumericRow({
+        key: 'imbueSlots',
+        label: eq.compareLabelImbues,
+        currentVal: currentItem?.imbueSlots,
+        candidateVal: nextItem.imbueSlots,
+      }),
+      makeNumericRow({
+        key: 'weightOz',
+        label: eq.compareLabelWeight,
+        currentVal: currentItem?.weightOz,
+        candidateVal: nextItem.weightOz,
+        unit: ' oz',
+        lowerIsBetter: true,
+      }),
+      makeNumericRow({
+        key: 'hands',
+        label: eq.compareLabelHands,
+        currentVal: currentItem?.hands,
+        candidateVal: nextItem.hands,
+        lowerIsBetter: true,
+      }),
+      makeNumericRow({
+        key: 'range',
+        label: eq.compareLabelRange,
+        currentVal: currentItem?.range,
+        candidateVal: nextItem.range,
+      }),
+      makeNumericRow({
+        key: 'volume',
+        label: eq.compareLabelVolume,
+        currentVal: currentItem?.volume,
+        candidateVal: nextItem.volume,
+      }),
     ].filter((r): r is CompareRow => r !== null);
 
     const combatRows = [
-      makeNumericRow('armor', eq.statDeltaArmor, currentItem.armor, nextItem.armor),
-      makeNumericRow(
-        'atkPhys',
-        eq.compareLabelAtkPhys,
-        currentItem.attackPhysical ?? 0,
-        nextItem.attackPhysical ?? 0,
-      ),
-      makeNumericRow(
-        'atkElem',
-        eq.compareLabelAtkElem,
-        currentItem.attackElement ?? 0,
-        nextItem.attackElement ?? 0,
-      ),
-      makeNumericRow(
-        'atkMod',
-        eq.compareLabelAtkMod,
-        currentItem.atkMod ?? 0,
-        nextItem.atkMod ?? 0,
-      ),
-      makeNumericRow(
-        'hitMod',
-        eq.compareLabelHitMod,
-        currentItem.hitMod ?? 0,
-        nextItem.hitMod ?? 0,
-        { suffix: '%' },
-      ),
-      makeTextRow('dmgRange', eq.compareLabelDmgRange, currentItem.damageRange, nextItem.damageRange),
-      makeNumericRow(
-        'defense',
-        eq.compareLabelDef,
-        currentItem.defense ?? 0,
-        nextItem.defense ?? 0,
-      ),
-      makeNumericRow(
-        'defMod',
-        eq.compareLabelDefMod,
-        currentItem.defenseMod ?? 0,
-        nextItem.defenseMod ?? 0,
-      ),
+      makeNumericRow({
+        key: 'armor',
+        label: eq.statLabels.armor,
+        currentVal: currentItem?.armor,
+        candidateVal: nextItem.armor,
+      }),
+      makeNumericRow({
+        key: 'attackPhysical',
+        label: eq.compareLabelAtkPhys,
+        currentVal: currentItem?.attackPhysical,
+        candidateVal: nextItem.attackPhysical,
+      }),
+      makeNumericRow({
+        key: 'attackElement',
+        label: eq.compareLabelAtkElem,
+        currentVal: currentItem?.attackElement,
+        candidateVal: nextItem.attackElement,
+      }),
+      makeNumericRow({
+        key: 'atkMod',
+        label: eq.compareLabelAtkMod,
+        currentVal: currentItem?.atkMod,
+        candidateVal: nextItem.atkMod,
+      }),
+      makeNumericRow({
+        key: 'hitMod',
+        label: eq.compareLabelHitMod,
+        currentVal: currentItem?.hitMod,
+        candidateVal: nextItem.hitMod,
+        unit: '%',
+      }),
+      makeTextRow({
+        key: 'damageRange',
+        label: eq.compareLabelDmgRange,
+        currentText: currentItem?.damageRange,
+        candidateText: nextItem.damageRange,
+      }),
+      makeNumericRow({
+        key: 'defense',
+        label: eq.compareLabelDef,
+        currentVal: currentItem?.defense,
+        candidateVal: nextItem.defense,
+      }),
+      makeNumericRow({
+        key: 'defenseMod',
+        label: eq.compareLabelDefMod,
+        currentVal: currentItem?.defenseMod,
+        candidateVal: nextItem.defenseMod,
+      }),
     ].filter((r): r is CompareRow => r !== null);
 
     const bonusRows = [
-      makeNumericRow(
-        'ml',
-        eq.statDeltaMl,
-        currentItem.bonuses.magicLevel ?? 0,
-        nextItem.bonuses.magicLevel ?? 0,
-      ),
-      makeNumericRow(
-        'melee',
-        eq.compareLabelMelee,
-        currentItem.bonuses.meleeSkill ?? 0,
-        nextItem.bonuses.meleeSkill ?? 0,
-      ),
-      makeNumericRow(
-        'sword',
-        eq.compareLabelSword,
-        currentItem.bonuses.swordSkill ?? 0,
-        nextItem.bonuses.swordSkill ?? 0,
-      ),
-      makeNumericRow(
-        'axe',
-        eq.compareLabelAxe,
-        currentItem.bonuses.axeSkill ?? 0,
-        nextItem.bonuses.axeSkill ?? 0,
-      ),
-      makeNumericRow(
-        'club',
-        eq.compareLabelClub,
-        currentItem.bonuses.clubSkill ?? 0,
-        nextItem.bonuses.clubSkill ?? 0,
-      ),
-      makeNumericRow(
-        'distance',
-        eq.compareLabelDistance,
-        currentItem.bonuses.distanceSkill ?? 0,
-        nextItem.bonuses.distanceSkill ?? 0,
-      ),
-      makeNumericRow(
-        'fist',
-        eq.compareLabelFist,
-        currentItem.bonuses.fistSkill ?? 0,
-        nextItem.bonuses.fistSkill ?? 0,
-      ),
-      makeNumericRow(
-        'shielding',
-        eq.statDeltaShielding,
-        currentItem.bonuses.shielding ?? 0,
-        nextItem.bonuses.shielding ?? 0,
-      ),
-      makeNumericRow(
-        'critChance',
-        eq.compareLabelCritChance,
-        currentItem.bonuses.critChancePct ?? 0,
-        nextItem.bonuses.critChancePct ?? 0,
-        { suffix: '%' },
-      ),
-      makeNumericRow(
-        'critExtra',
-        eq.compareLabelCritExtra,
-        currentItem.bonuses.critExtraDmgPct ?? 0,
-        nextItem.bonuses.critExtraDmgPct ?? 0,
-        { suffix: '%' },
-      ),
-      makeNumericRow(
-        'lifeLeech',
-        eq.compareLabelLifeLeech,
-        currentItem.bonuses.lifeLeechPct ?? 0,
-        nextItem.bonuses.lifeLeechPct ?? 0,
-        { suffix: '%' },
-      ),
-      makeNumericRow(
-        'manaLeech',
-        eq.compareLabelManaLeech,
-        currentItem.bonuses.manaLeechPct ?? 0,
-        nextItem.bonuses.manaLeechPct ?? 0,
-        { suffix: '%' },
-      ),
-      makeNumericRow(
-        'perfectShot',
-        eq.compareLabelPerfectShot,
-        currentItem.bonuses.perfectShot ?? 0,
-        nextItem.bonuses.perfectShot ?? 0,
-      ),
-      makeNumericRow(
-        'reflect',
-        eq.compareLabelReflect,
-        currentItem.bonuses.damageReflection ?? 0,
-        nextItem.bonuses.damageReflection ?? 0,
-      ),
-      makeNumericRow(
-        'speed',
-        eq.statDeltaSpeed,
-        currentItem.bonuses.speed ?? 0,
-        nextItem.bonuses.speed ?? 0,
-      ),
+      makeNumericRow({
+        key: 'magicLevel',
+        label: eq.statLabels.ml,
+        currentVal: currentItem?.bonuses.magicLevel,
+        candidateVal: nextItem.bonuses.magicLevel,
+      }),
+      makeNumericRow({
+        key: 'meleeSkill',
+        label: eq.compareLabelMelee,
+        currentVal: currentItem?.bonuses.meleeSkill,
+        candidateVal: nextItem.bonuses.meleeSkill,
+      }),
+      makeNumericRow({
+        key: 'swordSkill',
+        label: eq.compareLabelSword,
+        currentVal: currentItem?.bonuses.swordSkill,
+        candidateVal: nextItem.bonuses.swordSkill,
+      }),
+      makeNumericRow({
+        key: 'axeSkill',
+        label: eq.compareLabelAxe,
+        currentVal: currentItem?.bonuses.axeSkill,
+        candidateVal: nextItem.bonuses.axeSkill,
+      }),
+      makeNumericRow({
+        key: 'clubSkill',
+        label: eq.compareLabelClub,
+        currentVal: currentItem?.bonuses.clubSkill,
+        candidateVal: nextItem.bonuses.clubSkill,
+      }),
+      makeNumericRow({
+        key: 'distanceSkill',
+        label: eq.compareLabelDistance,
+        currentVal: currentItem?.bonuses.distanceSkill,
+        candidateVal: nextItem.bonuses.distanceSkill,
+      }),
+      makeNumericRow({
+        key: 'fistSkill',
+        label: eq.compareLabelFist,
+        currentVal: currentItem?.bonuses.fistSkill,
+        candidateVal: nextItem.bonuses.fistSkill,
+      }),
+      makeNumericRow({
+        key: 'shielding',
+        label: eq.statLabels.shielding,
+        currentVal: currentItem?.bonuses.shielding,
+        candidateVal: nextItem.bonuses.shielding,
+      }),
+      makeNumericRow({
+        key: 'critChancePct',
+        label: eq.compareLabelCritChance,
+        currentVal: currentItem?.bonuses.critChancePct,
+        candidateVal: nextItem.bonuses.critChancePct,
+        unit: '%',
+      }),
+      makeNumericRow({
+        key: 'critExtraDmgPct',
+        label: eq.compareLabelCritExtra,
+        currentVal: currentItem?.bonuses.critExtraDmgPct,
+        candidateVal: nextItem.bonuses.critExtraDmgPct,
+        unit: '%',
+      }),
+      makeNumericRow({
+        key: 'lifeLeechPct',
+        label: eq.compareLabelLifeLeech,
+        currentVal: currentItem?.bonuses.lifeLeechPct,
+        candidateVal: nextItem.bonuses.lifeLeechPct,
+        unit: '%',
+      }),
+      makeNumericRow({
+        key: 'manaLeechPct',
+        label: eq.compareLabelManaLeech,
+        currentVal: currentItem?.bonuses.manaLeechPct,
+        candidateVal: nextItem.bonuses.manaLeechPct,
+        unit: '%',
+      }),
+      makeNumericRow({
+        key: 'speed',
+        label: eq.statLabels.speed,
+        currentVal: currentItem?.bonuses.speed,
+        candidateVal: nextItem.bonuses.speed,
+      }),
+      makeNumericRow({
+        key: 'damageReflection',
+        label: eq.compareLabelReflect,
+        currentVal: currentItem?.bonuses.damageReflection,
+        candidateVal: nextItem.bonuses.damageReflection,
+      }),
+      makeNumericRow({
+        key: 'perfectShot',
+        label: eq.compareLabelPerfectShot,
+        currentVal: currentItem?.bonuses.perfectShot,
+        candidateVal: nextItem.bonuses.perfectShot,
+      }),
     ].filter((r): r is CompareRow => r !== null);
 
-    const resistRows = EQUIPMENT_ELEMENTS.map((el) => {
-      const label =
-        el === 'Physical'
-          ? eq.statDeltaPhysical
-          : el === 'LifeDrain'
-            ? 'Life Drain'
-            : el === 'ManaDrain'
-              ? 'Mana Drain'
-              : el;
-      return makeNumericRow(
-        `res_${el}`,
-        label,
-        currentItem.resist[el] ?? 0,
-        nextItem.resist[el] ?? 0,
-        { suffix: '%' },
-      );
-    }).filter((r): r is CompareRow => r !== null);
+    const resistRows = RESIST_ELEMENTS.map((element) =>
+      makeNumericRow({
+        key: `resist_${element}`,
+        label: element,
+        currentVal: currentItem?.resist[element],
+        candidateVal: nextItem.resist[element],
+        unit: '%',
+      }),
+    ).filter((r): r is CompareRow => r !== null);
 
-    const list: CompareSection[] = [
+    const augmentRows = [
+      makeTextRow({
+        key: 'augments',
+        label: eq.compareSectionAugments,
+        currentText: currentItem?.augments,
+        candidateText: nextItem.augments,
+      }),
+    ].filter((r): r is CompareRow => r !== null);
+
+    return [
       { id: 'base', title: eq.compareSectionBase, rows: baseRows },
       { id: 'combat', title: eq.compareSectionCombat, rows: combatRows },
       { id: 'bonuses', title: eq.compareSectionBonuses, rows: bonusRows },
       { id: 'resists', title: eq.compareSectionResists, rows: resistRows },
+      { id: 'augments', title: eq.compareSectionAugments, rows: augmentRows },
     ];
+  }, [currentItem, nextItem, eq]);
 
-    return list
-      .map((sec) => ({
-        ...sec,
-        rows: diffOnly ? sec.rows.filter((r) => r.isDifferent) : sec.rows,
-      }))
-      .filter((sec) => sec.rows.length > 0);
-  }, [currentItem, nextItem, diffOnly, eq]);
-
-  const hasAugments = Boolean(currentItem.augments?.trim() || nextItem.augments?.trim());
-  const currentPendingSprite = shouldShowSpritePendingBadge(
-    currentItem,
-    userSettings.itemSpriteStyle,
-  );
-  const nextPendingSprite = shouldShowSpritePendingBadge(
-    nextItem,
-    userSettings.itemSpriteStyle,
-  );
+  const visibleSections = sections
+    .map((sec) => ({
+      ...sec,
+      rows: diffOnly ? sec.rows.filter((r) => r.changed) : sec.rows,
+    }))
+    .filter((sec) => sec.rows.length > 0);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="upgrade-compare-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="upgrade-compare-modal-title"
-        className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-xl border border-[var(--thl-border)] bg-[var(--thl-card)] text-[var(--thl-text)] flex flex-col shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--thl-border)] px-5 py-4">
-          <div className="min-w-0">
-            <h3
+      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-surface)] shadow-2xl overflow-hidden">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--thl-border)]">
+          <div className="space-y-1">
+            <h2
               id="upgrade-compare-modal-title"
-              className="text-base font-semibold text-[var(--thl-text)]"
+              className="flex items-center gap-2 text-base font-semibold text-[var(--thl-text)]"
             >
-              {eq.compareModalTitle}
-            </h3>
-            <p className="mt-0.5 text-xs text-[var(--thl-text-muted)]">
-              {eq.slotLabels[slot]}
-            </p>
+              <Scale className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+              <span>{eq.compareModalTitle}</span>
+              <span className="text-xs font-normal text-[var(--thl-text-muted)]">
+                · {eq.slotLabels[slot]}
+              </span>
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={eq.compareCloseBtn}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDiffOnly((v) => !v)}
+              className="min-h-[34px] px-3 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+            >
+              {diffOnly ? eq.compareShowAllBtn : eq.compareDiffOnlyBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={eq.compareCloseBtn}
+              className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-y-auto px-5 py-4 flex flex-col gap-4">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pb-3 border-b border-[var(--thl-border)]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="relative h-11 w-11 shrink-0 rounded-md border border-[#2c333b] bg-[#161a1f] p-1">
-                <EquipmentSpriteImage item={currentItem} slot={slot} sizes="44px" />
-                {currentPendingSprite && (
-                  <span className="absolute bottom-0.5 right-0.5 rounded bg-black/85 px-1 text-[7px] font-mono leading-tight text-zinc-300">
-                    {eq.spritePendingTag}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[11px] text-[var(--thl-text-muted)]">
-                  {eq.compareEquippedLabel}
-                </span>
-                <p className="truncate text-sm font-semibold text-[var(--thl-text)]">
-                  {currentItem.name}
-                </p>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--thl-text-muted)]">
-                  Lvl {currentItem.levelRequired}
-                  {currentItem.upgradeClass > 0 ? ` · C${currentItem.upgradeClass}` : ''}
-                  {currentItem.imbueSlots > 0 ? ` · ${currentItem.imbueSlots} Imb` : ''}
-                </span>
-              </div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-3.5 border-b border-[var(--thl-border)] bg-[var(--thl-bg)]/40">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] flex items-center justify-center shrink-0">
+              <EquipmentSpriteImage
+                item={currentItem}
+                slot={slot}
+                sizes="40px"
+                alt={currentItem?.name ?? eq.slotEmptyLabel}
+                className="w-8 h-8 object-contain"
+              />
             </div>
-
-            <ArrowRight
-              className="h-4 w-4 shrink-0 text-[var(--thl-accent)]"
-              aria-hidden="true"
-            />
-
-            <div className="flex items-center gap-2.5 min-w-0 justify-end text-right">
-              <div className="min-w-0">
-                <span className="block text-[11px] text-[var(--thl-accent)]">
-                  {eq.compareSuggestedLabel} ·{' '}
-                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    {formatMsg(eq.gainVsCurrentLabel, {
-                      pct: Math.round(candidate.gainPct),
-                    })}
-                  </span>
-                </span>
-                <p className="truncate text-sm font-semibold text-[var(--thl-text)]">
-                  {nextItem.name}
-                </p>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--thl-text-muted)]">
-                  Lvl {nextItem.levelRequired}
-                  {nextItem.upgradeClass > 0 ? ` · C${nextItem.upgradeClass}` : ''}
-                  {nextItem.imbueSlots > 0 ? ` · ${nextItem.imbueSlots} Imb` : ''}
-                </span>
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wide text-[var(--thl-text-muted)]">
+                {eq.compareEquippedLabel}
               </div>
-              <div className="relative h-11 w-11 shrink-0 rounded-md border border-[var(--thl-accent)]/50 bg-[#161a1f] p-1">
-                <EquipmentSpriteImage item={nextItem} slot={slot} sizes="44px" />
-                {nextPendingSprite && (
-                  <span className="absolute bottom-0.5 right-0.5 rounded bg-black/85 px-1 text-[7px] font-mono leading-tight text-zinc-300">
-                    {eq.spritePendingTag}
-                  </span>
-                )}
+              <div className="text-xs font-semibold text-[var(--thl-text)] truncate">
+                {currentItem?.name ?? eq.slotEmptyLabel}
               </div>
             </div>
           </div>
 
-          {candidate.replacesShieldName && (
-            <p className="flex items-center gap-1.5 text-xs text-amber-500">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {formatMsg(eq.replacesShieldWarning, {
-                  shield: candidate.replacesShieldName,
-                })}
-              </span>
-            </p>
-          )}
+          <ArrowRight className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
 
-          <div className="flex items-center justify-end">
-            <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] p-1">
-              <button
-                type="button"
-                aria-pressed={diffOnly}
-                onClick={() => setDiffOnly(true)}
-                className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  diffOnly
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {eq.compareDiffOnlyBtn}
-              </button>
-              <button
-                type="button"
-                aria-pressed={!diffOnly}
-                onClick={() => setDiffOnly(false)}
-                className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  !diffOnly
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {eq.compareShowAllBtn}
-              </button>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-lg border border-[var(--thl-accent)]/50 bg-[var(--thl-accent)]/10 flex items-center justify-center shrink-0">
+              <EquipmentSpriteImage
+                item={nextItem}
+                slot={slot}
+                sizes="40px"
+                alt={nextItem.name}
+                className="w-8 h-8 object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wide text-[var(--thl-accent)]">
+                {eq.compareSuggestedLabel}
+              </div>
+              <div className="text-xs font-semibold text-[var(--thl-text)] truncate">
+                {nextItem.name}
+              </div>
             </div>
           </div>
+        </div>
 
-          {sections.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[var(--thl-text-muted)]">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {visibleSections.length === 0 ? (
+            <p className="text-center text-xs text-[var(--thl-text-muted)] py-8">
               {eq.compareNoDiff}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)]">
-                    <th className="py-2 pr-3 text-left font-medium">{eq.compareAttrColumn}</th>
-                    <th className="px-2 py-2 text-right font-medium">{eq.compareEquippedLabel}</th>
-                    <th className="px-2 py-2 text-right font-medium">{eq.compareSuggestedLabel}</th>
-                    <th className="py-2 pl-2 text-right font-medium">{eq.compareDiffColumn}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sections.map((section) => (
-                    <SectionRows key={section.id} section={section} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {hasAugments && (
-            <div className="border-t border-[var(--thl-border)] pt-3 flex flex-col gap-2">
-              <span className="text-[11px] font-semibold text-[var(--thl-text-muted)]">
-                {eq.compareSectionAugments}
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="block text-[11px] text-[var(--thl-text-muted)] mb-0.5">
-                    {eq.compareEquippedLabel}
-                  </span>
-                  <p className="text-[var(--thl-text)] leading-relaxed">
-                    {currentItem.augments?.trim() || '—'}
-                  </p>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[var(--thl-accent)] mb-0.5">
-                    {eq.compareSuggestedLabel}
-                  </span>
-                  <p className="text-[var(--thl-text)] leading-relaxed">
-                    {nextItem.augments?.trim() || '—'}
-                  </p>
+            visibleSections.map((section) => (
+              <div key={section.id} className="space-y-1.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)]">
+                  {section.title}
+                </h3>
+                <div className="rounded-xl border border-[var(--thl-border)] overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--thl-bg)]/70 text-[10px] uppercase tracking-wide text-[var(--thl-text-muted)]">
+                      <tr>
+                        <th className="text-left px-3 py-2 font-medium">
+                          {eq.compareAttrColumn}
+                        </th>
+                        <th className="text-right px-3 py-2 font-medium">
+                          {eq.compareEquippedLabel}
+                        </th>
+                        <th className="text-right px-3 py-2 font-medium">
+                          {eq.compareSuggestedLabel}
+                        </th>
+                        <th className="text-right px-3 py-2 font-medium">
+                          {eq.compareDiffColumn}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--thl-border)]/70">
+                      {section.rows.map((row) => (
+                        <tr key={row.key} className="bg-[var(--thl-surface)]">
+                          <td className="px-3 py-2 text-[var(--thl-text)]">
+                            {row.label}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
+                            {row.currentText}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[var(--thl-text)] font-medium">
+                            {row.candidateText}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-mono tabular-nums font-semibold ${
+                              row.diffTone === 'better'
+                                ? 'text-emerald-400'
+                                : row.diffTone === 'worse'
+                                  ? 'text-rose-400'
+                                  : 'text-[var(--thl-text-muted)]'
+                            }`}
+                          >
+                            {row.diffText}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
+            ))
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--thl-border)] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[var(--thl-border)] bg-[var(--thl-bg)]/50">
           <button
             type="button"
-            onClick={onClose}
-            className="min-h-[38px] rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] px-4 text-xs font-medium text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+            onClick={() => {
+              onSkip();
+              onClose();
+            }}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
           >
-            {eq.compareCloseBtn}
+            <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{eq.skipSuggestionBtn}</span>
           </button>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onSkip();
-                onClose();
-              }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] px-3.5 text-xs font-medium text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+              onClick={onClose}
+              className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
             >
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{eq.skipSuggestionBtn}</span>
+              {eq.compareCloseBtn}
             </button>
-
             <button
               type="button"
               onClick={() => {
                 onEquip();
                 onClose();
               }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--thl-accent)] px-4 text-xs font-semibold text-[var(--thl-on-accent)] hover:opacity-90 cursor-pointer transition-opacity"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 cursor-pointer transition-opacity"
             >
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{eq.equipSuggestionBtn}</span>
             </button>
           </div>
         </div>
       </div>
     </div>
-  );
-}
-
-function SectionRows({ section }: { section: CompareSection }) {
-  return (
-    <>
-      <tr className="bg-[var(--thl-bg)]/70">
-        <td
-          colSpan={4}
-          className="px-2 py-1.5 text-[11px] font-semibold text-[var(--thl-text-muted)]"
-        >
-          {section.title}
-        </td>
-      </tr>
-      {section.rows.map((row) => {
-        const toneClass =
-          row.diffTone === 'positive'
-            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-            : row.diffTone === 'negative'
-              ? 'text-rose-500 dark:text-rose-400 font-semibold'
-              : 'text-[var(--thl-text-muted)]';
-        return (
-          <tr
-            key={row.key}
-            className="border-t border-[var(--thl-border)]/70 hover:bg-[var(--thl-bg)]/40 transition-colors"
-          >
-            <td className="py-2 pr-3 text-[var(--thl-text)]">{row.label}</td>
-            <td className="px-2 py-2 text-right font-mono tabular-nums text-[var(--thl-text-muted)]">
-              {row.currentText}
-            </td>
-            <td className="px-2 py-2 text-right font-mono tabular-nums text-[var(--thl-text)]">
-              {row.nextText}
-            </td>
-            <td className={`py-2 pl-2 text-right font-mono tabular-nums ${toneClass}`}>
-              {row.diffText}
-            </td>
-          </tr>
-        );
-      })}
-    </>
   );
 }

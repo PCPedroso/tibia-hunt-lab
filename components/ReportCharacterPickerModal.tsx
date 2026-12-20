@@ -1,41 +1,40 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
-import { Check, X } from 'lucide-react';
+import { Check, UserCheck, X } from 'lucide-react';
 import type { CharacterProfile } from '@/lib/characters';
 import { useI18n } from '@/lib/i18n/context';
-import { formatNumber } from '@/lib/potions';
 import { VOCATION_META } from '@/lib/spells';
-import { SERVER_PRESETS } from '@/lib/theme';
 
 export interface ReportCharacterPickerModalProps {
   characters: CharacterProfile[];
   activeCharacterSlotId?: string;
   initialSelectedSlotId?: string;
-  onSelect: (character: CharacterProfile) => void;
+  title?: string;
+  subtitle?: string;
+  confirmLabel?: string;
   onClose: () => void;
+  onSelect: (chosen: CharacterProfile) => void;
 }
 
-function getPrimarySkillLabel(character: CharacterProfile): string {
-  if (character.vocation === 'ek') return `Melee ${character.meleeSkill}`;
-  if (character.vocation === 'em') return `Fist ${character.meleeSkill}`;
-  if (character.vocation === 'rp') return `Dist ${character.distanceSkill}`;
-  return `ML ${character.magicLevel}`;
-}
-
-function getServerLabel(preset: CharacterProfile['serverPreset']): string {
-  return SERVER_PRESETS.find((item) => item.id === preset)?.mobileLabel ?? preset;
+function getPrimarySkillLabel(char: CharacterProfile): string {
+  if (char.vocation === 'ek') return `Melee ${char.meleeSkill}`;
+  if (char.vocation === 'em') return `Fist ${char.meleeSkill}`;
+  if (char.vocation === 'rp') return `Dist ${char.distanceSkill}`;
+  return `ML ${char.magicLevel}`;
 }
 
 export function ReportCharacterPickerModal({
   characters,
   activeCharacterSlotId,
   initialSelectedSlotId,
-  onSelect,
+  title,
+  subtitle,
+  confirmLabel,
   onClose,
+  onSelect,
 }: ReportCharacterPickerModalProps) {
-  const { locale, dict } = useI18n();
+  const { dict } = useI18n();
   const [selectedSlotId, setSelectedSlotId] = useState<string>(() => {
     if (
       initialSelectedSlotId &&
@@ -53,14 +52,11 @@ export function ReportCharacterPickerModal({
   });
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
   const selectedCharacter =
@@ -68,99 +64,100 @@ export function ReportCharacterPickerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-char-picker-title"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        className="w-full max-w-lg rounded-xl border border-[var(--thl-border)] bg-[var(--thl-surface)] text-[var(--thl-text)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--thl-border)] p-5">
-          <div>
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-surface)] shadow-2xl overflow-hidden">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--thl-border)]">
+          <div className="space-y-1">
             <h2
               id="report-char-picker-title"
-              className="text-base font-semibold tracking-tight text-[var(--thl-text)]"
+              className="flex items-center gap-2 text-base font-semibold text-[var(--thl-text)]"
             >
-              {dict.reports.charPickerTitle}
+              <UserCheck className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+              <span>{title ?? dict.reports.charPickerTitle}</span>
             </h2>
-            <p className="mt-1 text-xs text-[var(--thl-text-muted)]">
-              {dict.reports.charPickerSubtitle}
+            <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+              {subtitle ?? dict.reports.charPickerSubtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={dict.common.close}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--thl-border)] text-[var(--thl-text-muted)] transition-colors hover:text-[var(--thl-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)]"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
+        <div className="max-h-[55vh] overflow-y-auto p-4 flex flex-col gap-2">
           {characters.map((char) => {
+            const meta = VOCATION_META[char.vocation];
             const isSelected = char.slotId === selectedCharacter?.slotId;
             const isActive = char.slotId === activeCharacterSlotId;
-            const vocMeta = VOCATION_META[char.vocation];
             return (
               <button
                 key={char.slotId}
                 type="button"
                 onClick={() => setSelectedSlotId(char.slotId)}
-                className={`flex min-h-[56px] w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)] ${
+                className={`w-full text-left flex items-center gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
                   isSelected
                     ? 'border-[var(--thl-accent)] bg-[var(--thl-accent)]/10'
-                    : 'border-[var(--thl-border)] bg-[var(--thl-bg)] hover:border-[var(--thl-text-muted)]/50'
+                    : 'border-[var(--thl-border)] bg-[var(--thl-bg)] hover:border-[var(--thl-accent)]/50'
                 }`}
               >
-                <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)]">
-                  <Image
-                    src={vocMeta.iconSrc}
-                    alt={vocMeta.label}
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={meta.iconSrc}
+                  alt={meta.short}
+                  className="w-9 h-9 rounded-lg object-contain bg-[var(--thl-surface)] border border-[var(--thl-border)] p-1 shrink-0"
+                />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <span className="truncate text-sm font-semibold text-[var(--thl-text)]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-sm text-[var(--thl-text)] truncate">
                       {char.name}
                     </span>
-                    {isActive ? (
-                      <span className="shrink-0 text-[11px] font-medium text-[var(--thl-accent)]">
+                    <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
+                      {meta.short}
+                    </span>
+                    {isActive && (
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--thl-accent)]">
                         {dict.reports.charPickerActiveLabel}
                       </span>
-                    ) : null}
+                    )}
                   </div>
-                  <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-[var(--thl-text-muted)]">
-                    {vocMeta.short} · Lv {formatNumber(char.level, 0, locale)} ·{' '}
-                    {getPrimarySkillLabel(char)} · {getServerLabel(char.serverPreset)}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--thl-text-muted)] font-mono tabular-nums">
+                    <span>Lvl {char.level}</span>
+                    <span>{getPrimarySkillLabel(char)}</span>
+                    <span className="capitalize">{char.serverPreset}</span>
+                  </div>
                 </div>
                 <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                  className={`w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0 ${
                     isSelected
                       ? 'border-[var(--thl-accent)] bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
                       : 'border-[var(--thl-border)]'
                   }`}
+                  aria-hidden="true"
                 >
-                  {isSelected ? <Check className="h-3 w-3" /> : null}
+                  {isSelected && <Check className="w-3 h-3" />}
                 </span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[var(--thl-border)] p-4">
+        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--thl-border)] bg-[var(--thl-bg)]/50">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] whitespace-nowrap rounded-lg border border-[var(--thl-border)] px-4 py-2 text-xs font-medium text-[var(--thl-text-muted)] transition-colors hover:text-[var(--thl-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)]"
+            className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
           >
             {dict.common.cancel}
           </button>
@@ -170,9 +167,9 @@ export function ReportCharacterPickerModal({
             onClick={() => {
               if (selectedCharacter) onSelect(selectedCharacter);
             }}
-            className="min-h-[40px] whitespace-nowrap rounded-lg bg-[var(--thl-accent)] px-4 py-2 text-xs font-semibold text-[var(--thl-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)]"
+            className="min-h-[40px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
           >
-            {dict.reports.charPickerConfirmBtn}
+            {confirmLabel ?? dict.reports.charPickerConfirmBtn}
           </button>
         </div>
       </div>

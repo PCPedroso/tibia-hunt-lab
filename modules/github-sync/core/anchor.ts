@@ -81,6 +81,19 @@ export function parseVersionAnchorJson(raw: string): LocalVersionAnchor | null {
       };
     }
 
+    const partialPullTargetSha =
+      typeof parsed.partialPullTargetSha === 'string' && SHA_REGEX.test(parsed.partialPullTargetSha)
+        ? parsed.partialPullTargetSha.toLowerCase()
+        : undefined;
+    const partialPullFileCount =
+      typeof parsed.partialPullFileCount === 'number' &&
+      Number.isInteger(parsed.partialPullFileCount) &&
+      parsed.partialPullFileCount > 0
+        ? parsed.partialPullFileCount
+        : fileBaseShas
+          ? Object.keys(fileBaseShas).length
+          : undefined;
+
     return {
       repository: String(parsed.repository ?? ''),
       branch: String(parsed.branch ?? 'main'),
@@ -95,6 +108,8 @@ export function parseVersionAnchorJson(raw: string): LocalVersionAnchor | null {
       syncedAtIso: String(parsed.syncedAtIso ?? ''),
       syncSource: String(parsed.syncSource ?? 'github_pull'),
       ...(fileBaseShas ? { fileBaseShas } : {}),
+      ...(partialPullTargetSha ? { partialPullTargetSha } : {}),
+      ...(partialPullFileCount !== undefined ? { partialPullFileCount } : {}),
       ...(lastPr ? { lastPr } : {}),
     };
   } catch {
