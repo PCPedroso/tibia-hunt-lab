@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'firebase/auth';
 import { GitHubSyncTab } from '@/components/GitHubSyncTab';
@@ -1557,7 +1557,147 @@ describe('GitHubSyncTab', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Atenção: existe só localmente — marcar em Baixar pode reverter ou remover sua mudança\./i),
+      screen.getByText(/Atenção: alterado só localmente — marcar em Baixar pode reverter sua alteração local\./i),
+    ).toBeInTheDocument();
+  });
+
+  it('labels locally deleted 3-way entries as Ausente aqui (no GitHub) and clarifies restore vs delete actions', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('gs:tour-seen:v1', '1');
+    const missingDocEntry = {
+      path: 'docs/import-character-and-skills-sync-plan.md',
+      status: 'deleted' as const,
+      relation: 'local-only' as const,
+      sizeBytes: 21700,
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/github-sync/status') {
+        return new Response(JSON.stringify(makeStatus()), { status: 200 });
+      }
+      if (url.startsWith('/api/github-sync/diff')) {
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [],
+              modified: [],
+              deleted: [missingDocEntry],
+              entries: [missingDocEntry],
+              counts3Way: {
+                localOnly: 1,
+                remoteOnly: 0,
+                autoMergeable: 0,
+                conflict: 0,
+                unknown2Way: 0,
+                policySpecial: 0,
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
+
+    // Push mode: default selected because relation is local-only -> clear warning that sending deletes it on GitHub
+    expect(await screen.findByText('Ausente aqui (no GitHub)')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Atenção: este arquivo não existe aqui — enviar vai REMOVER o arquivo do GitHub\./i),
+    ).toBeInTheDocument();
+
+    // Pull mode: explains it restores the missing file (no scary overwrite banner)
+    await user.click(screen.getByRole('button', { name: /Baixar do GitHub/i }));
+    expect(
+      screen.getByText(/Ausente aqui \(existe no GitHub\) — marque para restaurá-lo ou deixe desmarcado para mantê-lo fora\./i),
+    ).toBeInTheDocument();
+
+    const docCb = screen
+      .getAllByRole('checkbox')
+      .find((cb) => cb.closest('label')?.textContent?.includes('import-character-and-skills-sync-plan.md')) as HTMLInputElement;
+    await user.click(docCb);
+    expect(
+      screen.getByText(/Não existe aqui, mas existe no GitHub — aplicar Baixar vai restaurar este arquivo\./i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' &&
+          /1 arquivo\(s\) ausente\(s\) aqui marcado\(s\) em Baixar — aplicar vai restaurá-lo\(s\) do GitHub\./i.test(
+            el.textContent ?? '',
+          ),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/aplicar pode reverter ou remover suas alterações locais/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers Alinhar âncora ao merge on merged PR banner only when remote HEAD matches mergeCommitSha', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('gs:tour-seen:v1', '1');
+    const adoptPayloads: unknown[] = [];
+    let headMatchesMerge = true;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/github-sync/status') {
+        return new Response(
+          JSON.stringify(
+            makeStatus({
+              lastPrStatus: {
+                number: 16,
+                branchName: 'sync/chore-2026-12-20-2045',
+                url: 'https://github.com/PCPedroso/tibia-hunt-lab/pull/16',
+                state: 'merged',
+                mergedAtIso: '2026-12-20T20:47:14.000Z',
+                mergeCommitSha: headMatchesMerge
+                  ? HEAD_SHA
+                  : '9999999999999999999999999999999999999999',
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/anchor' && init?.method === 'POST') {
+        adoptPayloads.push(JSON.parse(String(init.body ?? '{}')));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            anchor: makeStatus().localVersion,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { unmount } = render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(await screen.findByText(/Pull Request #16 foi mergeado em main/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Alinhar âncora ao merge/i }));
+    await user.click(screen.getByRole('button', { name: /Confirmar âncora/i }));
+    await waitFor(() => expect(adoptPayloads).toHaveLength(1));
+    expect(adoptPayloads[0]).toEqual({
+      branch: 'main',
+      expectedRemoteCommitSha: HEAD_SHA,
+      confirmAdopt: true,
+    });
+    unmount();
+
+    // When another commit landed on main after the PR merge, do NOT show direct align button
+    headMatchesMerge = false;
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(await screen.findByText(/Pull Request #16 foi mergeado em main/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Alinhar âncora ao merge/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Verificar alinhamento/i }),
     ).toBeInTheDocument();
   });
 });
