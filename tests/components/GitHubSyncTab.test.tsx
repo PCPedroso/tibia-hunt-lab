@@ -1450,4 +1450,114 @@ describe('GitHubSyncTab', () => {
     expect(screen.getByText(/Âncora parcial ativa/i)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('components/Example.tsx');
   });
+
+  it('shows policy direction scopes, contextual policy guide, pull local-only warning, and Diff/Reservar button labels', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('gs:tour-seen:v1', '1');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/github-sync/status') {
+        return new Response(JSON.stringify(makeStatus()), { status: 200 });
+      }
+      if (url.startsWith('/api/github-sync/diff')) {
+        const policyEntries = [
+          {
+            path: 'next.config.ts',
+            status: 'modified' as const,
+            relation: 'local-only' as const,
+            sizeBytes: 980,
+            policy: {
+              id: 'manual-review-config',
+              action: 'manual-review' as const,
+              label: 'Revisão manual',
+              reason: 'Arquivo sensível de segurança ou infraestrutura — revise o diff antes de enviar.',
+            },
+          },
+          {
+            path: 'package.json',
+            status: 'modified' as const,
+            relation: 'local-only' as const,
+            sizeBytes: 1400,
+            policy: {
+              id: 'preserve-package-json-env',
+              action: 'json-preserve-keys' as const,
+              label: 'JSON preservado',
+              reason: 'Preserva scripts.dev/start ao baixar e avisa sobre mudanças no envio.',
+            },
+          },
+        ];
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [],
+              deleted: [],
+              modified: policyEntries,
+              entries: policyEntries,
+              counts3Way: {
+                localOnly: 2,
+                remoteOnly: 0,
+                autoMergeable: 0,
+                conflict: 0,
+                unknown2Way: 0,
+                policySpecial: 2,
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
+
+    // Open Políticas filter in Push mode
+    await user.click(await screen.findByRole('button', { name: /Políticas 2/i }));
+    expect(screen.getByText(/Políticas neste filtro \(Enviar para o GitHub\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Arquivo sensível de segurança ou infraestrutura/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Preserva scripts\.dev\/start ao baixar/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('· Envio')).toHaveLength(2);
+    expect(screen.getAllByText('· Baixar + aviso no Envio')).toHaveLength(2);
+    expect(
+      screen.getByText(/Desmarcado por padrão — revise o diff antes de incluir no Envio\./i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Será enviado \(a preservação de chaves atua ao baixar/i),
+    ).toBeInTheDocument();
+
+    // Explicit button labels on rows
+    expect(screen.getByRole('button', { name: /Ver diff de next\.config\.ts/i })).toHaveTextContent('Diff');
+    expect(screen.getByRole('button', { name: /Reservar next\.config\.ts/i })).toHaveTextContent('Reservar');
+
+    // Switch to Pull mode -> direction change resets filter to all, so re-open Políticas
+    await user.click(screen.getByRole('button', { name: /Baixar do GitHub/i }));
+    await user.click(await screen.findByRole('button', { name: /Políticas 2/i }));
+    expect(screen.getByText(/Políticas neste filtro \(Baixar do GitHub\)/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Nada novo no GitHub — deixe desmarcado para manter sua mudança local\./i),
+    ).toHaveLength(2);
+
+    const pkgCb = screen
+      .getAllByRole('checkbox')
+      .find((cb) => cb.closest('label')?.textContent?.includes('package.json')) as HTMLInputElement;
+    await user.click(pkgCb);
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' &&
+          /1 arquivo\(s\) Só local marcado\(s\) em Baixar — aplicar pode reverter ou remover suas alterações locais\./i.test(
+            el.textContent ?? '',
+          ),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Atenção: existe só localmente — marcar em Baixar pode reverter ou remover sua mudança\./i),
+    ).toBeInTheDocument();
+  });
 });
