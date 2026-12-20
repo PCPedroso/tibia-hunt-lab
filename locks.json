@@ -1,12 +1,5 @@
 {
   "version": 1,
-  "updatedAtIso": "2026-12-20T04:11:32.661Z",
-  "locks": [
-    {
-      "path": "components/PotionLabWorkspace.tsx",
-      "owner": "pclpedroso@gmail.com",
-      "createdAtIso": "2026-12-20T04:11:32.660Z",
-      "expiresAtIso": "2026-12-20T06:11:32.660Z"
-    }
-  ]
+  "updatedAtIso": "2026-12-20T04:11:38.575Z",
+  "locks": []
 }
