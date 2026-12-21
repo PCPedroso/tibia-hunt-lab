@@ -108,7 +108,7 @@ export function CharacterBar({
           </div>
         </div>
 
-        <div className="flex items-center flex-wrap gap-2">
+        <div className="flex items-center flex-wrap sm:flex-nowrap gap-2 shrink-0">
           {isSignedIn && characters.length > 0 && (
             <select
               aria-label={dict.characters.barLabel}
@@ -137,10 +137,9 @@ export function CharacterBar({
               onClick={() => onRequestEditCharacter(activeChar)}
               title={dict.characters.editCharacterBtn}
               aria-label={dict.characters.editCharacterBtn}
-              className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[40px] w-[40px] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <Pencil className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-              <span className="hidden sm:inline">{dict.characters.editCharacterBtn}</span>
+              <Pencil className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
             </button>
           )}
 
@@ -152,7 +151,7 @@ export function CharacterBar({
                   setConfirmDeleteSlot(null);
                   onRequestDeleteCharacter(activeChar.slotId);
                 }}
-                className="min-h-[40px] px-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-500 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-500 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{dict.simulations.deleteBtn}</span>
@@ -163,9 +162,9 @@ export function CharacterBar({
                 onClick={() => setConfirmDeleteSlot(activeChar.slotId)}
                 title={dict.characters.deleteCharacterBtn}
                 aria-label={dict.characters.deleteCharacterBtn}
-                className="min-h-[40px] w-[40px] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-rose-500/60 text-[var(--thl-text-muted)] hover:text-rose-500 inline-flex items-center justify-center transition-colors cursor-pointer"
+                className="min-h-[40px] w-[40px] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-rose-500/60 text-[var(--thl-text-muted)] hover:text-rose-500 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
             )
           )}
@@ -173,19 +172,21 @@ export function CharacterBar({
           <button
             type="button"
             onClick={onRequestNewCharacter}
-            className="min-h-[40px] px-3.5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+            title={dict.characters.newCharacterBtn.replace(/^\+\s*/, '')}
+            aria-label={dict.characters.newCharacterBtn.replace(/^\+\s*/, '')}
+            className="min-h-[40px] w-[40px] rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{dict.characters.newCharacterBtn.replace(/^\+\s*/, '')}</span>
+            <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={onOpenPlans}
-            className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            title={dict.plans.managePlansBtn}
+            aria-label={dict.plans.managePlansBtn}
+            className="min-h-[40px] w-[40px] rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <Crown className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
-            <span>{dict.plans.managePlansBtn}</span>
+            <Crown className="w-4 h-4 text-[var(--thl-accent)]" aria-hidden="true" />
           </button>
         </div>
       </div>

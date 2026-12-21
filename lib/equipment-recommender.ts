@@ -242,8 +242,9 @@ function getRelevantOffensiveSkill(
 
 export function getWeaponEffectiveAttack(item: EquipmentItem): number {
   if (item.category === 'bow' || item.category === 'crossbow') {
-    // Base Diamond Arrow (37) / Spectral Bolt (78) + atkMod; normalized around atkMod*3 + hitMod
-    return Math.max(0, 38 + (item.atkMod ?? 0) * 3.2 + (item.hitMod ?? 0) * 0.9);
+    // Base Diamond Arrow / Spectral Bolt + atkMod + hitMod + modest range utility (baseline range 5)
+    const rangeBonus = typeof item.range === 'number' && item.range > 0 ? (item.range - 5) * 0.8 : 0;
+    return Math.max(0, 38 + (item.atkMod ?? 0) * 3.2 + (item.hitMod ?? 0) * 0.9 + rangeBonus);
   }
   if (item.category === 'rod' || item.category === 'wand') {
     const avg = getDamageRangeAvg(item.damageRange);
@@ -252,7 +253,120 @@ export function getWeaponEffectiveAttack(item: EquipmentItem): number {
   return (item.attackPhysical ?? 0) + (item.attackElement ?? 0);
 }
 
-export function scoreEquipmentItemForContext(
+export interface ScoreBreakdown {
+  baseFloor: number;
+  total: number;
+  /** Per-attribute PdP contribution aligned with UpgradeComparisonModal row keys */
+  byRowKey: Record<string, number>;
+  /** Effective imbue viability factor (0..1) — penalizes disposable/fast-transition Lvl 0 gear */
+  imbueViability: number;
+}
+
+export function getImbueViabilityFactor(
+  slot: EquipmentSlotId,
+  item: EquipmentItem,
+): number {
+  const imbues = item.imbueSlots || 0;
+  if (imbues <= 0) return 0;
+
+  // 3 imbue slots on armor/weapon are strategically notable regardless of base armor (e.g. Elven Mail)
+  if (imbues >= 3 && (slot === 'armor' || slot === 'weapon')) {
+    return 1.0;
+  }
+
+  const hasNativeCombatBonus =
+    (item.bonuses.magicLevel ?? 0) > 0 ||
+    (item.bonuses.distanceSkill ?? 0) > 0 ||
+    (item.bonuses.swordSkill ?? 0) > 0 ||
+    (item.bonuses.axeSkill ?? 0) > 0 ||
+    (item.bonuses.clubSkill ?? 0) > 0 ||
+    (item.bonuses.fistSkill ?? 0) > 0 ||
+    (item.bonuses.meleeSkill ?? 0) > 0 ||
+    (item.bonuses.critChancePct ?? 0) > 0 ||
+    (item.bonuses.lifeLeechPct ?? 0) > 0 ||
+    (item.bonuses.manaLeechPct ?? 0) > 0 ||
+    (item.resist.Physical ?? 0) >= 2 ||
+    Boolean(item.augments && item.augments.trim().length > 0);
+
+  if (hasNativeCombatBonus || item.levelRequired >= 80) {
+    return 1.0;
+  }
+
+  // Keep classic mid-game staples with strong base defense/attack viable for imbuing
+  if (slot === 'helmet' && (item.armor || 0) >= 8) return 1.0;
+  if (slot === 'armor' && (item.armor || 0) >= 12) return 1.0;
+  if (slot === 'shield' && ((item.defense ?? 0) >= 34 || (item.armor || 0) >= 4)) return 1.0;
+  if (slot === 'weapon') {
+    if ((item.attackPhysical ?? 0) + (item.attackElement ?? 0) >= 44) return 1.0;
+    if ((item.category === 'bow' || item.category === 'crossbow') && item.levelRequired >= 50) {
+      return 1.0;
+    }
+  }
+
+  // Disposable/fast-transition Lvl 0 items without meaningful stats are rarely imbued in practice
+  return 0.2;
+}
+
+function getSlotImbueWeight(
+  slot: EquipmentSlotId,
+  focus: UpgradeFocus,
+  isSolo: boolean,
+): number {
+  if (focus === 'attack') {
+    // Reflect actual Tibia imbuement availability per slot:
+    // weapons accept Strike (Crit), Void, and Vampirism; helmets accept Void and Skill/ML;
+    // armors only accept Vampirism/elemental protection (no direct damage imbues).
+    const base =
+      slot === 'weapon'
+        ? 11.5
+        : slot === 'helmet'
+          ? 5.5
+          : slot === 'armor'
+            ? 1.5
+            : slot === 'boots'
+              ? 0.5
+              : slot === 'shield'
+                ? 0.4
+                : 0.5;
+    return base * (isSolo ? 1.15 : 0.95);
+  }
+  if (focus === 'defense') {
+    // Only armors and shields can hold elemental protection imbues directly.
+    // Keep weapons/helmets at 0 so offensive-only items are not pushed as Defense upgrades.
+    if (slot === 'armor') return 1.5;
+    if (slot === 'shield') return 1.0;
+    return 0;
+  }
+  // focus === 'healing' -> Life/Mana leech & sustain availability
+  if (slot === 'weapon') return 9.5;
+  if (slot === 'helmet') return 7.5;
+  if (slot === 'armor') return 6.0;
+  if (slot === 'shield') return 1.5;
+  return 0.8;
+}
+
+function getTotalPositiveElementalResist(item: EquipmentItem): number {
+  let sum = 0;
+  for (const [key, val] of Object.entries(item.resist)) {
+    if (key === 'Physical') continue;
+    if (typeof val === 'number' && val > 0) sum += val;
+  }
+  return sum;
+}
+
+function getSecondaryQualityScore(item: EquipmentItem): number {
+  return (
+    (item.resist.Physical ?? 0) * 4 +
+    (item.armor || 0) * 2 +
+    ((item.defense ?? 0) + (item.defenseMod ?? 0)) * 0.5 +
+    (item.bonuses.speed ?? 0) * 0.3 +
+    (item.imbueSlots || 0) * 1.5 +
+    (item.upgradeClass || 0) * 1.2 +
+    getTotalPositiveElementalResist(item) * 0.1
+  );
+}
+
+export function getEquipmentScoreBreakdown(
   slot: EquipmentSlotId,
   item: EquipmentItem,
   params: {
@@ -261,31 +375,80 @@ export function scoreEquipmentItemForContext(
     playstyle: PlaystyleMode;
     knightWeaponClass: KnightMeleeClass;
   },
-): { score: number; parsedAugments: ParsedAugmentBonuses } {
+): ScoreBreakdown & { parsedAugments: ParsedAugmentBonuses } {
   const { vocation, focus, playstyle, knightWeaponClass } = params;
   const parsedAugments = parseEquipmentAugments(item.augments);
 
   const armor = item.armor || 0;
-  const defense = (item.defense ?? 0) + (item.defenseMod ?? 0) * 1.4;
+  const baseDef = Math.max(0, item.defense ?? 0);
+  const defMod = item.defenseMod ?? 0;
   const physRes = item.resist.Physical ?? 0;
 
   const ml = item.bonuses.magicLevel ?? 0;
   const offSkill = getRelevantOffensiveSkill(item, vocation, knightWeaponClass);
   const shielding = item.bonuses.shielding ?? 0;
-  const critChance = (item.bonuses.critChancePct ?? 0) + parsedAugments.critChancePct * 0.45;
-  const critExtra = (item.bonuses.critExtraDmgPct ?? 0) + parsedAugments.critExtraDmgPct * 0.45;
-  const lifeLeech = (item.bonuses.lifeLeechPct ?? 0) + parsedAugments.lifeLeechPct * 0.55;
-  const manaLeech = (item.bonuses.manaLeechPct ?? 0) + parsedAugments.manaLeechPct * 0.55;
+  const itemCritChance = item.bonuses.critChancePct ?? 0;
+  const itemCritExtra = item.bonuses.critExtraDmgPct ?? 0;
+  const itemLifeLeech = item.bonuses.lifeLeechPct ?? 0;
+  const itemManaLeech = item.bonuses.manaLeechPct ?? 0;
   const perfectShot = item.bonuses.perfectShot ?? 0;
   const imbueSlots = item.imbueSlots || 0;
-  const upgradeClass = item.upgradeClass || 0;
+  const speed = item.bonuses.speed ?? 0;
   const weaponAtk =
     slot === 'weapon' || slot === 'ammo' ? getWeaponEffectiveAttack(item) : 0;
 
   const isMage = vocation === 'ms' || vocation === 'ed';
   const isSolo = playstyle === 'solo';
+  const imbueWeight = getSlotImbueWeight(slot, focus, isSolo);
+  const imbueViability = getImbueViabilityFactor(slot, item);
+  const speedSlotFactor = slot === 'boots' ? 1.2 : 1.0;
 
-  let raw = 0;
+  const byRowKey: Record<string, number> = {};
+  const add = (key: string, value: number) => {
+    if (!Number.isFinite(value) || value === 0) return;
+    byRowKey[key] = Number(((byRowKey[key] ?? 0) + value).toFixed(4));
+  };
+
+  const addSkillContribution = (skillWeight: number) => {
+    if (skillWeight === 0 || offSkill === 0) return;
+    if (vocation === 'ek') {
+      if ((item.bonuses.meleeSkill ?? 0) !== 0) add('meleeSkill', (item.bonuses.meleeSkill ?? 0) * skillWeight);
+      if (knightWeaponClass === 'sword' && (item.bonuses.swordSkill ?? 0) !== 0) {
+        add('swordSkill', (item.bonuses.swordSkill ?? 0) * skillWeight);
+      } else if (knightWeaponClass === 'axe' && (item.bonuses.axeSkill ?? 0) !== 0) {
+        add('axeSkill', (item.bonuses.axeSkill ?? 0) * skillWeight);
+      } else if (knightWeaponClass === 'club' && (item.bonuses.clubSkill ?? 0) !== 0) {
+        add('clubSkill', (item.bonuses.clubSkill ?? 0) * skillWeight);
+      }
+    } else if (vocation === 'rp') {
+      if ((item.bonuses.distanceSkill ?? 0) !== 0) {
+        add('distanceSkill', (item.bonuses.distanceSkill ?? 0) * skillWeight);
+      }
+    } else if (vocation === 'em') {
+      if ((item.bonuses.fistSkill ?? 0) !== 0) {
+        add('fistSkill', (item.bonuses.fistSkill ?? 0) * skillWeight);
+      }
+      if ((item.bonuses.meleeSkill ?? 0) !== 0) {
+        add('meleeSkill', (item.bonuses.meleeSkill ?? 0) * skillWeight);
+      }
+    }
+  };
+
+  const addWeaponAtkContribution = (weight: number) => {
+    if (weight === 0 || weaponAtk <= 0) return;
+    if (item.category === 'bow' || item.category === 'crossbow') {
+      add('atkMod', (38 + (item.atkMod ?? 0) * 3.2) * weight);
+      if ((item.hitMod ?? 0) !== 0) add('hitMod', (item.hitMod ?? 0) * 0.9 * weight);
+      if (typeof item.range === 'number' && item.range > 0 && item.range !== 5) {
+        add('range', (item.range - 5) * 0.8 * weight);
+      }
+    } else if (item.category === 'rod' || item.category === 'wand') {
+      add('damageRange', weaponAtk * weight);
+    } else {
+      if ((item.attackPhysical ?? 0) !== 0) add('attackPhysical', (item.attackPhysical ?? 0) * weight);
+      if ((item.attackElement ?? 0) !== 0) add('attackElement', (item.attackElement ?? 0) * weight);
+    }
+  };
 
   if (focus === 'defense') {
     const physWeight =
@@ -300,44 +463,52 @@ export function scoreEquipmentItemForContext(
     const shieldWeight =
       slot === 'shield' ? (isMage ? 0.5 : 1.15) : slot === 'weapon' ? 0.65 : 0;
     const shieldingWeight = vocation === 'ek' ? 1.7 : vocation === 'em' ? 1.1 : 0.7;
+    const speedDefWeight = (isSolo ? 0.12 : 0.08) * speedSlotFactor;
 
-    raw =
-      armor * armorWeight +
-      Math.max(0, defense) * shieldWeight +
-      physRes * physWeight +
-      shielding * shieldingWeight;
+    add('armor', armor * armorWeight);
+    if (shieldWeight > 0 && baseDef + defMod * 1.4 > 0) {
+      add('defense', baseDef * shieldWeight);
+      if (defMod !== 0) add('defenseMod', defMod * 1.4 * shieldWeight);
+    }
+    add('resist_Physical', physRes * physWeight);
+    add('shielding', shielding * shieldingWeight);
+    add('speed', speed * speedDefWeight);
+    add('imbueSlots', imbueSlots * imbueWeight * imbueViability);
   } else if (focus === 'attack') {
-    const mlBase = isMage ? 9.5 : vocation === 'em' ? 5.4 : vocation === 'rp' ? 4.6 : 1.8;
+    const mlBase = isMage ? 9.5 : vocation === 'em' ? 5.4 : vocation === 'rp' ? 4.8 : 1.8;
     const skillBase =
-      vocation === 'ek' ? 5.0 : vocation === 'rp' ? 4.8 : vocation === 'em' ? 4.6 : 0;
+      vocation === 'ek' ? 6.0 : vocation === 'rp' ? 6.0 : vocation === 'em' ? 5.5 : 0;
     const mlWeight = mlBase * (isSolo ? 0.92 : 1.12);
     const skillWeight = skillBase * (isSolo ? 0.95 : 1.1);
     const weaponAtkWeight =
       (slot === 'weapon' ? (isMage ? 1.2 : 2.35) : slot === 'ammo' ? 2.2 : 0) *
       (isSolo ? 1.08 : 0.96);
-    const imbueAtkWeight =
-      (slot === 'weapon'
-        ? 5.2
-        : slot === 'helmet'
-          ? 3.8
-          : slot === 'armor'
-            ? 2.2
-            : 1.4) * (isSolo ? 1.15 : 0.9);
     const critChanceWeight = isSolo ? 4.6 : 3.9;
     const critExtraWeight = isSolo ? 0.85 : 0.72;
     const baseDamageWeight = isSolo ? 0.5 : 0.45;
     const cooldownWeight = isSolo ? 0.28 : 0.46;
+    // Secondary survivability & mobility floor: you must stay alive and move efficiently to deal DPS.
+    const armorAtkWeight = isMage ? 0.45 : 0.65;
+    const physAtkWeight = isSolo ? 1.3 : 0.95;
+    const speedAtkWeight = (isSolo ? 0.16 : 0.11) * speedSlotFactor;
 
-    raw =
-      weaponAtk * weaponAtkWeight +
-      ml * mlWeight +
-      offSkill * skillWeight +
-      critChance * critChanceWeight +
-      critExtra * critExtraWeight +
-      perfectShot * 0.14 +
+    addWeaponAtkContribution(weaponAtkWeight);
+    add('magicLevel', ml * mlWeight);
+    addSkillContribution(skillWeight);
+    add('critChancePct', itemCritChance * critChanceWeight);
+    add('critExtraDmgPct', itemCritExtra * critExtraWeight);
+    add('perfectShot', perfectShot * 0.14);
+    add('imbueSlots', imbueSlots * imbueWeight * imbueViability);
+    add('armor', armor * armorAtkWeight);
+    add('resist_Physical', physRes * physAtkWeight);
+    add('speed', speed * speedAtkWeight);
+
+    const augScore =
+      parsedAugments.critChancePct * 0.45 * critChanceWeight +
+      parsedAugments.critExtraDmgPct * 0.45 * critExtraWeight +
       parsedAugments.baseDamagePct * baseDamageWeight +
-      Math.min(25, parsedAugments.attackCooldownSec) * cooldownWeight +
-      imbueSlots * imbueAtkWeight;
+      Math.min(25, parsedAugments.attackCooldownSec) * cooldownWeight;
+    add('augments', augScore);
   } else {
     // focus === 'healing' -> Cura & Sustain
     const mlHealWeight =
@@ -350,43 +521,62 @@ export function scoreEquipmentItemForContext(
             : vocation === 'rp'
               ? 6.2
               : 3.4;
-    const leechImbueWeight =
-      slot === 'weapon'
-        ? 9.0
-        : slot === 'armor'
-          ? 8.5
-          : slot === 'helmet'
-            ? 7.5
-            : 2.5;
     const dmgToLeechSkillWeight =
       vocation === 'ek' || vocation === 'rp' || vocation === 'em' ? 2.1 : 0;
     const weaponLeechAtkWeight =
       slot === 'weapon' && !isMage ? 0.95 : slot === 'ammo' ? 0.8 : 0;
+    const speedHealWeight = (isSolo ? 0.08 : 0.06) * speedSlotFactor;
 
-    raw =
-      lifeLeech * 3.8 +
-      manaLeech * 3.6 +
-      imbueSlots * leechImbueWeight +
-      ml * mlHealWeight +
+    add('lifeLeechPct', itemLifeLeech * 3.8);
+    add('manaLeechPct', itemManaLeech * 3.6);
+    add('imbueSlots', imbueSlots * imbueWeight * imbueViability);
+    add('magicLevel', ml * mlHealWeight);
+    add('critChancePct', itemCritChance * 1.4);
+    add('critExtraDmgPct', itemCritExtra * 0.28);
+    addSkillContribution(dmgToLeechSkillWeight);
+    addWeaponAtkContribution(weaponLeechAtkWeight);
+    add('armor', armor * 0.6);
+    add('resist_Physical', physRes * 0.75);
+    add('speed', speed * speedHealWeight);
+
+    const augScore =
+      parsedAugments.lifeLeechPct * 0.55 * 3.8 +
+      parsedAugments.manaLeechPct * 0.55 * 3.6 +
       parsedAugments.baseHealingPct * 0.95 +
       Math.min(40, parsedAugments.healingCooldownSec) * 0.55 +
-      critChance * 1.4 +
-      critExtra * 0.28 +
-      offSkill * dmgToLeechSkillWeight +
-      weaponAtk * weaponLeechAtkWeight +
-      armor * 0.45 +
-      physRes * 0.75 +
-      upgradeClass * 0.8;
+      parsedAugments.critChancePct * 0.45 * 1.4 +
+      parsedAugments.critExtraDmgPct * 0.45 * 0.28;
+    add('augments', augScore);
   }
 
   // Soft boost for quiver volume on RP when quiver-only
-  if (slot === 'shield' && item.category === 'quiver') {
-    raw += (item.volume ?? 0) * 0.3;
+  if (slot === 'shield' && item.category === 'quiver' && (item.volume ?? 0) > 0) {
+    add('volume', (item.volume ?? 0) * 0.3);
+  }
+
+  let raw = 0;
+  for (const val of Object.values(byRowKey)) {
+    raw += val;
   }
 
   // Strictly positive baseline floor so maturity ratios never divide by 0
-  const floorScore = Math.max(2, Number((raw + 2).toFixed(2)));
-  return { score: floorScore, parsedAugments };
+  const baseFloor = 2;
+  const total = Math.max(baseFloor, Number((raw + baseFloor).toFixed(2)));
+  return { baseFloor, total, byRowKey, imbueViability, parsedAugments };
+}
+
+export function scoreEquipmentItemForContext(
+  slot: EquipmentSlotId,
+  item: EquipmentItem,
+  params: {
+    vocation: VocationId;
+    focus: UpgradeFocus;
+    playstyle: PlaystyleMode;
+    knightWeaponClass: KnightMeleeClass;
+  },
+): { score: number; parsedAugments: ParsedAugmentBonuses } {
+  const breakdown = getEquipmentScoreBreakdown(slot, item, params);
+  return { score: breakdown.total, parsedAugments: breakdown.parsedAugments };
 }
 
 export function inferKnightWeaponClass(
@@ -595,6 +785,22 @@ function buildItemDeltas(
         (currentItem.bonuses.shielding ?? 0) -
         shieldSkillDef,
     );
+
+    if (slot === 'armor' || slot === 'shield') {
+      const shieldImb = replacedShield?.imbueSlots ?? 0;
+      pushIfNonZero(
+        'imbues',
+        'Imbue',
+        (candidateItem.imbueSlots || 0) - (currentItem.imbueSlots || 0) - shieldImb,
+      );
+    }
+
+    const shieldSpeedDef = replacedShield?.bonuses.speed ?? 0;
+    pushIfNonZero(
+      'speed',
+      'Velocidade',
+      (candidateItem.bonuses.speed ?? 0) - (currentItem.bonuses.speed ?? 0) - shieldSpeedDef,
+    );
   } else if (focus === 'attack') {
     if (slot === 'weapon' || slot === 'ammo') {
       const curAtk = getWeaponEffectiveAttack(currentItem);
@@ -665,6 +871,28 @@ function buildItemDeltas(
       'Imbue',
       (candidateItem.imbueSlots || 0) - (currentItem.imbueSlots || 0) - shieldImb,
     );
+
+    const shieldPhysAtk = replacedShield?.resist.Physical ?? 0;
+    pushIfNonZero(
+      'physical',
+      'Físico',
+      (candidateItem.resist.Physical ?? 0) - (currentItem.resist.Physical ?? 0) - shieldPhysAtk,
+      '%',
+    );
+
+    const shieldArmorAtk = replacedShield?.armor ?? 0;
+    pushIfNonZero(
+      'armor',
+      'Armor',
+      (candidateItem.armor || 0) - (currentItem.armor || 0) - shieldArmorAtk,
+    );
+
+    const shieldSpeedAtk = replacedShield?.bonuses.speed ?? 0;
+    pushIfNonZero(
+      'speed',
+      'Velocidade',
+      (candidateItem.bonuses.speed ?? 0) - (currentItem.bonuses.speed ?? 0) - shieldSpeedAtk,
+    );
   } else {
     // focus === 'healing'
     const curLeech =
@@ -718,10 +946,39 @@ function buildItemDeltas(
       'Armor',
       (candidateItem.armor || 0) - (currentItem.armor || 0) - shieldArmor,
     );
+
+    const shieldSpeedHeal = replacedShield?.bonuses.speed ?? 0;
+    pushIfNonZero(
+      'speed',
+      'Velocidade',
+      (candidateItem.bonuses.speed ?? 0) - (currentItem.bonuses.speed ?? 0) - shieldSpeedHeal,
+    );
   }
 
+  const deltaDisplayWeight: Record<string, number> = {
+    attack: 2.5,
+    atkMod: 7.5,
+    ml: 6.5,
+    skill: 6.0,
+    crit: 4.5,
+    critExtra: 0.9,
+    leech: 3.8,
+    imbues: focus === 'attack' ? (slot === 'weapon' ? 11.5 : slot === 'helmet' ? 5.5 : 1.5) : focus === 'healing' ? 7.0 : 1.5,
+    physical: focus === 'defense' ? 5.0 : 1.3,
+    armor: focus === 'defense' ? 2.3 : 0.65,
+    defense: 1.15,
+    shielding: 1.5,
+    augment: 0.8,
+    augmentCd: 0.5,
+    speed: 0.16,
+  };
+
   return deltas
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .sort((a, b) => {
+      const impactA = Math.abs(a.delta) * (deltaDisplayWeight[a.key] ?? 1);
+      const impactB = Math.abs(b.delta) * (deltaDisplayWeight[b.key] ?? 1);
+      return impactB - impactA;
+    })
     .slice(0, 4);
 }
 
@@ -903,10 +1160,15 @@ export function recommendNextEquipmentUpgrade(
         if (a.effectiveScore !== b.effectiveScore) {
           return a.effectiveScore - b.effectiveScore;
         }
+        const qualityDiff =
+          getSecondaryQualityScore(b.item) - getSecondaryQualityScore(a.item);
+        if (qualityDiff !== 0) {
+          return qualityDiff;
+        }
         if (a.item.levelRequired !== b.item.levelRequired) {
           return a.item.levelRequired - b.item.levelRequired;
         }
-        return a.item.upgradeClass - b.item.upgradeClass;
+        return b.item.upgradeClass - a.item.upgradeClass;
       });
 
     const atLevelCap = upgradesAboveCurrent.length === 0;

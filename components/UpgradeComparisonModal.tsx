@@ -8,13 +8,28 @@ import type {
   EquipmentItem,
   EquipmentSlotId,
 } from '@/lib/equipment';
-import type { SlotUpgradeCandidate } from '@/lib/equipment-recommender';
+import {
+  type KnightMeleeClass,
+  type PlaystyleMode,
+  type SlotUpgradeCandidate,
+  type UpgradeFocus,
+  getEquipmentScoreBreakdown,
+} from '@/lib/equipment-recommender';
 import { useI18n } from '@/lib/i18n/context';
+import type { VocationId } from '@/lib/spells';
+
+export interface UpgradeComparisonScoringContext {
+  vocation: VocationId;
+  focus: UpgradeFocus;
+  playstyle: PlaystyleMode;
+  knightWeaponClass: KnightMeleeClass;
+}
 
 export interface UpgradeComparisonModalProps {
   slot: EquipmentSlotId;
   currentItem: EquipmentItem | null;
   candidate: SlotUpgradeCandidate;
+  scoringContext?: UpgradeComparisonScoringContext;
   onClose: () => void;
   onEquip: () => void;
   onSkip: () => void;
@@ -27,6 +42,9 @@ interface CompareRow {
   candidateText: string;
   diffText: string;
   diffTone: 'better' | 'worse' | 'neutral';
+  pdpText?: string;
+  pdpTone?: 'better' | 'worse' | 'neutral';
+  pdpTitle?: string;
   changed: boolean;
 }
 
@@ -111,10 +129,18 @@ function makeTextRow(params: {
   };
 }
 
+function formatPdpValue(val: number): string {
+  const rounded = Number(val.toFixed(2));
+  if (rounded === 0) return '—';
+  const sign = rounded > 0 ? '+' : '';
+  return `${sign}${rounded.toFixed(Math.abs(rounded) >= 10 ? 1 : 2)}`;
+}
+
 export function UpgradeComparisonModal({
   slot,
   currentItem,
   candidate,
+  scoringContext,
   onClose,
   onEquip,
   onSkip,
@@ -131,6 +157,28 @@ export function UpgradeComparisonModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  const currentBreakdown = useMemo(() => {
+    if (!scoringContext || !currentItem) return null;
+    return getEquipmentScoreBreakdown(slot, currentItem, scoringContext);
+  }, [slot, currentItem, scoringContext]);
+
+  const candidateBreakdown = useMemo(() => {
+    if (!scoringContext) return null;
+    return getEquipmentScoreBreakdown(slot, nextItem, scoringContext);
+  }, [slot, nextItem, scoringContext]);
+
+  const hasPdpColumn = Boolean(candidateBreakdown);
+
+  const pdpSummary = useMemo(() => {
+    if (!candidateBreakdown) return null;
+    const curTotal = currentBreakdown?.total ?? candidateBreakdown.baseFloor;
+    const nextTotal = candidateBreakdown.total;
+    const delta = Number((nextTotal - curTotal).toFixed(2));
+    const pct =
+      curTotal > 0 ? Number(((delta / curTotal) * 100).toFixed(1)) : 0;
+    return { curTotal, nextTotal, delta, pct };
+  }, [currentBreakdown, candidateBreakdown]);
 
   const sections = useMemo<CompareSection[]>(() => {
     const baseRows = [
@@ -351,14 +399,45 @@ export function UpgradeComparisonModal({
       }),
     ].filter((r): r is CompareRow => r !== null);
 
+    const attachPdp = (row: CompareRow): CompareRow => {
+      if (!candidateBreakdown) return row;
+      const isElementalResist =
+        row.key.startsWith('resist_') && row.key !== 'resist_Physical';
+      const curPdp = currentBreakdown?.byRowKey[row.key] ?? 0;
+      const nextPdp = candidateBreakdown.byRowKey[row.key] ?? 0;
+      const deltaPdp = Number((nextPdp - curPdp).toFixed(2));
+      if (deltaPdp === 0) {
+        return {
+          ...row,
+          pdpText: isElementalResist ? eq.comparePdpTiebreaker : '—',
+          pdpTone: 'neutral',
+        };
+      }
+      const isTransitionImbue =
+        row.key === 'imbueSlots' &&
+        ((currentBreakdown &&
+          currentBreakdown.imbueViability > 0 &&
+          currentBreakdown.imbueViability < 1) ||
+          (candidateBreakdown.imbueViability > 0 &&
+            candidateBreakdown.imbueViability < 1));
+      return {
+        ...row,
+        pdpText: formatPdpValue(deltaPdp),
+        pdpTone: deltaPdp > 0 ? 'better' : 'worse',
+        pdpTitle: isTransitionImbue
+          ? `${curPdp.toFixed(2)} → ${nextPdp.toFixed(2)} · ${eq.comparePdpTransitionNote}`
+          : `${curPdp.toFixed(2)} → ${nextPdp.toFixed(2)}`,
+      };
+    };
+
     return [
-      { id: 'base', title: eq.compareSectionBase, rows: baseRows },
-      { id: 'combat', title: eq.compareSectionCombat, rows: combatRows },
-      { id: 'bonuses', title: eq.compareSectionBonuses, rows: bonusRows },
-      { id: 'resists', title: eq.compareSectionResists, rows: resistRows },
-      { id: 'augments', title: eq.compareSectionAugments, rows: augmentRows },
+      { id: 'base', title: eq.compareSectionBase, rows: baseRows.map(attachPdp) },
+      { id: 'combat', title: eq.compareSectionCombat, rows: combatRows.map(attachPdp) },
+      { id: 'bonuses', title: eq.compareSectionBonuses, rows: bonusRows.map(attachPdp) },
+      { id: 'resists', title: eq.compareSectionResists, rows: resistRows.map(attachPdp) },
+      { id: 'augments', title: eq.compareSectionAugments, rows: augmentRows.map(attachPdp) },
     ];
-  }, [currentItem, nextItem, eq]);
+  }, [currentItem, nextItem, eq, currentBreakdown, candidateBreakdown]);
 
   const visibleSections = sections
     .map((sec) => ({
@@ -369,7 +448,7 @@ export function UpgradeComparisonModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upgrade-compare-modal-title"
@@ -377,7 +456,7 @@ export function UpgradeComparisonModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-surface)] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-card)] shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--thl-border)]">
           <div className="space-y-1">
             <h2
@@ -412,13 +491,12 @@ export function UpgradeComparisonModal({
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-3.5 border-b border-[var(--thl-border)] bg-[var(--thl-bg)]/40">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] flex items-center justify-center shrink-0">
+            <div className="relative w-10 h-10 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] overflow-hidden shrink-0 p-1">
               <EquipmentSpriteImage
                 item={currentItem}
                 slot={slot}
                 sizes="40px"
                 alt={currentItem?.name ?? eq.slotEmptyLabel}
-                className="w-8 h-8 object-contain"
               />
             </div>
             <div className="min-w-0">
@@ -434,13 +512,12 @@ export function UpgradeComparisonModal({
           <ArrowRight className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg border border-[var(--thl-accent)]/50 bg-[var(--thl-accent)]/10 flex items-center justify-center shrink-0">
+            <div className="relative w-10 h-10 rounded-lg border border-[var(--thl-accent)]/50 bg-[var(--thl-accent)]/10 overflow-hidden shrink-0 p-1">
               <EquipmentSpriteImage
                 item={nextItem}
                 slot={slot}
                 sizes="40px"
                 alt={nextItem.name}
-                className="w-8 h-8 object-contain"
               />
             </div>
             <div className="min-w-0">
@@ -453,6 +530,38 @@ export function UpgradeComparisonModal({
             </div>
           </div>
         </div>
+
+        {pdpSummary && (
+          <div className="px-5 py-2.5 border-b border-[var(--thl-border)] bg-[var(--thl-bg)]/25 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
+              <span className="font-sans text-[11px] font-medium text-[var(--thl-text-muted)]">
+                {eq.comparePdpTotalLabel}:
+              </span>
+              <span className="text-[var(--thl-text-muted)]">
+                {pdpSummary.curTotal.toFixed(1)}
+              </span>
+              <span className="text-[var(--thl-text-muted)]">→</span>
+              <span className="font-semibold text-[var(--thl-text)]">
+                {pdpSummary.nextTotal.toFixed(1)}
+              </span>
+              <span
+                className={`font-semibold ${
+                  pdpSummary.delta > 0
+                    ? 'text-emerald-400'
+                    : pdpSummary.delta < 0
+                      ? 'text-rose-400'
+                      : 'text-[var(--thl-text-muted)]'
+                }`}
+              >
+                ({pdpSummary.delta > 0 ? '+' : ''}
+                {pdpSummary.pct}%)
+              </span>
+            </div>
+            <p className="text-[10px] text-[var(--thl-text-muted)]">
+              {eq.comparePdpNote}
+            </p>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {visibleSections.length === 0 ? (
@@ -481,11 +590,16 @@ export function UpgradeComparisonModal({
                         <th className="text-right px-3 py-2 font-medium">
                           {eq.compareDiffColumn}
                         </th>
+                        {hasPdpColumn && (
+                          <th className="text-right px-3 py-2 font-medium">
+                            {eq.comparePdpColumn}
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--thl-border)]/70">
                       {section.rows.map((row) => (
-                        <tr key={row.key} className="bg-[var(--thl-surface)]">
+                        <tr key={row.key} className="bg-[var(--thl-card)]">
                           <td className="px-3 py-2 text-[var(--thl-text)]">
                             {row.label}
                           </td>
@@ -506,6 +620,20 @@ export function UpgradeComparisonModal({
                           >
                             {row.diffText}
                           </td>
+                          {hasPdpColumn && (
+                            <td
+                              title={row.pdpTitle}
+                              className={`px-3 py-2 text-right font-mono tabular-nums text-[11px] ${
+                                row.pdpTone === 'better'
+                                  ? 'text-emerald-400 font-semibold'
+                                  : row.pdpTone === 'worse'
+                                    ? 'text-rose-400 font-semibold'
+                                    : 'text-[var(--thl-text-muted)]'
+                              }`}
+                            >
+                              {row.pdpText ?? '—'}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -523,7 +651,7 @@ export function UpgradeComparisonModal({
               onSkip();
               onClose();
             }}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
           >
             <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{eq.skipSuggestionBtn}</span>
@@ -533,7 +661,7 @@ export function UpgradeComparisonModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+              className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
             >
               {eq.compareCloseBtn}
             </button>

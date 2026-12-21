@@ -4,13 +4,14 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   Coins,
   Eye,
-  EyeOff,
   HeartPulse,
   RotateCcw,
   Shield,
+  SkipForward,
   Sparkles,
   Swords,
   TrendingUp,
@@ -266,7 +267,12 @@ function SuggestionCard({
               : 'bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[var(--thl-text)] hover:border-[var(--thl-accent)]'
           }`}
         >
-          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          <Check
+            className={`w-3.5 h-3.5 ${
+              highlighted ? '' : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+            aria-hidden="true"
+          />
           <span>{eq.equipSuggestionBtn}</span>
         </button>
 
@@ -275,7 +281,7 @@ function SuggestionCard({
           onClick={onSkip}
           className="inline-flex items-center justify-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-accent)] cursor-pointer transition-colors"
         >
-          <EyeOff className="w-3 h-3" aria-hidden="true" />
+          <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{eq.skipSuggestionBtn}</span>
         </button>
       </div>
@@ -714,6 +720,12 @@ export function NextUpgradeAdvisor({
           slot={comparisonTarget.slot}
           currentItem={comparisonTarget.currentItem}
           candidate={comparisonTarget.candidate}
+          scoringContext={{
+            vocation,
+            focus,
+            playstyle,
+            knightWeaponClass: result.effectiveKnightWeaponClass,
+          }}
           onClose={() => setComparisonTarget(null)}
           onEquip={() =>
             onEquipSuggestedItem(

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FileCode2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, Copy, FileCode2, X } from 'lucide-react';
 import type { FileDiffResponse, FileDiffViewKey } from '../types';
 
 export interface FileDiffModalProps {
@@ -13,13 +13,118 @@ export interface FileDiffModalProps {
   onClose: () => void;
 }
 
-const VIEW_LABELS: Array<{ key: FileDiffViewKey; label: string }> = [
-  { key: 'remote-vs-local', label: 'Remoto vs. Local' },
-  { key: 'base-vs-local', label: 'Base vs. Local' },
-  { key: 'base-vs-remote', label: 'Base vs. Remoto' },
-  { key: 'merged-vs-local', label: 'Mesclado vs. Local' },
-  { key: 'merged-vs-remote', label: 'Mesclado vs. Remoto' },
+const VIEW_LABELS: Array<{
+  key: FileDiffViewKey;
+  label: string;
+  oldSide: string;
+  newSide: string;
+}> = [
+  { key: 'remote-vs-local', label: 'Remoto vs. Local', oldSide: 'REMOTE', newSide: 'LOCAL' },
+  { key: 'base-vs-local', label: 'Base vs. Local', oldSide: 'BASE', newSide: 'LOCAL' },
+  { key: 'base-vs-remote', label: 'Base vs. Remoto', oldSide: 'BASE', newSide: 'REMOTE' },
+  { key: 'merged-vs-local', label: 'Mesclado vs. Local', oldSide: 'LOCAL', newSide: 'MERGED' },
+  { key: 'merged-vs-remote', label: 'Mesclado vs. Remoto', oldSide: 'REMOTE', newSide: 'MERGED' },
 ];
+
+type DiffViewData = NonNullable<FileDiffResponse['views'][FileDiffViewKey]>;
+
+export function formatDiffViewForCopy(
+  filePath: string,
+  viewKey: FileDiffViewKey,
+  diffView: DiffViewData,
+): string {
+  const meta = VIEW_LABELS.find((v) => v.key === viewKey) ?? {
+    key: viewKey,
+    label: viewKey,
+    oldSide: 'OLD',
+    newSide: 'NEW',
+  };
+  const lines: string[] = [
+    `### ${meta.label} (\`--- ${meta.oldSide}\` / \`+++ ${meta.newSide}\` · +${diffView.additions} -${diffView.deletions})`,
+  ];
+  if (diffView.truncated) {
+    lines.push('> Warning: diff truncated by server due to file size.');
+  }
+  if (diffView.hunks.length === 0) {
+    lines.push('_No textual differences in this view._');
+    return lines.join('\n');
+  }
+  lines.push('```diff');
+  lines.push(`--- a/${filePath} (${meta.oldSide})`);
+  lines.push(`+++ b/${filePath} (${meta.newSide})`);
+  for (const hunk of diffView.hunks) {
+    lines.push(`@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@`);
+    for (const line of hunk.lines) {
+      const prefix = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
+      lines.push(`${prefix}${line.content}`);
+    }
+  }
+  lines.push('```');
+  return lines.join('\n');
+}
+
+export function formatAllDiffViewsForCopy(
+  filePath: string,
+  branch: string,
+  data: FileDiffResponse,
+): string {
+  const header: string[] = [
+    `## Diff Analysis: \`${filePath}\``,
+    `- Branch: \`${branch}\``,
+    `- Size: ${formatBytesCompact(data.sizeBytes)}`,
+    `- Merge conflicts: ${data.mergeConflicts}`,
+  ];
+  if (data.eolOnlyDiff) {
+    header.push('- EOL-only difference: yes (CRLF vs LF)');
+  }
+  if (data.policyNotes.length > 0) {
+    header.push(`- Policy notes: ${data.policyNotes.join(' | ')}`);
+  }
+
+  const sections: string[] = [header.join('\n')];
+  const preferredOrder: FileDiffViewKey[] = [
+    'base-vs-local',
+    'base-vs-remote',
+    'remote-vs-local',
+    'merged-vs-local',
+    'merged-vs-remote',
+  ];
+
+  for (const key of preferredOrder) {
+    const view = data.views[key];
+    if (!view) continue;
+    sections.push(formatDiffViewForCopy(filePath, key, view));
+  }
+
+  return sections.join('\n\n');
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below for sandboxed iframes
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 interface LoadedState {
   requestKey: string | null;
@@ -48,6 +153,16 @@ export function FileDiffModal({
     error: null,
   });
   const [selectedView, setSelectedView] = useState<FileDiffViewKey>('remote-vs-local');
+  const [copiedTarget, setCopiedTarget] = useState<'view' | 'all' | 'error' | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!requestKey || !filePath) return;
@@ -111,6 +226,27 @@ export function FileDiffModal({
   }, [availableViews, selectedView]);
 
   const activeDiff = data ? data.views[activeViewKey] : null;
+  const canCopyText = Boolean(data && !data.isBinary && !data.tooLarge && activeDiff);
+
+  async function handleCopy(mode: 'view' | 'all') {
+    if (!filePath || !data) return;
+    const content =
+      mode === 'all'
+        ? formatAllDiffViewsForCopy(filePath, branch, data)
+        : activeDiff
+          ? formatDiffViewForCopy(filePath, activeViewKey, activeDiff)
+          : '';
+    if (!content) return;
+    const ok = await copyTextToClipboard(content);
+    setCopiedTarget(ok ? mode : 'error');
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedTarget(null);
+      copyTimerRef.current = null;
+    }, 2200);
+  }
 
   if (!open || !filePath) return null;
 
@@ -180,30 +316,71 @@ export function FileDiffModal({
         </div>
 
         {availableViews.length > 0 ? (
-          <div
-            role="tablist"
-            aria-label="Comparações disponíveis"
-            className="flex flex-wrap items-center gap-1 border-b border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-4 py-2"
-          >
-            {availableViews.map((view) => {
-              const isActive = view.key === activeViewKey;
-              return (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gs-border,#1f2430)] bg-[var(--gs-bg,#0c0e14)] px-4 py-2">
+            <div
+              role="tablist"
+              aria-label="Comparações disponíveis"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {availableViews.map((view) => {
+                const isActive = view.key === activeViewKey;
+                return (
+                  <button
+                    key={view.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setSelectedView(view.key)}
+                    className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                      isActive
+                        ? 'border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
+                        : 'border border-transparent text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {canCopyText ? (
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
-                  key={view.key}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setSelectedView(view.key)}
-                  className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
-                    isActive
-                      ? 'border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface-high,#1a1e2b)] text-[var(--gs-text,#f1f3f9)]'
-                      : 'border border-transparent text-[var(--gs-muted,#9ca3af)] hover:text-[var(--gs-text,#f1f3f9)]'
-                  }`}
+                  onClick={() => void handleCopy('view')}
+                  title="Copiar a visão atual em formato diff com marcações + / - e cabeçalhos @@"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs font-medium text-[var(--gs-text,#f1f3f9)] transition-colors hover:border-[var(--gs-accent,#d4a24c)] cursor-pointer"
                 >
-                  {view.label}
+                  {copiedTarget === 'view' ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--gs-ok,#34d399)]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-[var(--gs-muted,#9ca3af)]" aria-hidden="true" />
+                  )}
+                  <span>
+                    {copiedTarget === 'view'
+                      ? 'Copiado!'
+                      : copiedTarget === 'error'
+                        ? 'Erro ao copiar'
+                        : 'Copiar visão'}
+                  </span>
                 </button>
-              );
-            })}
+                {availableViews.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy('all')}
+                    title="Copiar todas as visões disponíveis (Base vs. Local, Base vs. Remoto, Remoto vs. Local e Mesclado) estruturadas em Markdown + diff"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--gs-accent,#d4a24c)]/50 bg-[var(--gs-accent,#d4a24c)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--gs-accent,#d4a24c)] transition-colors hover:bg-[var(--gs-accent,#d4a24c)]/20 cursor-pointer"
+                  >
+                    {copiedTarget === 'all' ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--gs-ok,#34d399)]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedTarget === 'all' ? 'Tudo copiado!' : 'Copiar tudo (diff)'}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
