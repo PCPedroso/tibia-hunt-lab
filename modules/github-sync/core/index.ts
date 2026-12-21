@@ -1,6 +1,7 @@
 export * from '../types';
 export * from './anchor';
 export * from './backups';
+export * from './conflictAdvisor';
 export * from './diff3';
 export * from './engine';
 export * from './githubClient';

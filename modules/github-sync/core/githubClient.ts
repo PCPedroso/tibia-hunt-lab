@@ -874,3 +874,53 @@ export async function fetchLatestFileCommit(
     htmlUrl: latest.html_url,
   };
 }
+
+export interface RecentBranchCommit {
+  sha: string;
+  shortSha: string;
+  treeSha: string;
+  message: string;
+}
+
+export async function fetchRecentBranchCommits(
+  config: SyncRuntimeConfig,
+  branch: string,
+  perPage: number,
+  fetchImpl: typeof fetch,
+): Promise<RecentBranchCommit[]> {
+  const safePerPage = Math.max(1, Math.min(10, Math.floor(perPage)));
+  const items = await githubApiRequest<
+    Array<{
+      sha?: string;
+      commit?: { message?: string; tree?: { sha?: string } };
+    }>
+  >(
+    `/repos/${config.owner}/${config.repo}/commits?sha=${encodeURIComponent(
+      branch,
+    )}&per_page=${safePerPage}`,
+    {
+      method: 'GET',
+      token: config.token || undefined,
+      fetchImpl,
+    },
+  );
+  if (!Array.isArray(items)) return [];
+  const results: RecentBranchCommit[] = [];
+  for (const item of items) {
+    const sha = typeof item?.sha === 'string' ? item.sha : '';
+    const treeSha =
+      typeof item?.commit?.tree?.sha === 'string' ? item.commit.tree.sha : '';
+    if (!sha || !treeSha) continue;
+    const message =
+      typeof item?.commit?.message === 'string'
+        ? item.commit.message.split('\n')[0].trim()
+        : '';
+    results.push({
+      sha,
+      shortSha: sha.slice(0, 7),
+      treeSha,
+      message,
+    });
+  }
+  return results;
+}

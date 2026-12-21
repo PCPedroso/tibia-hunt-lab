@@ -180,7 +180,10 @@ function computeSafeDefaultSelection(
       }
     } else {
       if (isThreeWay) {
-        if (entry.relation === 'remote-only' || entry.relation === 'auto-mergeable') {
+        if (
+          (entry.relation === 'remote-only' || entry.relation === 'auto-mergeable') &&
+          !entry.regressionWarning
+        ) {
           selected.add(entry.path);
         }
       } else {
@@ -742,7 +745,13 @@ export function GitHubSyncPanel({
       directionRef.current = activeDirection;
       setFilter('all');
       setSearchQuery('');
-      setConflictResolutions({});
+      const initialResolutions: Record<string, ConflictResolution> = {};
+      for (const entry of getAllEntries(payload)) {
+        if (entry.relation === 'conflict' && entry.recommendedResolution) {
+          initialResolutions[entry.path] = entry.recommendedResolution.resolution;
+        }
+      }
+      setConflictResolutions(initialResolutions);
       setConfirmDirectPush(false);
       setConfirmPull(false);
       setIgnoreForeignLocks(false);
@@ -2798,6 +2807,33 @@ export function GitHubSyncPanel({
                                       ))}
                                     </span>
                                   ) : null}
+                                  {entry.regressionWarning && direction === 'pull' ? (
+                                    <span className="mt-0.5 block text-[11px] leading-snug text-[var(--gs-warn,#fbbf24)]">
+                                      Alerta de regressão: {entry.regressionWarning}
+                                    </span>
+                                  ) : null}
+                                  {entry.recommendedResolution &&
+                                  direction === 'pull' &&
+                                  isThreeWay &&
+                                  entry.relation === 'conflict' ? (
+                                    <span
+                                      className={`mt-0.5 block text-[11px] leading-snug ${
+                                        entry.recommendedResolution.resolution === 'accept-remote'
+                                          ? 'text-[var(--gs-info,#60a5fa)]'
+                                          : entry.recommendedResolution.resolution === 'keep-local'
+                                            ? 'text-[var(--gs-warn,#fbbf24)]'
+                                            : 'text-[var(--gs-muted,#9ca3af)]'
+                                      }`}
+                                    >
+                                      Sugestão:{' '}
+                                      {entry.recommendedResolution.resolution === 'accept-remote'
+                                        ? 'Aceitar remoto'
+                                        : entry.recommendedResolution.resolution === 'keep-local'
+                                          ? 'Manter local'
+                                          : 'Resolver via PR'}{' '}
+                                      · {entry.recommendedResolution.reason}
+                                    </span>
+                                  ) : null}
                                   {actionHint ? (
                                     <span
                                       className={`mt-0.5 block text-[11px] leading-snug ${
@@ -2829,7 +2865,11 @@ export function GitHubSyncPanel({
                                 {direction === 'pull' && isThreeWay && entry.relation === 'conflict' && checked ? (
                                   <select
                                     aria-label={`Resolução para ${entry.path}`}
-                                    value={conflictResolutions[entry.path] ?? 'keep-local'}
+                                    value={
+                                      conflictResolutions[entry.path] ??
+                                      entry.recommendedResolution?.resolution ??
+                                      'keep-local'
+                                    }
                                     onChange={(e) =>
                                       setConflictResolutions((prev) => ({
                                         ...prev,
