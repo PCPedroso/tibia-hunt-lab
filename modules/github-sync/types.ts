@@ -265,6 +265,8 @@ export interface ThreeWayCounts {
   policySpecial: number;
 }
 
+export type AnchorSource = 'file' | 'legacy' | 'none';
+
 export interface SyncStatusResponse {
   ok: boolean;
   environment: 'development' | 'production';
@@ -277,6 +279,7 @@ export interface SyncStatusResponse {
   connectionError: string | null;
   remoteHead: CommitSummary | null;
   localVersion: LocalVersionAnchor | null;
+  anchorSource?: AnchorSource;
   openPullRequests: OpenPrSummary[];
   ignoredRulesSummary: string[];
   configError: string | null;
@@ -312,6 +315,7 @@ export interface SyncDiffResponse {
   suggestion: SyncSuggestion;
   diffMode?: '3-way' | '2-way';
   anchorCommitSha?: string | null;
+  anchorSource?: AnchorSource;
   anchorWarning?: string | null;
   entries?: DiffEntry[];
   counts3Way?: ThreeWayCounts;

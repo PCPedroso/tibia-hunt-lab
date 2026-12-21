@@ -540,7 +540,7 @@ export function isEquipmentSpritePending(
 
 export function shouldShowSpritePendingBadge(
   item: EquipmentItem | null | undefined,
-  spriteStyle: 'custom' | 'tibia' = 'custom',
+  spriteStyle: 'custom' | 'tibia' = 'tibia',
 ): boolean {
   if (!item) return false;
   if (spriteStyle === 'tibia' && item.originalSpriteUrl) {
@@ -552,7 +552,7 @@ export function shouldShowSpritePendingBadge(
 export function resolveEquipmentSpriteSrc(
   item: EquipmentItem | null | undefined,
   slot: EquipmentSlotId,
-  spriteStyle: 'custom' | 'tibia' = 'custom',
+  spriteStyle: 'custom' | 'tibia' = 'tibia',
 ): string {
   if (!item) {
     return SLOT_ICON_BY_ID[slot];

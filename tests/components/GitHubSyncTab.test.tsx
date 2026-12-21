@@ -1700,4 +1700,128 @@ describe('GitHubSyncTab', () => {
       screen.getByRole('button', { name: /Verificar alinhamento/i }),
     ).toBeInTheDocument();
   });
+
+  it('auto-heals missing anchor from localStorage cache when remote HEAD matches, and warns without auto-adopting when remote moved', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('gs:tour-seen:v1', '1');
+    const LEGACY_SHA = '5542967554296755429675542967554296755429';
+    const NEW_HEAD_SHA = '8888888888888888888888888888888888888888';
+    window.localStorage.setItem(
+      'gs:anchor-cache:pcpedroso/tibia-hunt-lab:main',
+      JSON.stringify({
+        commitHash: HEAD_SHA,
+        branch: 'main',
+        syncedAtIso: '2026-12-20T21:00:00Z',
+      }),
+    );
+
+    const adoptPayloads: unknown[] = [];
+    let currentRemoteSha = HEAD_SHA;
+    let currentRemoteShort = '1111111';
+    let currentAnchorSource: 'legacy' | 'file' = 'legacy';
+    let currentLocalVersion = {
+      repository: 'PCPedroso/tibia-hunt-lab',
+      branch: 'main',
+      commitHash: LEGACY_SHA,
+      shortHash: '5542967',
+      commitDateIso: '2026-12-19T00:00:00Z',
+      commitMessage: 'chore: legacy VERSION.json',
+      syncedAtIso: '2026-12-19T00:05:00Z',
+      syncSource: 'github_pull',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/github-sync/status') {
+        return new Response(
+          JSON.stringify(
+            makeStatus({
+              anchorSource: currentAnchorSource,
+              remoteHead: {
+                sha: currentRemoteSha,
+                shortSha: currentRemoteShort,
+                message: 'chore: remote head',
+                authorName: 'Pedro',
+                dateIso: '2026-12-20T21:00:00Z',
+                htmlUrl: `https://github.com/PCPedroso/tibia-hunt-lab/commit/${currentRemoteSha}`,
+              },
+              localVersion: currentLocalVersion,
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/anchor' && init?.method === 'POST') {
+        adoptPayloads.push(JSON.parse(String(init.body ?? '{}')));
+        currentAnchorSource = 'file';
+        currentLocalVersion = {
+          repository: 'PCPedroso/tibia-hunt-lab',
+          branch: 'main',
+          commitHash: currentRemoteSha,
+          shortHash: currentRemoteShort,
+          commitDateIso: '2026-12-20T21:00:00Z',
+          commitMessage: 'chore: remote head',
+          syncedAtIso: '2026-12-20T21:05:00Z',
+          syncSource: 'adopt_anchor',
+        };
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            anchor: currentLocalVersion,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Case 1: remote HEAD still matches last verified anchor -> auto-heal once
+    const { unmount } = render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(
+      await screen.findByText(/Âncora local \(\.github-sync-anchor\.json\) restaurada automaticamente/i),
+    ).toBeInTheDocument();
+    expect(adoptPayloads).toHaveLength(1);
+    expect(adoptPayloads[0]).toEqual({
+      branch: 'main',
+      expectedRemoteCommitSha: HEAD_SHA,
+      confirmAdopt: true,
+    });
+    unmount();
+
+    // Case 2: a newer commit landed on GitHub -> do NOT auto-adopt; show legacy warning banner
+    adoptPayloads.length = 0;
+    currentRemoteSha = NEW_HEAD_SHA;
+    currentRemoteShort = '8888888';
+    currentAnchorSource = 'legacy';
+    currentLocalVersion = {
+      repository: 'PCPedroso/tibia-hunt-lab',
+      branch: 'main',
+      commitHash: LEGACY_SHA,
+      shortHash: '5542967',
+      commitDateIso: '2026-12-19T00:00:00Z',
+      commitMessage: 'chore: legacy VERSION.json',
+      syncedAtIso: '2026-12-19T00:05:00Z',
+      syncSource: 'github_pull',
+    };
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    expect(
+      await screen.findByText(/usando VERSION\.json legado/i),
+    ).toBeInTheDocument();
+    expect(adoptPayloads).toHaveLength(0);
+
+    // User can explicitly adopt after reviewing
+    await user.click(screen.getByRole('button', { name: /Adotar âncora atual/i }));
+    await user.click(screen.getByRole('button', { name: /Confirmar âncora/i }));
+    await waitFor(() => expect(adoptPayloads).toHaveLength(1));
+    expect(adoptPayloads[0]).toEqual({
+      branch: 'main',
+      expectedRemoteCommitSha: NEW_HEAD_SHA,
+      confirmAdopt: true,
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/usando VERSION\.json legado/i)).not.toBeInTheDocument(),
+    );
+  });
 });

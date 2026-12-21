@@ -42,7 +42,7 @@ function sanitizeFolderPathString(raw: unknown): string {
 }
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
-  itemSpriteStyle: 'custom',
+  itemSpriteStyle: 'tibia',
   goldFormat: 'compact',
   autoSyncEquipmentBonuses: false,
   defaultRecommenderFocus: 'defense',
@@ -63,7 +63,7 @@ export function sanitizeUserSettings(raw: unknown): UserSettings {
   const obj = raw as Partial<UserSettings>;
 
   const itemSpriteStyle: ItemSpriteStyle =
-    obj.itemSpriteStyle === 'tibia' ? 'tibia' : 'custom';
+    obj.itemSpriteStyle === 'custom' ? 'custom' : 'tibia';
 
   const goldFormat: GoldDisplayFormat =
     obj.goldFormat === 'exact' ? 'exact' : 'compact';

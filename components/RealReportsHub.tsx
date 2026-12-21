@@ -11,6 +11,7 @@ import {
 } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   BarChart3,
   BookOpen,
@@ -312,6 +313,7 @@ export function RealReportsHub({
   const { locale, dict, formatMsg } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
+  const [xpKpiMode, setXpKpiMode] = useState<'raw' | 'gain'>('raw');
   const [searchQuery, setSearchQuery] = useState('');
   const [vocFilter, setVocFilter] = useState<VocationId | 'all'>('all');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -2015,15 +2017,48 @@ export function RealReportsHub({
                 {/* 6 Normalized KPIs */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3">
                   <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3">
-                    <span className="text-[11px] text-[var(--thl-text-muted)] block">
-                      {dict.reports.kpiXpHour}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[var(--thl-text-muted)] block">
+                        {xpKpiMode === 'raw'
+                          ? dict.reports.kpiRawXpHour
+                          : dict.reports.kpiXpGainHour}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setXpKpiMode((prev) => (prev === 'raw' ? 'gain' : 'raw'))
+                        }
+                        aria-label={
+                          xpKpiMode === 'raw'
+                            ? dict.reports.kpiXpToggleToGain
+                            : dict.reports.kpiXpToggleToRaw
+                        }
+                        title={
+                          xpKpiMode === 'raw'
+                            ? dict.reports.kpiXpToggleToGain
+                            : dict.reports.kpiXpToggleToRaw
+                        }
+                        className="shrink-0 rounded p-0.5 text-[var(--thl-text-muted)] hover:text-[var(--thl-accent)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer"
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                     <span className="font-mono text-base md:text-lg font-bold tabular-nums text-[var(--thl-text)] block mt-0.5">
-                      {formatGpCompact(normalized.xpPerHourReal, locale)}
+                      {formatGpCompact(
+                        xpKpiMode === 'raw'
+                          ? normalized.rawXpPerHourReal
+                          : normalized.xpPerHourReal,
+                        locale,
+                      )}
                     </span>
                     <span className="font-mono text-[10px] text-[var(--thl-text-muted)] tabular-nums block mt-0.5">
                       {dict.reports.rawTotalLabel}:{' '}
-                      {formatGpCompact(selectedReport.xpGain, locale)}
+                      {formatGpCompact(
+                        xpKpiMode === 'raw'
+                          ? selectedReport.rawXpGain
+                          : selectedReport.xpGain,
+                        locale,
+                      )}
                     </span>
                   </div>
 
@@ -2094,7 +2129,9 @@ export function RealReportsHub({
                       {formatGpCompact(normalized.costPer1kkXpReal, locale)}
                     </span>
                     <span className="font-mono text-[10px] text-[var(--thl-text-muted)] tabular-nums block mt-0.5">
-                      Raw: {formatGpCompact(normalized.rawXpPerHourReal, locale)}/h
+                      {xpKpiMode === 'raw'
+                        ? `XP Gain: ${formatGpCompact(normalized.xpPerHourReal, locale)}/h`
+                        : `Raw: ${formatGpCompact(normalized.rawXpPerHourReal, locale)}/h`}
                     </span>
                   </div>
                 </div>

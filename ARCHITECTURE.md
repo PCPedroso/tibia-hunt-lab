@@ -9,7 +9,7 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 
 | Rota / Aba | Componente Principal | Objetivo & Entradas/Saídas | Persistência |
 | :--- | :--- | :--- | :--- |
-| **Início** (`home`) | `components/DecisionHub.tsx` | Hub de decisão rápida: seleção de vocação (`MS`, `ED`, `EK`, `RP`, `EM`), calibração de servidor (`Tibia Global 100%`, `RubinOT`, `Personalizado`), KPIs de custo de poção e rotação ativa, fluxo guiado em 3 passos. | `thl-ui-prefs-v1` + Firestore (`workspace/state`) |
+| **Início** (`home`) | `components/DecisionHub.tsx` | Hub de decisão rápida: seleção de vocação (`MS`, `ED`, `EK`, `RP`, `EM`), calibração de servidor (`Tibia Global`, `RubinOT`, `Personalizado`), KPIs de custo de poção e rotação ativa, fluxo guiado em 3 passos. | `thl-ui-prefs-v1` + Firestore (`workspace/state`) |
 | **Suprimentos** (`potions`) | `components/SuppliesLab.tsx` | Calculadora unitária de lote, tabela comparativa NPC vs. Market (`GP/Mana`, `GP/Vida`, `Pts/oz`), simulador de carga/cap e criação de poções customizadas. | `rubinot-potion-lab-v1` + `simulations` (`tool: 'supplies'`) |
 | **Dano & Rotação** (`spells`) | `components/SpellDamageCalculator.tsx` | **Bloco A** (Atributos do personagem, armas/imbuements, crit/wheel, escala do servidor, mitigação e matriz elemental 4×2 + cenários de pull), **Bloco B** (Tabela auditável de magias/runas com DPS e GP/1k), **Bloco C** (Simulador RTC Caster 0ms / Ciclo Fixo com prioridades e conflitos de cooldown). | `rubinot-combat-stats-v1`, `thl-combat-rotation-draft-v1` + `simulations` (`tool: 'combat'`) |
 | **Equipamentos** (`equipment`) | `components/EquipmentBuilder.tsx` | Paperdoll interativo com os 10 slots, níveis de tier/imbuement, bônus consolidados, custo/h de consumíveis e recomendador de próximo upgrade (com alternância de sprites via `UserSettings`). | `thl-equipment-loadouts-v1`, `thl-equipment-recommender-prefs-v1` |
@@ -89,7 +89,7 @@ Este documento registra as ferramentas desenvolvidas, os fluxos de dados entre a
 - **Decisão:**
   1. **Escopo de `itemSpriteStyle` (`'custom' | 'tibia'`):** Controla exclusivamente os **itens** (todos os 1.313 equipamentos nos 10 slots e poções em tabelas, seletores, Paperdoll e calculadoras). A arte da moldura e do fundo do Paperdoll (`paperdoll-frame.jpg`, `slot-bg.jpg`) permanece sempre inalterada. Quando `'tibia'` está ativo e `originalSpriteUrl` existe, o selo discreto `S/ arte` é ocultado.
   2. **Preferências centralizadas (`lib/userSettings.ts`, chave `thl-user-settings-v1`):**
-     - `itemSpriteStyle`: `'custom'` | `'tibia'` (padrão `'custom'`)
+     - `itemSpriteStyle`: `'custom'` | `'tibia'` (padrão `'tibia'`)
      - `goldFormat`: `'compact'` | `'exact'` (padrão `'compact'`)
      - `autoSyncEquipmentBonuses`: `boolean` (**padrão `false`**, opt-in para não sobrescrever edições manuais em *Dano & Rotação*)
      - `defaultRecommenderFocus`: `'defense' | 'attack' | 'healing'` (padrão `'defense'`)
