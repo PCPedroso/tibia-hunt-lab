@@ -109,12 +109,16 @@ describe('AccountModals', () => {
       );
 
       expect(screen.getAllByText('0 / 0')).toHaveLength(2);
+      expect(screen.getByText('Mostrando 1–2 de 4')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Planos anteriores' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Próximos planos' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Entrar com Google (Grátis)' }));
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onRequestSignIn).toHaveBeenCalledTimes(1);
     });
 
-    it('shows active Pro quotas and billing-soon labels when signed in', () => {
+    it('shows active Pro quotas focused on Pro and Elite, and navigates via arrows and tier tabs', async () => {
+      const user = userEvent.setup();
       const proPlan = PLAN_LIMITS.pro;
       renderWithI18n(
         <PlansModal
@@ -130,8 +134,22 @@ describe('AccountModals', () => {
 
       expect(screen.getByText(`3 / ${proPlan.maxCharacters}`)).toBeInTheDocument();
       expect(screen.getByText(`18 / ${proPlan.maxSimsPerTool * 4}`)).toBeInTheDocument();
+      expect(screen.getByText('Mostrando 3–4 de 4')).toBeInTheDocument();
       expect(screen.getByText('Plano Atual')).toBeInTheDocument();
       expect(screen.getByText('Checkout em breve')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Próximos planos' })).toBeDisabled();
+
+      // Slide back one step to Gratuito + Pro
+      await user.click(screen.getByRole('button', { name: 'Planos anteriores' }));
+      expect(screen.getByText('Mostrando 2–3 de 4')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Gratuito' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Pro' })).toBeInTheDocument();
+
+      // Jump directly to Visitante + Gratuito via tab indicator
+      await user.click(screen.getByRole('tab', { name: 'Visitante' }));
+      expect(screen.getByText('Mostrando 1–2 de 4')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Visitante' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Planos anteriores' })).toBeDisabled();
     });
   });
 

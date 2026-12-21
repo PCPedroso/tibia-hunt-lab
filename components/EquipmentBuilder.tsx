@@ -19,6 +19,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  SkipForward,
   Skull,
   Sparkles,
   Swords,
@@ -1638,6 +1639,22 @@ export function EquipmentBuilder({
                                 <button
                                   type="button"
                                   onClick={() =>
+                                    handleSkipRecommendedItem(
+                                      entry.candidate.item.id,
+                                    )
+                                  }
+                                  aria-label={`${eq.skipSuggestionBtn}: ${entry.candidate.item.name}`}
+                                  title={eq.skipSuggestionBtn}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text-muted)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+                                >
+                                  <SkipForward
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
                                     handleEquipItem(
                                       selectedSlotAnalysis.slot,
                                       entry.candidate.item,
@@ -1645,15 +1662,12 @@ export function EquipmentBuilder({
                                   }
                                   aria-label={`${eq.equipSuggestionBtn}: ${entry.candidate.item.name}`}
                                   title={eq.equipSuggestionBtn}
-                                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--thl-border)] bg-[var(--thl-bg)] px-2.5 text-[11px] font-medium text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] cursor-pointer transition-colors"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--thl-border)] bg-[var(--thl-bg)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/70 hover:bg-emerald-500/10 cursor-pointer transition-colors"
                                 >
-                                  <ArrowRight
-                                    className="h-3.5 w-3.5"
+                                  <Check
+                                    className="h-4 w-4"
                                     aria-hidden="true"
                                   />
-                                  <span className="hidden sm:inline">
-                                    {eq.equipSuggestionBtn}
-                                  </span>
                                 </button>
                               </div>
                             </div>
@@ -2686,6 +2700,12 @@ export function EquipmentBuilder({
           slot={inspectionCompareTarget.slot}
           currentItem={inspectionCompareTarget.currentItem}
           candidate={inspectionCompareTarget.candidate}
+          scoringContext={{
+            vocation: combatStats.vocation,
+            focus: recommenderPrefs.focus,
+            playstyle: recommenderPrefs.playstyle,
+            knightWeaponClass: recommendationResult.effectiveKnightWeaponClass,
+          }}
           onClose={() => setInspectionCompareTarget(null)}
           onEquip={() =>
             handleEquipItem(

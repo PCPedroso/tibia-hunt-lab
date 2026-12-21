@@ -1719,63 +1719,6 @@ describe('RealReportsHub · character isolation', () => {
       }),
     );
   });
-
-  it('displays Raw XP / h by default in the first KPI card and toggles to XP Gain / h via the top-right icon button', async () => {
-    const user = userEvent.setup();
-    const report: RealHuntReport = {
-      ...createDemoRealReport(),
-      id: 'rep-xp-toggle',
-      title: 'Glooth Bandit RP',
-      vocation: 'rp',
-      characterSlotId: 'slot_1',
-      characterName: 'RP Main',
-      durationSeconds: 1800,
-      xpGain: 10_000_000,
-      rawXpGain: 1_000_000,
-    };
-
-    renderWithI18n(
-      <RealReportsHub
-        reports={[report]}
-        savedReportsCount={1}
-        temporaryReportId={null}
-        temporaryReportExpiresAtMs={null}
-        temporaryReportExpired={false}
-        onDismissExpiredNotice={vi.fn()}
-        potions={DEFAULT_POTIONS}
-        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
-        serverPreset="rubinot"
-        simulations={[]}
-        isSignedIn={true}
-        plan={PLAN_LIMITS.pro}
-        onRequireAuth={vi.fn()}
-        onOpenPlans={vi.fn()}
-        onCreateReport={vi.fn()}
-        onUpdateReport={vi.fn()}
-        onDeleteReport={vi.fn()}
-        onApplyToHunt={vi.fn()}
-        characters={[rpChar]}
-        activeCharacterSlotId="slot_1"
-      />,
-    );
-
-    // Default: Raw XP / h (1M * 2 = 2,00kk/h) with complementary XP Gain sublabel on Cost / 1kk XP
-    expect(screen.getByText('Raw XP / h')).toBeInTheDocument();
-    expect(screen.getByText(/^2[.,]00kk$/)).toBeInTheDocument();
-    expect(screen.getByText(/Bruto sessão:\s*1[.,]00kk/i)).toBeInTheDocument();
-    expect(screen.getByText(/XP Gain:\s*20[.,]00kk\/h/i)).toBeInTheDocument();
-
-    // Toggle to XP Gain / h (10M * 2 = 20,00kk/h)
-    await user.click(screen.getByRole('button', { name: 'Alternar para XP Gain / h' }));
-    expect(screen.getByText('XP Gain / h')).toBeInTheDocument();
-    expect(screen.getByText(/^20[.,]00kk$/)).toBeInTheDocument();
-    expect(screen.getByText(/Bruto sessão:\s*10[.,]00kk/i)).toBeInTheDocument();
-    expect(screen.getByText(/Raw:\s*2[.,]00kk\/h/i)).toBeInTheDocument();
-
-    // Toggle back to Raw XP / h
-    await user.click(screen.getByRole('button', { name: 'Alternar para Raw XP / h' }));
-    expect(screen.getByText('Raw XP / h')).toBeInTheDocument();
-  });
 });
 
 

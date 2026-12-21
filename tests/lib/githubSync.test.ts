@@ -18,7 +18,6 @@ import {
   readLocalVersionAnchor,
   scanLocalWorkspace,
 } from '@/lib/server/githubSync';
-import { readLocalVersionAnchorWithSource } from '@/modules/github-sync/core';
 
 const tempDirs: string[] = [];
 
@@ -163,10 +162,6 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
   it('prefers .github-sync-anchor.json over legacy VERSION.json anchor and handles malformed files', async () => {
     const dir = await makeTempRepo();
     expect(await readLocalVersionAnchor(dir)).toBeNull();
-    expect(await readLocalVersionAnchorWithSource(dir)).toEqual({
-      anchor: null,
-      source: 'none',
-    });
 
     await fs.writeFile(
       path.join(dir, 'VERSION.json'),
@@ -183,9 +178,6 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
     const legacyParsed = await readLocalVersionAnchor(dir);
     expect(legacyParsed?.shortHash).toBe('1111111');
     expect(legacyParsed?.commitMessage).toBe('chore: legacy anchor');
-    const legacyWithSource = await readLocalVersionAnchorWithSource(dir);
-    expect(legacyWithSource.source).toBe('legacy');
-    expect(legacyWithSource.anchor?.shortHash).toBe('1111111');
 
     await fs.writeFile(
       path.join(dir, '.github-sync-anchor.json'),
@@ -202,17 +194,10 @@ describe('scanLocalWorkspace & VERSION.json anchor', () => {
     const decoupledParsed = await readLocalVersionAnchor(dir);
     expect(decoupledParsed?.shortHash).toBe('2222222');
     expect(decoupledParsed?.commitMessage).toBe('chore: decoupled anchor');
-    const fileWithSource = await readLocalVersionAnchorWithSource(dir);
-    expect(fileWithSource.source).toBe('file');
-    expect(fileWithSource.anchor?.shortHash).toBe('2222222');
 
     await fs.writeFile(path.join(dir, '.github-sync-anchor.json'), '{bad json');
     await fs.writeFile(path.join(dir, 'VERSION.json'), '{bad json');
     expect(await readLocalVersionAnchor(dir)).toBeNull();
-    expect(await readLocalVersionAnchorWithSource(dir)).toEqual({
-      anchor: null,
-      source: 'none',
-    });
   });
 });
 

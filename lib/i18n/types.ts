@@ -1303,6 +1303,11 @@ export interface TranslationDictionary {
     compareSuggestedLabel: string;
     compareAttrColumn: string;
     compareDiffColumn: string;
+    comparePdpColumn: string;
+    comparePdpTotalLabel: string;
+    comparePdpNote: string;
+    comparePdpTiebreaker: string;
+    comparePdpTransitionNote: string;
     compareSectionBase: string;
     compareSectionCombat: string;
     compareSectionBonuses: string;

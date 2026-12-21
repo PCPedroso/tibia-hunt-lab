@@ -1,7 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Cloud, Crown, Lock, ScanLine, Sparkles, UserPlus, X } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  Crown,
+  Lock,
+  ScanLine,
+  Sparkles,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { resolveAuthErrorMessage, useAuth } from '@/lib/firebase/auth-context';
 import type { CharacterProfile } from '@/lib/characters';
@@ -141,6 +152,17 @@ interface PlansModalProps {
   onRequestSignIn: () => void;
 }
 
+function getInitialPlanStartIndex(
+  tier: 'visitor' | 'free' | 'pro' | 'elite',
+  totalTiers: number,
+): number {
+  const maxStart = Math.max(0, totalTiers - 2);
+  if (tier === 'visitor') return 0;
+  if (tier === 'free') return Math.min(1, maxStart);
+  if (tier === 'pro') return Math.min(2, maxStart);
+  return maxStart;
+}
+
 export function PlansModal({
   isOpen,
   onClose,
@@ -150,11 +172,45 @@ export function PlansModal({
   simulationsCount,
   onRequestSignIn,
 }: PlansModalProps) {
-  const { dict } = useI18n();
-
   if (!isOpen) return null;
 
   const currentTier = !isSignedIn ? 'visitor' : plan.tier;
+
+  return (
+    <PlansModalContent
+      key={currentTier}
+      currentTier={currentTier}
+      isSignedIn={isSignedIn}
+      plan={plan}
+      charactersCount={charactersCount}
+      simulationsCount={simulationsCount}
+      onClose={onClose}
+      onRequestSignIn={onRequestSignIn}
+    />
+  );
+}
+
+interface PlansModalContentProps {
+  currentTier: 'visitor' | 'free' | 'pro' | 'elite';
+  isSignedIn: boolean;
+  plan: SubscriptionPlan;
+  charactersCount: number;
+  simulationsCount: number;
+  onClose: () => void;
+  onRequestSignIn: () => void;
+}
+
+function PlansModalContent({
+  currentTier,
+  isSignedIn,
+  plan,
+  charactersCount,
+  simulationsCount,
+  onClose,
+  onRequestSignIn,
+}: PlansModalContentProps) {
+  const { dict } = useI18n();
+
   const currentBadgeLabel =
     currentTier === 'visitor'
       ? dict.plans.badgeVisitor
@@ -174,6 +230,7 @@ export function PlansModal({
       chars: dict.plans.valZeroCloud,
       sims: dict.plans.valDraftOnly,
       compare: dict.plans.valUnavailable,
+      compareIncluded: false,
     },
     {
       id: 'free' as const,
@@ -184,6 +241,7 @@ export function PlansModal({
       chars: dict.plans.valOneChar,
       sims: dict.plans.valOneSim,
       compare: dict.plans.valUnavailable,
+      compareIncluded: false,
     },
     {
       id: 'pro' as const,
@@ -194,7 +252,7 @@ export function PlansModal({
       chars: dict.plans.valFiveChars,
       sims: dict.plans.valTwentyFiveSims,
       compare: dict.plans.valIncluded,
-      highlight: true,
+      compareIncluded: true,
     },
     {
       id: 'elite' as const,
@@ -205,8 +263,25 @@ export function PlansModal({
       chars: dict.plans.valFifteenChars,
       sims: dict.plans.valHundredSims,
       compare: dict.plans.valIncluded,
+      compareIncluded: true,
     },
   ];
+
+  const maxStartIndex = Math.max(0, tiers.length - 2);
+  const [startIndex, setStartIndex] = useState<number>(() =>
+    getInitialPlanStartIndex(currentTier, tiers.length),
+  );
+
+  const visibleTiers = tiers.slice(startIndex, startIndex + 2);
+  const maxSimsTotal = plan.maxSimsPerTool * 4;
+  const charsPct =
+    isSignedIn && plan.maxCharacters > 0
+      ? Math.min(100, Math.round((charactersCount / plan.maxCharacters) * 100))
+      : 0;
+  const simsPct =
+    isSignedIn && maxSimsTotal > 0
+      ? Math.min(100, Math.round((simulationsCount / maxSimsTotal) * 100))
+      : 0;
 
   return (
     <div
@@ -214,151 +289,280 @@ export function PlansModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="plans-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-4xl bg-[var(--thl-card)] border border-[var(--thl-border)] rounded-xl p-5 md:p-6 space-y-5 shadow-xl my-auto">
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--thl-border)]">
-          <div>
-            <div className="flex items-center gap-2">
+      <div className="w-full max-w-[960px] bg-[var(--thl-card)] border border-[var(--thl-border)] rounded-2xl p-5 md:p-6 flex flex-col gap-5 shadow-2xl my-auto">
+        {/* 1. Modal Header */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/25 flex items-center justify-center shrink-0">
               <Crown className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
               <h3
                 id="plans-modal-title"
-                className="font-display text-lg md:text-xl font-semibold text-[var(--thl-text)]"
+                className="font-display text-lg md:text-2xl font-bold text-[var(--thl-text)] leading-tight"
               >
                 {dict.plans.modalTitle}
               </h3>
+              <p className="text-xs md:text-sm text-[var(--thl-text-muted)] mt-0.5">
+                {dict.plans.modalSubtitle}
+              </p>
             </div>
-            <p className="text-xs md:text-sm text-[var(--thl-text-muted)] mt-1">
-              {dict.plans.modalSubtitle}
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={dict.common.close}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-lg border border-[var(--thl-border)] flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-text-muted)]/60 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Account Usage Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3.5">
-          <div>
-            <span className="text-xs text-[var(--thl-text-muted)] block">
+        {/* 2. Compact Current Usage Summary Bar */}
+        <div
+          aria-label="Resumo de uso atual"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x divide-[var(--thl-border)] rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] px-5 py-3.5"
+        >
+          <div className="flex flex-col justify-center gap-0.5 sm:pr-5">
+            <span className="text-xs text-[var(--thl-text-muted)]">
               {dict.plans.currentPlanLabel}
             </span>
-            <span className="font-display text-base font-semibold text-[var(--thl-accent)]">
+            <span className="font-display text-base md:text-lg font-bold text-[var(--thl-accent)]">
               {currentBadgeLabel}
             </span>
           </div>
-          <div>
-            <span className="text-xs text-[var(--thl-text-muted)] block">
-              {dict.plans.usageCharsLabel}
-            </span>
-            <span className="font-mono text-base font-semibold tabular-nums text-[var(--thl-text)]">
-              {isSignedIn ? `${charactersCount} / ${plan.maxCharacters}` : '0 / 0'}
-            </span>
-          </div>
-          <div>
-            <span className="text-xs text-[var(--thl-text-muted)] block">
-              {dict.plans.usageSimsLabel}
-            </span>
-            <span className="font-mono text-base font-semibold tabular-nums text-[var(--thl-text)]">
-              {isSignedIn
-                ? `${simulationsCount} / ${plan.maxSimsPerTool * 4}`
-                : '0 / 0'}
-            </span>
-          </div>
-        </div>
 
-        {/* Tier Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {tiers.map((t) => {
-            const isCurrent = currentTier === t.id;
-            return (
+          <div className="flex flex-col justify-center gap-2 sm:px-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs text-[var(--thl-text-muted)]">
+                {dict.plans.usageCharsLabel}
+              </span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)]">
+                {isSignedIn ? `${charactersCount} / ${plan.maxCharacters}` : '0 / 0'}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[var(--thl-border)]/70 overflow-hidden">
               <div
-                key={t.id}
-                className={`rounded-xl p-4 flex flex-col justify-between gap-4 border ${
-                  t.highlight
-                    ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]'
-                    : 'bg-[var(--thl-bg)] border-[var(--thl-border)]'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-base font-semibold text-[var(--thl-text)]">
-                      {t.title}
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-[var(--thl-accent)]">
-                      {t.price}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
-                    {t.desc}
-                  </p>
+                className="h-full rounded-full bg-[var(--thl-accent)] transition-[width] duration-300"
+                style={{ width: `${charsPct}%` }}
+              />
+            </div>
+          </div>
 
-                  <dl className="space-y-2 pt-2 border-t border-[var(--thl-border)] text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--thl-text-muted)]">{dict.plans.featStorage}</dt>
-                      <dd className="font-medium text-[var(--thl-text)]">{t.storage}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--thl-text-muted)]">{dict.plans.featCharacters}</dt>
-                      <dd className="font-mono font-medium tabular-nums text-[var(--thl-text)]">
-                        {t.chars}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--thl-text-muted)]">{dict.plans.featSimsPerTool}</dt>
-                      <dd className="font-mono font-medium tabular-nums text-[var(--thl-text)]">
-                        {t.sims}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--thl-text-muted)]">{dict.plans.featCompare}</dt>
-                      <dd className="font-medium text-[var(--thl-text)]">{t.compare}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {isCurrent ? (
-                  <div className="w-full min-h-[40px] rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/40 text-xs font-semibold text-[var(--thl-accent)] flex items-center justify-center gap-1.5">
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{dict.plans.ctaCurrentPlan}</span>
-                  </div>
-                ) : t.id === 'free' && !isSignedIn ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onRequestSignIn();
-                    }}
-                    className="w-full min-h-[40px] rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    {dict.plans.ctaSignInFree}
-                  </button>
-                ) : (
-                  <div className="w-full min-h-[40px] rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] flex items-center justify-center gap-1.5">
-                    {t.id === 'pro' || t.id === 'elite' ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{dict.plans.ctaBillingSoon}</span>
-                      </>
-                    ) : (
-                      <span>{t.price}</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          <div className="flex flex-col justify-center gap-2 sm:pl-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs text-[var(--thl-text-muted)]">
+                {dict.plans.usageSimsLabel}
+              </span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)]">
+                {isSignedIn ? `${simulationsCount} / ${maxSimsTotal}` : '0 / 0'}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[var(--thl-border)]/70 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[var(--thl-accent)] transition-[width] duration-300"
+                style={{ width: `${simsPct}%` }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Payment Readiness Notice */}
-        <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--thl-text-muted)]">
+        {/* 3. 2-Card Plan Carousel */}
+        <div className="flex flex-col gap-3">
+          {/* Carousel Indicator Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="tablist"
+              aria-label="Navegar pelos planos"
+            >
+              {tiers.map((tier, idx) => {
+                const isCurrent = currentTier === tier.id;
+                const isVisible = idx === startIndex || idx === startIndex + 1;
+                const targetStart = Math.min(idx, maxStartIndex);
+                return (
+                  <div key={tier.id} className="inline-flex items-center gap-2">
+                    {idx > 0 && (
+                      <span
+                        className="text-[var(--thl-text-muted)]/50 select-none"
+                        aria-hidden="true"
+                      >
+                        ·
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isVisible}
+                      onClick={() => setStartIndex(targetStart)}
+                      className={`text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                        isCurrent
+                          ? 'text-[var(--thl-accent)] font-semibold'
+                          : isVisible
+                            ? 'text-[var(--thl-text)] font-medium'
+                            : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                      }`}
+                    >
+                      {tier.title}
+                      {isCurrent ? ' (Atual)' : ''}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <span className="font-mono text-xs tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
+              Mostrando {startIndex + 1}–{startIndex + visibleTiers.length} de {tiers.length}
+            </span>
+          </div>
+
+          {/* Flanking Arrows + 2 Spacious Plan Cards */}
+          <div className="flex items-center gap-3 md:gap-4">
+            <button
+              type="button"
+              onClick={() => setStartIndex((prev) => Math.max(0, prev - 1))}
+              disabled={startIndex === 0}
+              aria-label="Planos anteriores"
+              className="w-10 h-10 rounded-full border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-[var(--thl-border)] disabled:hover:text-[var(--thl-text)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+            </button>
+
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch min-w-0">
+              {visibleTiers.map((t) => {
+                const isCurrent = currentTier === t.id;
+                return (
+                  <article
+                    key={t.id}
+                    className={`rounded-xl border p-5 md:p-6 h-full flex flex-col justify-between gap-5 transition-colors ${
+                      isCurrent
+                        ? 'bg-[var(--thl-accent)]/[0.06] border-[var(--thl-accent)] shadow-[0_0_28px_rgba(229,184,92,0.08)]'
+                        : 'bg-[var(--thl-bg)] border-[var(--thl-border)]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <h4 className="font-display text-lg font-bold text-[var(--thl-text)] truncate">
+                              {t.title}
+                            </h4>
+                            {isCurrent && (
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] text-[11px] font-semibold shrink-0">
+                                Atual
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-xs font-semibold text-[var(--thl-accent)] whitespace-nowrap shrink-0">
+                            {t.price}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+                          {t.desc}
+                        </p>
+                      </div>
+
+                      <div className="h-px bg-[var(--thl-border)]" />
+
+                      <dl className="flex flex-col gap-2.5 text-xs tabular-nums">
+                        <div className="flex items-center justify-between gap-4">
+                          <dt className="text-[var(--thl-text-muted)] whitespace-nowrap">
+                            {dict.plans.featStorage}
+                          </dt>
+                          <dd className="font-semibold text-[var(--thl-text)] whitespace-nowrap">
+                            {t.storage}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <dt className="text-[var(--thl-text-muted)] whitespace-nowrap">
+                            {dict.plans.featCharacters}
+                          </dt>
+                          <dd className="font-mono font-semibold text-[var(--thl-text)] whitespace-nowrap">
+                            {t.chars}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <dt className="text-[var(--thl-text-muted)] whitespace-nowrap">
+                            {dict.plans.featSimsPerTool}
+                          </dt>
+                          <dd className="font-mono font-semibold text-[var(--thl-text)] whitespace-nowrap">
+                            {t.sims}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <dt className="text-[var(--thl-text-muted)] whitespace-nowrap">
+                            {dict.plans.featCompare}
+                          </dt>
+                          <dd className="whitespace-nowrap">
+                            {t.compareIncluded ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--thl-accent)]">
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t.compare}</span>
+                              </span>
+                            ) : (
+                              <span className="font-mono text-[var(--thl-text-muted)]">
+                                {t.compare}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    {isCurrent ? (
+                      <div className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold flex items-center justify-center gap-1.5">
+                        <Check className="w-4 h-4" aria-hidden="true" />
+                        <span>{dict.plans.ctaCurrentPlan}</span>
+                      </div>
+                    ) : t.id === 'free' && !isSignedIn ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onRequestSignIn();
+                        }}
+                        className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                      >
+                        {dict.plans.ctaSignInFree}
+                      </button>
+                    ) : (
+                      <div className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-sm font-medium text-[var(--thl-text-muted)] flex items-center justify-center gap-1.5">
+                        {t.id === 'pro' || t.id === 'elite' ? (
+                          <>
+                            <Lock className="w-4 h-4" aria-hidden="true" />
+                            <span>{dict.plans.ctaBillingSoon}</span>
+                          </>
+                        ) : (
+                          <span>{t.price}</span>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStartIndex((prev) => Math.min(maxStartIndex, prev + 1))}
+              disabled={startIndex >= maxStartIndex}
+              aria-label="Próximos planos"
+              className="w-10 h-10 rounded-full border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-[var(--thl-border)] disabled:hover:text-[var(--thl-text)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* 4. Footer Info Banner */}
+        <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--thl-text-muted)]">
           <Sparkles className="w-4 h-4 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <span className="font-semibold text-[var(--thl-text)] block">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-semibold text-[var(--thl-text)] text-sm">
               {dict.plans.checkoutNoticeTitle}
             </span>
             <span>{dict.plans.checkoutNoticeBody}</span>

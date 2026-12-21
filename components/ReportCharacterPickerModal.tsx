@@ -64,7 +64,7 @@ export function ReportCharacterPickerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-char-picker-title"
@@ -72,7 +72,7 @@ export function ReportCharacterPickerModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-surface)] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--thl-border)] bg-[var(--thl-card)] shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--thl-border)]">
           <div className="space-y-1">
             <h2
@@ -116,7 +116,7 @@ export function ReportCharacterPickerModal({
                 <img
                   src={meta.iconSrc}
                   alt={meta.short}
-                  className="w-9 h-9 rounded-lg object-contain bg-[var(--thl-surface)] border border-[var(--thl-border)] p-1 shrink-0"
+                  className="w-9 h-9 rounded-lg object-contain bg-[var(--thl-card)] border border-[var(--thl-border)] p-1 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +157,7 @@ export function ReportCharacterPickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-surface)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
+            className="min-h-[40px] px-4 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer transition-colors"
           >
             {dict.common.cancel}
           </button>

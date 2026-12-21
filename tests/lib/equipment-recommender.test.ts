@@ -5,6 +5,8 @@ import {
   getEquipmentItem,
 } from '@/lib/equipment';
 import {
+  getEquipmentScoreBreakdown,
+  getImbueViabilityFactor,
   isPermanentNonConsumableItem,
   parseEquipmentAugments,
   recommendNextEquipmentUpgrade,
@@ -545,7 +547,7 @@ describe('lib/equipment-recommender', () => {
       expect(['physical', 'armor', 'defense', 'shielding']).toContain(d.key);
     }
 
-    // Adding non-physical stats (elemental resist, ML, skill, leech, imbues, reflect, speed) must not alter Defense score
+    // Elemental resistances, ML, skill, leech, and damage reflection must NOT alter Defense score
     const baseItem = {
       ...gearwheel,
       resist: { Physical: 5 },
@@ -562,9 +564,8 @@ describe('lib/equipment-recommender', () => {
         lifeLeechPct: 10,
         manaLeechPct: 8,
         damageReflection: 20,
-        speed: 40,
       },
-      imbueSlots: 3,
+      imbueSlots: 0,
       upgradeClass: 4,
     };
     expect(
@@ -582,9 +583,26 @@ describe('lib/equipment-recommender', () => {
         knightWeaponClass: 'sword',
       }).score,
     );
+
+    // Speed adds a modest mobility bonus in Defense without overriding Physical/Armor
+    const withSpeed = { ...baseItem, bonuses: { speed: 15 } };
+    const speedScore = scoreEquipmentItemForContext('armor', withSpeed, {
+      vocation: 'rp',
+      focus: 'defense',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    const baseScore = scoreEquipmentItemForContext('armor', baseItem, {
+      vocation: 'rp',
+      focus: 'defense',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    expect(speedScore).toBeGreaterThan(baseScore);
+    expect(speedScore - baseScore).toBeLessThan(3);
   });
 
-  it('keeps Attack focused on offensive stats, ignores defense/utility noise, and differentiates Solo vs Party weights', () => {
+  it('keeps Attack led by offensive stats, adds modest survivability/mobility weighting, ignores elemental/reflect noise, and differentiates Solo vs Party', () => {
     const cleanWeapon = {
       ...getEquipmentItem('weapon', 'bright_sword')!,
       armor: 0,
@@ -593,16 +611,15 @@ describe('lib/equipment-recommender', () => {
       imbueSlots: 2,
       upgradeClass: 0,
     };
-    const noisyWeapon = {
+    const elementalNoisyWeapon = {
       ...cleanWeapon,
-      armor: 10,
-      resist: { Physical: 12, Death: 20, Fire: 20 },
-      bonuses: { ...cleanWeapon.bonuses, damageReflection: 30, speed: 50 },
+      resist: { Death: 20, Fire: 20 },
+      bonuses: { ...cleanWeapon.bonuses, damageReflection: 30 },
       upgradeClass: 4,
     };
 
     expect(
-      scoreEquipmentItemForContext('weapon', noisyWeapon, {
+      scoreEquipmentItemForContext('weapon', elementalNoisyWeapon, {
         vocation: 'ek',
         focus: 'attack',
         playstyle: 'solo',
@@ -616,6 +633,28 @@ describe('lib/equipment-recommender', () => {
         knightWeaponClass: 'sword',
       }).score,
     );
+
+    // Survivability (Armor + Physical%) and mobility (Speed) add modest positive weight in Attack
+    const withSurvivalAndSpeed = {
+      ...cleanWeapon,
+      armor: 10,
+      resist: { Physical: 5 },
+      bonuses: { ...cleanWeapon.bonuses, speed: 15 },
+    };
+    const cleanScore = scoreEquipmentItemForContext('weapon', cleanWeapon, {
+      vocation: 'ek',
+      focus: 'attack',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    const holisticScore = scoreEquipmentItemForContext('weapon', withSurvivalAndSpeed, {
+      vocation: 'ek',
+      focus: 'attack',
+      playstyle: 'solo',
+      knightWeaponClass: 'sword',
+    }).score;
+    expect(holisticScore).toBeGreaterThan(cleanScore);
+    expect(holisticScore - cleanScore).toBeLessThan(20);
 
     // Solo favors direct weapon atk/crit/imbue; Party favors ML/skill/cooldown augments
     const mlHeavyItem = {
@@ -659,7 +698,6 @@ describe('lib/equipment-recommender', () => {
     expect(mlParty).toBeGreaterThan(mlSolo);
     expect(critSolo).toBeGreaterThan(critParty);
 
-    // Attack deltas never contain defense-only keys
     const ekLoadout = equipItemOnLoadout(
       createEmptyEquipmentLoadout(),
       'weapon',
@@ -673,6 +711,7 @@ describe('lib/equipment-recommender', () => {
       playstyle: 'party',
       knightWeaponClass: 'sword',
     });
+    expect(atkRes.anchorSlot?.bestForLevel?.deltas.length).toBeGreaterThan(0);
     for (const d of atkRes.anchorSlot?.bestForLevel?.deltas ?? []) {
       expect([
         'attack',
@@ -684,21 +723,143 @@ describe('lib/equipment-recommender', () => {
         'augment',
         'augmentCd',
         'imbues',
+        'physical',
+        'armor',
+        'speed',
       ]).toContain(d.key);
     }
   });
 
-  it('ignores elemental resistances and speed in Healing & Sustain focus and excludes Fish Tail (Equipped)', () => {
+  it('prevents low-level imbue-slot traps (Prismatic Armor -> Chain Armor, Royal Helmet -> Ancient Tiara, Composite Hornbow -> Umbral Bow)', () => {
+    // 1. RP Lvl 283 wearing Prismatic Armor must never downgrade to Chain Armor across any focus/playstyle
+    let rpArmorLoadout = equipItemOnLoadout(
+      createEmptyEquipmentLoadout(),
+      'armor',
+      getEquipmentItem('armor', 'prismatic_armor')!,
+    );
+    rpArmorLoadout = equipItemOnLoadout(
+      rpArmorLoadout,
+      'helmet',
+      getEquipmentItem('helmet', 'royal_helmet')!,
+    );
+    rpArmorLoadout = equipItemOnLoadout(
+      rpArmorLoadout,
+      'weapon',
+      getEquipmentItem('weapon', 'composite_hornbow')!,
+    );
+
+    for (const focus of ['attack', 'defense', 'healing'] as const) {
+      for (const playstyle of ['solo', 'party'] as const) {
+        const res = recommendNextEquipmentUpgrade({
+          loadout: rpArmorLoadout,
+          vocation: 'rp',
+          level: 283,
+          focus,
+          playstyle,
+          paladinWeaponClass: 'bow',
+        });
+
+        const armorRank = res.slotRankings.find((s) => s.slot === 'armor');
+        expect(armorRank?.nextUpgrade?.item.id).not.toBe('chain_armor');
+        expect(armorRank?.nextUpgrade?.item.id).not.toBe('heavy_metal_t_shirt');
+        expect(armorRank?.bestForLevel?.item.id).not.toBe('chain_armor');
+
+        const helmetRank = res.slotRankings.find((s) => s.slot === 'helmet');
+        expect(helmetRank?.nextUpgrade?.item.id).not.toBe('ancient_tiara');
+
+        if (focus === 'attack') {
+          const weaponRank = res.slotRankings.find((s) => s.slot === 'weapon');
+          expect(weaponRank?.nextUpgrade?.item.id).not.toBe('umbral_bow');
+          // True meta bow upgrades retain 3 imbue slots
+          expect(weaponRank?.nextUpgrade?.item.imbueSlots).toBeGreaterThanOrEqual(2);
+          // Armor best-in-level for RP 283 Attack should be an actual offensive RP armor
+          expect([
+            'gnome_armor',
+            'mutated_skin_armor',
+            'embrace_of_nature',
+            'depth_lorica',
+            'ghost_chestplate',
+          ]).toContain(armorRank?.bestForLevel?.item.id);
+        }
+      }
+    }
+
+    // Verify Prismatic Armor clearly outranks Chain Armor, Demon Armor, and Magic Plate Armor in Attack Solo
+    const ctx = {
+      vocation: 'rp' as const,
+      focus: 'attack' as const,
+      playstyle: 'solo' as const,
+      knightWeaponClass: 'sword' as const,
+    };
+    const prismaticScore = scoreEquipmentItemForContext('armor', getEquipmentItem('armor', 'prismatic_armor')!, ctx).score;
+    const chainScore = scoreEquipmentItemForContext('armor', getEquipmentItem('armor', 'chain_armor')!, ctx).score;
+    const mpaScore = scoreEquipmentItemForContext('armor', getEquipmentItem('armor', 'magic_plate_armor')!, ctx).score;
+    const mutatedScore = scoreEquipmentItemForContext('armor', getEquipmentItem('armor', 'mutated_skin_armor')!, ctx).score;
+    const depthLoricaScore = scoreEquipmentItemForContext('armor', getEquipmentItem('armor', 'depth_lorica')!, ctx).score;
+
+    expect(prismaticScore).toBeGreaterThan(chainScore);
+    expect(prismaticScore).toBeGreaterThan(mpaScore);
+    expect(depthLoricaScore).toBeGreaterThan(prismaticScore);
+    expect(mutatedScore).toBeGreaterThan(depthLoricaScore);
+
+    // 2. Elite Draken Helmet must NEVER downgrade to Shamanic Mask (or other Lvl 0 transitional hats)
+    const edhLoadout = equipItemOnLoadout(
+      createEmptyEquipmentLoadout(),
+      'helmet',
+      getEquipmentItem('helmet', 'elite_draken_helmet')!,
+    );
+    for (const focus of ['attack', 'defense', 'healing'] as const) {
+      for (const playstyle of ['solo', 'party'] as const) {
+        const res = recommendNextEquipmentUpgrade({
+          loadout: edhLoadout,
+          vocation: 'rp',
+          level: 283,
+          focus,
+          playstyle,
+          paladinWeaponClass: 'bow',
+        });
+        const helmRank = res.slotRankings.find((s) => s.slot === 'helmet');
+        expect([
+          'shamanic_mask',
+          'fur_cap',
+          'ancient_tiara',
+          'magician_hat',
+          'odd_hat',
+          'helmet_of_nature',
+        ]).not.toContain(helmRank?.nextUpgrade?.item.id);
+      }
+    }
+
+    // 3. Verify imbue viability factor & PdP breakdown parity
+    expect(getImbueViabilityFactor('helmet', getEquipmentItem('helmet', 'shamanic_mask')!)).toBe(0.2);
+    expect(getImbueViabilityFactor('armor', getEquipmentItem('armor', 'chain_armor')!)).toBe(0.2);
+    expect(getImbueViabilityFactor('helmet', getEquipmentItem('helmet', 'elite_draken_helmet')!)).toBe(1);
+    expect(getImbueViabilityFactor('helmet', getEquipmentItem('helmet', 'dark_whispers')!)).toBe(1);
+    expect(getImbueViabilityFactor('armor', getEquipmentItem('armor', 'prismatic_armor')!)).toBe(1);
+    expect(getImbueViabilityFactor('armor', getEquipmentItem('armor', 'elven_mail')!)).toBe(1);
+
+    const edh = getEquipmentItem('helmet', 'elite_draken_helmet')!;
+    const edhBreakdown = getEquipmentScoreBreakdown('helmet', edh, ctx);
+    const edhScore = scoreEquipmentItemForContext('helmet', edh, ctx).score;
+    expect(edhBreakdown.total).toBe(edhScore);
+    expect(edhBreakdown.byRowKey.levelRequired).toBeUndefined();
+    expect(edhBreakdown.byRowKey.weightOz).toBeUndefined();
+    expect(edhBreakdown.byRowKey.upgradeClass).toBeUndefined();
+    expect(edhBreakdown.byRowKey.resist_Death).toBeUndefined();
+    expect(edhBreakdown.byRowKey.distanceSkill).toBeGreaterThan(0);
+    expect(edhBreakdown.byRowKey.armor).toBeGreaterThan(0);
+  });
+
+  it('ignores elemental resistances in Healing & Sustain, gives modest speed credit, and excludes Fish Tail (Equipped)', () => {
     expect(getEquipmentItem('boots', 'fish_tail_equipped')).toBeNull();
 
     const baseAmulet = getEquipmentItem('amulet', 'gearwheel_chain')!;
-    const withElemAndSpeed = {
+    const withElem = {
       ...baseAmulet,
       resist: { Death: 15, Ice: 12, Fire: 10 },
-      bonuses: { speed: 300 },
     };
     expect(
-      scoreEquipmentItemForContext('amulet', withElemAndSpeed, {
+      scoreEquipmentItemForContext('amulet', withElem, {
         vocation: 'ed',
         focus: 'healing',
         playstyle: 'party',
@@ -712,6 +873,22 @@ describe('lib/equipment-recommender', () => {
         knightWeaponClass: 'sword',
       }).score,
     );
+
+    const withSpeed = { ...baseAmulet, bonuses: { speed: 15 } };
+    const healBase = scoreEquipmentItemForContext('amulet', baseAmulet, {
+      vocation: 'ed',
+      focus: 'healing',
+      playstyle: 'party',
+      knightWeaponClass: 'sword',
+    }).score;
+    const healSpeed = scoreEquipmentItemForContext('amulet', withSpeed, {
+      vocation: 'ed',
+      focus: 'healing',
+      playstyle: 'party',
+      knightWeaponClass: 'sword',
+    }).score;
+    expect(healSpeed).toBeGreaterThan(healBase);
+    expect(healSpeed - healBase).toBeLessThan(2);
 
     expect(
       isPermanentNonConsumableItem({
@@ -742,8 +919,5 @@ describe('lib/equipment-recommender', () => {
     });
     const bootsRank = healRes.slotRankings.find((s) => s.slot === 'boots');
     expect(bootsRank?.bestForLevel?.item.id).not.toBe('fish_tail_equipped');
-    for (const d of bootsRank?.bestForLevel?.deltas ?? []) {
-      expect(d.key).not.toBe('speed');
-    }
   });
 });

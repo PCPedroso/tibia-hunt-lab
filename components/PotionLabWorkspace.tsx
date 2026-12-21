@@ -2818,7 +2818,7 @@ export function PotionLabWorkspace() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 md:bottom-5 right-4 z-50 rounded-lg border border-emerald-500/45 bg-[var(--thl-surface)] px-4 py-2.5 text-xs font-medium text-[var(--thl-text)] shadow-xl"
+            className="fixed bottom-20 md:bottom-5 right-4 z-50 rounded-lg border border-emerald-500/45 bg-[var(--thl-card)] px-4 py-2.5 text-xs font-medium text-[var(--thl-text)] shadow-xl"
           >
             {skillsToast}
           </div>

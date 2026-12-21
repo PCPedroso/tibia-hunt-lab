@@ -26,8 +26,8 @@ describe('lib/userSettings', () => {
     window.localStorage.clear();
   });
 
-  it('starts with safe defaults including autoSyncEquipmentBonuses OFF and tibia sprites', () => {
-    expect(DEFAULT_USER_SETTINGS.itemSpriteStyle).toBe('tibia');
+  it('starts with safe defaults including autoSyncEquipmentBonuses OFF and custom sprites', () => {
+    expect(DEFAULT_USER_SETTINGS.itemSpriteStyle).toBe('custom');
     expect(DEFAULT_USER_SETTINGS.goldFormat).toBe('compact');
     expect(DEFAULT_USER_SETTINGS.autoSyncEquipmentBonuses).toBe(false);
     expect(DEFAULT_USER_SETTINGS.defaultRecommenderFocus).toBe('defense');
@@ -46,7 +46,7 @@ describe('lib/userSettings', () => {
     expect(parseUserSettings('{invalid json')).toEqual(DEFAULT_USER_SETTINGS);
 
     const sanitized = sanitizeUserSettings({
-      itemSpriteStyle: 'custom',
+      itemSpriteStyle: 'tibia',
       goldFormat: 'exact',
       autoSyncEquipmentBonuses: true,
       defaultRecommenderFocus: 'healing',
@@ -61,7 +61,7 @@ describe('lib/userSettings', () => {
     });
 
     expect(sanitized).toEqual({
-      itemSpriteStyle: 'custom',
+      itemSpriteStyle: 'tibia',
       goldFormat: 'exact',
       autoSyncEquipmentBonuses: true,
       defaultRecommenderFocus: 'healing',
@@ -88,16 +88,16 @@ describe('lib/userSettings', () => {
 
     writeUserSettingsToStorage({
       ...DEFAULT_USER_SETTINGS,
-      itemSpriteStyle: 'custom',
+      itemSpriteStyle: 'tibia',
       goldFormat: 'exact',
     });
     expect(window.localStorage.getItem(USER_SETTINGS_STORAGE_KEY)).toContain(
-      '"itemSpriteStyle":"custom"',
+      '"itemSpriteStyle":"tibia"',
     );
     expect(readUserSettingsFromStorage().goldFormat).toBe('exact');
 
     const updated = updateUserSettingsInStorage({ autoSyncEquipmentBonuses: true });
-    expect(updated.itemSpriteStyle).toBe('custom');
+    expect(updated.itemSpriteStyle).toBe('tibia');
     expect(updated.autoSyncEquipmentBonuses).toBe(true);
 
     const reset = resetUserSettingsInStorage();
