@@ -77,13 +77,13 @@ describe('SettingsView', () => {
     const customRadio = screen.getByRole('radio', { name: /Personalizado do App/i });
     const tibiaRadio = screen.getByRole('radio', { name: /Padrão do Tibia/i });
 
-    expect(customRadio).toHaveAttribute('aria-checked', 'true');
-    expect(tibiaRadio).toHaveAttribute('aria-checked', 'false');
-
-    await user.click(tibiaRadio);
-
+    expect(customRadio).toHaveAttribute('aria-checked', 'false');
     expect(tibiaRadio).toHaveAttribute('aria-checked', 'true');
-    expect(readUserSettingsFromStorage().itemSpriteStyle).toBe('tibia');
+
+    await user.click(customRadio);
+
+    expect(customRadio).toHaveAttribute('aria-checked', 'true');
+    expect(readUserSettingsFromStorage().itemSpriteStyle).toBe('custom');
 
     expect(
       screen.getByText(/A moldura e a arte de fundo do Paperdoll na tela Equipamentos permanecem inalteradas/i),
@@ -128,7 +128,7 @@ describe('SettingsView', () => {
     await user.click(
       screen.getByRole('button', { name: /Restaurar configurações padrão/i }),
     );
-    expect(readUserSettingsFromStorage().itemSpriteStyle).toBe('custom');
+    expect(readUserSettingsFromStorage().itemSpriteStyle).toBe('tibia');
     expect(readUserSettingsFromStorage().autoSyncEquipmentBonuses).toBe(false);
     expect(readUserSettingsFromStorage().defaultHuntMinutes).toBe(60);
     expect(

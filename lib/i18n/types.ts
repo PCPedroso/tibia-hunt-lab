@@ -654,6 +654,10 @@ export interface TranslationDictionary {
     shortSessionBannerTitle: string;
     shortSessionBannerBody: string;
     kpiXpHour: string;
+    kpiRawXpHour: string;
+    kpiXpGainHour: string;
+    kpiXpToggleToGain: string;
+    kpiXpToggleToRaw: string;
     kpiLootHour: string;
     kpiSuppliesHour: string;
     kpiBalanceHour: string;

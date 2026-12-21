@@ -1,19 +1,25 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { CommitSummary, LocalVersionAnchor } from '../types';
+import type { AnchorSource, CommitSummary, LocalVersionAnchor } from '../types';
 import { DEFAULT_ANCHOR_FILE_NAME, LEGACY_ANCHOR_FILE_NAME } from './policies';
 
 const SHA_REGEX = /^[a-f0-9]{7,40}$/i;
 
-export async function readLocalVersionAnchor(
+export interface LocalVersionAnchorResult {
+  anchor: LocalVersionAnchor | null;
+  source: AnchorSource;
+}
+
+export async function readLocalVersionAnchorWithSource(
   rootDir: string = process.cwd(),
   anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
-): Promise<LocalVersionAnchor | null> {
+): Promise<LocalVersionAnchorResult> {
   const resolvedRoot = path.resolve(rootDir);
   try {
     const versionPath = path.join(resolvedRoot, anchorFileName);
     const raw = await fs.readFile(versionPath, 'utf8');
-    return parseVersionAnchorJson(raw);
+    const anchor = parseVersionAnchorJson(raw);
+    return anchor ? { anchor, source: 'file' } : { anchor: null, source: 'none' };
   } catch (err) {
     if (
       anchorFileName === DEFAULT_ANCHOR_FILE_NAME &&
@@ -24,13 +30,22 @@ export async function readLocalVersionAnchor(
           path.join(resolvedRoot, LEGACY_ANCHOR_FILE_NAME),
           'utf8',
         );
-        return parseVersionAnchorJson(legacyRaw);
+        const anchor = parseVersionAnchorJson(legacyRaw);
+        return anchor ? { anchor, source: 'legacy' } : { anchor: null, source: 'none' };
       } catch {
-        return null;
+        return { anchor: null, source: 'none' };
       }
     }
-    return null;
+    return { anchor: null, source: 'none' };
   }
+}
+
+export async function readLocalVersionAnchor(
+  rootDir: string = process.cwd(),
+  anchorFileName: string = DEFAULT_ANCHOR_FILE_NAME,
+): Promise<LocalVersionAnchor | null> {
+  const { anchor } = await readLocalVersionAnchorWithSource(rootDir, anchorFileName);
+  return anchor;
 }
 
 export function parseVersionAnchorJson(raw: string): LocalVersionAnchor | null {

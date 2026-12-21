@@ -36,6 +36,7 @@ import type {
   DiffEntry,
   FileLockEntry,
   FilePolicyAction,
+  LocalVersionAnchor,
   LocksListResponse,
   RollbackResponse,
   SyncDiffResponse,
@@ -363,6 +364,57 @@ function safeExternalUrl(url: string): string {
   }
 }
 
+interface CachedAnchorRecord {
+  commitHash: string;
+  branch: string;
+  syncedAtIso: string;
+}
+
+function getAnchorCacheKey(repoFullName: string, branch: string): string {
+  return `gs:anchor-cache:${repoFullName.trim().toLowerCase()}:${branch.trim()}`;
+}
+
+function readCachedAnchor(repoFullName: string, branch: string): CachedAnchorRecord | null {
+  if (typeof window === 'undefined' || !repoFullName || !branch) return null;
+  try {
+    const raw = window.localStorage.getItem(getAnchorCacheKey(repoFullName, branch));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAnchorRecord>;
+    if (
+      typeof parsed?.commitHash === 'string' &&
+      /^[a-f0-9]{7,40}$/i.test(parsed.commitHash) &&
+      typeof parsed.branch === 'string'
+    ) {
+      return {
+        commitHash: parsed.commitHash,
+        branch: parsed.branch,
+        syncedAtIso: typeof parsed.syncedAtIso === 'string' ? parsed.syncedAtIso : '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAnchor(
+  repoFullName: string,
+  branch: string,
+  anchor: LocalVersionAnchor,
+): void {
+  if (typeof window === 'undefined' || !repoFullName || !branch || !anchor?.commitHash) return;
+  try {
+    const record: CachedAnchorRecord = {
+      commitHash: anchor.commitHash,
+      branch: anchor.branch || branch,
+      syncedAtIso: anchor.syncedAtIso || new Date().toISOString(),
+    };
+    window.localStorage.setItem(getAnchorCacheKey(repoFullName, branch), JSON.stringify(record));
+  } catch {
+    // Ignore storage access restrictions
+  }
+}
+
 export function GitHubSyncPanel({
   apiBaseUrl = '/api/github-sync',
   getAuthHeaders,
@@ -431,7 +483,9 @@ export function GitHubSyncPanel({
   const [confirmingAdopt, setConfirmingAdopt] = useState(false);
   const [adoptingAnchor, setAdoptingAnchor] = useState(false);
   const [autoAlignedShortHash, setAutoAlignedShortHash] = useState<string | null>(null);
+  const [autoHealedShortHash, setAutoHealedShortHash] = useState<string | null>(null);
   const autoAlignedAnchorKeyRef = useRef<string | null>(null);
+  const autoHealedAnchorKeyRef = useRef<string | null>(null);
 
   // Diff modal state
   const [inspectPath, setInspectPath] = useState<string | null>(null);
@@ -505,6 +559,9 @@ export function GitHubSyncPanel({
           throw firstErr;
         }
       }
+      if (data.anchorSource === 'file' && data.localVersion?.commitHash && data.repoFullName) {
+        writeCachedAnchor(data.repoFullName, data.baseBranch, data.localVersion);
+      }
       setStatus(data);
       if (data.locksStatus) setLocksStatus(data.locksStatus);
     } catch (err) {
@@ -576,6 +633,71 @@ export function GitHubSyncPanel({
   }, [apiBaseUrl, getAuthHeaders]);
 
   const effectiveTargetBranch = (branchInput.trim() || status?.baseBranch || 'main').trim();
+
+  // Auto-heal .github-sync-anchor.json when it disappears between container snapshots
+  // and remote HEAD still matches the last verified anchor cached in localStorage.
+  useEffect(() => {
+    if (
+      !status ||
+      status.environment !== 'development' ||
+      !status.availableInThisEnv ||
+      !status.tokenConfigured ||
+      !status.connectionOk ||
+      !status.remoteHead ||
+      effectiveTargetBranch !== status.baseBranch ||
+      (status.anchorSource !== 'legacy' && status.anchorSource !== 'none')
+    ) {
+      return;
+    }
+
+    const remoteSha = status.remoteHead.sha;
+    const cached = readCachedAnchor(status.repoFullName, effectiveTargetBranch);
+    if (!cached || cached.commitHash.toLowerCase() !== remoteSha.toLowerCase()) {
+      return;
+    }
+
+    const healKey = `${effectiveTargetBranch}:${remoteSha.toLowerCase()}`;
+    if (autoHealedAnchorKeyRef.current === healKey) return;
+    autoHealedAnchorKeyRef.current = healKey;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const headers = await getAuthHeaders();
+        const res = await fetch(`${apiBaseUrl}/anchor`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            branch: effectiveTargetBranch,
+            expectedRemoteCommitSha: remoteSha,
+            confirmAdopt: true,
+          }),
+          cache: 'no-store',
+        });
+        const payload = (await res.json().catch(() => null)) as
+          | (AdoptAnchorResponse & { error?: string })
+          | null;
+        if (cancelled || !res.ok || !payload?.ok || !payload.anchor) return;
+        writeCachedAnchor(status.repoFullName, effectiveTargetBranch, payload.anchor);
+        setStatus((prev) =>
+          prev
+            ? {
+                ...prev,
+                localVersion: payload.anchor,
+                anchorSource: 'file',
+              }
+            : prev,
+        );
+        setAutoHealedShortHash(payload.anchor.shortHash);
+      } catch {
+        // Keep legacy/missing banner visible if self-heal fails
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status, effectiveTargetBranch, apiBaseUrl, getAuthHeaders]);
 
   async function runDiffComparison(options: {
     preserveBanners?: boolean;
@@ -674,11 +796,15 @@ export function GitHubSyncPanel({
             if (!anchorRes.ok || !anchorPayload?.ok || !anchorPayload.anchor) {
               return;
             }
+            if (status?.repoFullName) {
+              writeCachedAnchor(status.repoFullName, payload.baseBranch, anchorPayload.anchor);
+            }
             setStatus((prev) =>
               prev
                 ? {
                     ...prev,
                     localVersion: anchorPayload.anchor,
+                    anchorSource: 'file',
                     lastPrStatus: null,
                   }
                 : prev,
@@ -1290,6 +1416,10 @@ export function GitHubSyncPanel({
         setSubmitError(payload?.error ?? `Falha ao adotar âncora (HTTP ${res.status}).`);
         return;
       }
+      if (payload.anchor && status.repoFullName) {
+        writeCachedAnchor(status.repoFullName, effectiveTargetBranch, payload.anchor);
+      }
+      setAutoHealedShortHash(null);
       setConfirmingAdopt(false);
       const hadDiff = Boolean(diff);
       setDiff(null);
@@ -1862,6 +1992,76 @@ export function GitHubSyncPanel({
         </div>
       ) : null}
 
+      {/* Auto-healed anchor notice */}
+      {status && status.anchorSource === 'file' && autoHealedShortHash ? (
+        <div className="flex items-start gap-2 rounded-lg border border-[var(--gs-ok,#34d399)]/35 bg-[var(--gs-ok-bg,rgba(16,185,129,0.14))] px-3.5 py-2.5 text-xs">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-ok,#34d399)]" />
+          <div>
+            <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+              Âncora local (.github-sync-anchor.json) restaurada automaticamente
+            </p>
+            <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+              O arquivo estava ausente após reinício ou snapshot, mas nenhum commit novo entrou no GitHub. A âncora foi recriada em{' '}
+              <span className="font-mono text-[var(--gs-text,#f1f3f9)]">{autoHealedShortHash}</span>{' '}
+              com base na última sincronização verificada.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Legacy VERSION.json fallback banner */}
+      {status &&
+      status.connectionOk &&
+      status.environment === 'development' &&
+      status.anchorSource === 'legacy' &&
+      status.remoteHead &&
+      status.localVersion ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--gs-warn,#fbbf24)]/40 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-3.5 py-2.5 text-xs">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gs-warn,#fbbf24)]" />
+            <div>
+              <p className="font-medium text-[var(--gs-text,#f1f3f9)]">
+                Âncora 3-way (.github-sync-anchor.json) ausente — usando VERSION.json legado (
+                <span className="font-mono">{status.localVersion.shortHash}</span>)
+              </p>
+              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                {alignmentState === 'behind'
+                  ? 'Como o VERSION.json está atrás do HEAD remoto, isso pode gerar falsos conflitos contra commits já mergeados. Se o workspace já estiver alinhado ao remoto, recrie a âncora no commit atual.'
+                  : 'Recrie o arquivo dedicado .github-sync-anchor.json para evitar conflitos quando novos commits entrarem no GitHub.'}
+              </p>
+            </div>
+          </div>
+          {!confirmingAdopt ? (
+            <button
+              type="button"
+              onClick={() => setConfirmingAdopt(true)}
+              className="shrink-0 whitespace-nowrap rounded-md border border-[var(--gs-warn,#fbbf24)]/40 bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+            >
+              Adotar âncora atual
+            </button>
+          ) : (
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={adoptingAnchor}
+                onClick={() => setConfirmingAdopt(false)}
+                className="rounded border border-[var(--gs-border,#1f2430)] bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={adoptingAnchor}
+                onClick={() => void handleAdoptAnchor()}
+                className="rounded bg-[var(--gs-accent,#d4a24c)] px-2.5 py-1 text-xs font-medium text-[var(--gs-on-accent,#1c1302)] disabled:opacity-50"
+              >
+                {adoptingAnchor ? 'Salvando...' : 'Confirmar âncora'}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+
       {/* Merged PR anchor reminder */}
       {status?.lastPrStatus?.state === 'merged' && status.environment === 'development' ? (
         (() => {
@@ -2216,7 +2416,10 @@ export function GitHubSyncPanel({
               {/* Contextual warnings */}
               {diff.anchorWarning ? (
                 <div className="rounded-lg border border-[var(--gs-warn,#fbbf24)]/35 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] px-3.5 py-2 text-xs text-[var(--gs-text,#f1f3f9)]">
-                  {diff.anchorWarning} Seleção inicial conservadora: exclusões (no envio) e sobrescritas (no pull) não são marcadas automaticamente.
+                  {diff.anchorWarning}
+                  {diff.diffMode === '2-way'
+                    ? ' Seleção inicial conservadora: exclusões (no envio) e sobrescritas (no pull) não são marcadas automaticamente.'
+                    : null}
                 </div>
               ) : null}
 

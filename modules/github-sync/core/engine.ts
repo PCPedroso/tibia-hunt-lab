@@ -3,6 +3,7 @@ import path from 'node:path';
 import type {
   AdoptAnchorRequest,
   AdoptAnchorResponse,
+  AnchorSource,
   BackupsListResponse,
   CommitSummary,
   ConflictReason,
@@ -40,7 +41,7 @@ import type {
 import { SyncHttpError } from '../types';
 import {
   buildAnchorFromCommit,
-  readLocalVersionAnchor,
+  readLocalVersionAnchorWithSource,
   readRawAnchorFile,
   writeLocalVersionAnchor,
 } from './anchor';
@@ -239,6 +240,7 @@ function resolveSideOp(baseSha: string | undefined, sideSha: string | undefined)
 interface BaseAnchorResolution {
   diffMode: '3-way' | '2-way';
   anchor: LocalVersionAnchor | null;
+  anchorSource: AnchorSource;
   anchorCommitSha: string | null;
   anchorTreeSha: string | null;
   anchorWarning: string | null;
@@ -257,12 +259,16 @@ async function resolveBaseAnchor(params: {
   fetchImpl: typeof fetch;
 }): Promise<BaseAnchorResolution> {
   const anchorFileName = params.projectConfig?.anchorFileName ?? DEFAULT_ANCHOR_FILE_NAME;
-  const anchor = await readLocalVersionAnchor(params.rootDir, anchorFileName);
+  const { anchor, source: anchorSource } = await readLocalVersionAnchorWithSource(
+    params.rootDir,
+    anchorFileName,
+  );
 
   if (!anchor) {
     return {
       diffMode: '2-way',
       anchor: null,
+      anchorSource,
       anchorCommitSha: null,
       anchorTreeSha: null,
       anchorWarning:
@@ -279,6 +285,7 @@ async function resolveBaseAnchor(params: {
     return {
       diffMode: '2-way',
       anchor,
+      anchorSource,
       anchorCommitSha: null,
       anchorTreeSha: null,
       anchorWarning: `A âncora local aponta para outro repositório (${anchor.repository}). Comparando em modo 2-way.`,
@@ -291,6 +298,7 @@ async function resolveBaseAnchor(params: {
     return {
       diffMode: '2-way',
       anchor,
+      anchorSource,
       anchorCommitSha: null,
       anchorTreeSha: null,
       anchorWarning: `A âncora local pertence à branch "${anchor.branch}", diferente de "${params.targetBranch}". Comparando em modo 2-way.`,
@@ -325,6 +333,7 @@ async function resolveBaseAnchor(params: {
       return {
         diffMode: '2-way',
         anchor,
+        anchorSource,
         anchorCommitSha: anchor.commitHash,
         anchorTreeSha: null,
         anchorWarning: `Não foi possível carregar o commit base ${anchor.shortHash} no GitHub (pode ter sido reescrito). Comparando em modo 2-way.`,
@@ -355,12 +364,19 @@ async function resolveBaseAnchor(params: {
         : `Base mista ativa: ${overrideCount} arquivo(s) foram atualizados em pulls parciais e usam base individual até a próxima sincronização completa.`;
   }
 
+  const legacyBehindWarning =
+    anchorSource === 'legacy' &&
+    anchor.commitHash.toLowerCase() !== params.remoteHeadSha.toLowerCase()
+      ? `Âncora .github-sync-anchor.json ausente: usando arquivo legado VERSION.json (${anchor.shortHash}) como base, o que pode gerar falsos conflitos contra commits mais recentes.`
+      : null;
+
   return {
     diffMode: '3-way',
     anchor,
+    anchorSource,
     anchorCommitSha: anchor.commitHash,
     anchorTreeSha,
-    anchorWarning: null,
+    anchorWarning: legacyBehindWarning,
     baseBlobs,
     mixedBaseWarning,
   };
@@ -997,8 +1013,8 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
       const rootDir = options.rootDir ?? process.cwd();
       const fetchImpl = options.fetchImpl ?? fetch;
       const config = getGitHubSyncRuntimeConfig(options.env);
-      const [localVersion, backups] = await Promise.all([
-        readLocalVersionAnchor(rootDir, anchorFileName),
+      const [{ anchor: localVersion, source: anchorSource }, backups] = await Promise.all([
+        readLocalVersionAnchorWithSource(rootDir, anchorFileName),
         listBackupSnapshots(rootDir, backupDirName),
       ]);
       const ignoredRulesSummary = buildIgnoredRulesSummary(projectConfig);
@@ -1016,6 +1032,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           connectionError: config.configError,
           remoteHead: null,
           localVersion,
+          anchorSource,
           openPullRequests: [],
           ignoredRulesSummary,
           configError: config.configError,
@@ -1095,6 +1112,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         connectionError,
         remoteHead,
         localVersion,
+        anchorSource,
         openPullRequests,
         ignoredRulesSummary,
         configError: null,
@@ -1221,6 +1239,7 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
         suggestion,
         diffMode: diff.anchorInfo.diffMode,
         anchorCommitSha: diff.anchorInfo.anchorCommitSha,
+        anchorSource: diff.anchorInfo.anchorSource,
         anchorWarning: diff.anchorInfo.anchorWarning,
         entries: diff.entries,
         counts3Way: diff.counts3Way,
