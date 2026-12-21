@@ -58,6 +58,13 @@ import {
   writeFileAtomic,
 } from './backups';
 import {
+  adviseConflictResolution,
+  detectRemoteRegression,
+  formatCommitShortLabel,
+  isTestFilePath,
+  type LocalAncestorMatch,
+} from './conflictAdvisor';
+import {
   applyJsonPreserveKeysOnPull,
   buildUnifiedDiff,
   DEFAULT_MAX_MERGE_BYTES,
@@ -81,6 +88,7 @@ import {
   fetchOpenPrFileOverlaps,
   fetchOpenPullRequests,
   fetchPullRequestByNumber,
+  fetchRecentBranchCommits,
   fetchRecursiveTree,
   getGitHubSyncRuntimeConfig,
   GITHUB_SYNC_BLOB_CONCURRENCY,
@@ -642,6 +650,9 @@ async function computeInternalDiff(params: {
     }
   }
 
+  // Cache fetched text content for divergent files so conflict advisor reuses it without extra API calls
+  const divergentTextCache = new Map<string, { localText: string; remoteText: string }>();
+
   // Pre-classify up to MAX_DIVERGENT_PRECLASSIFY divergent 3-way modified files
   if (divergentCandidates.length > 0) {
     const slice = divergentCandidates.slice(0, MAX_DIVERGENT_PRECLASSIFY);
@@ -678,6 +689,7 @@ async function computeInternalDiff(params: {
         const localText = localBuf.toString('utf8');
         const remoteText = remoteBuf.toString('utf8');
         const baseText = baseBuf.toString('utf8');
+        divergentTextCache.set(entry.path, { localText, remoteText });
 
         const rule = findMatchingPolicyRule(entry.path, projectConfig);
         if (rule?.action === 'json-preserve-keys' && rule.json) {
@@ -795,6 +807,127 @@ async function computeInternalDiff(params: {
         // Skip EOL inspection gracefully if remote blob is unavailable
       }
     });
+  }
+
+  // Deterministic conflict recommendations & remote test-regression checks
+  if (anchorInfo.diffMode === '3-way' && params.preclassifyDivergent !== false) {
+    const conflictEntries = entries.filter((e) => e.relation === 'conflict');
+    const testRegressionCandidates = entries.filter(
+      (e) =>
+        isTestFilePath(e.path) &&
+        e.localSha1 &&
+        e.remoteSha1 &&
+        e.localSha1 !== e.remoteSha1 &&
+        (e.relation === 'auto-mergeable' || e.relation === 'remote-only') &&
+        e.sizeBytes <= maxMergeBytes,
+    );
+
+    const ancestorTrees: Array<{ match: LocalAncestorMatch; blobs: Map<string, RemoteBlobInfo> }> =
+      [];
+    if (conflictEntries.length > 0) {
+      try {
+        const recentCommits = await fetchRecentBranchCommits(config, targetBranch, 4, fetchImpl);
+        const preceding = recentCommits
+          .filter((c) => c.sha.toLowerCase() !== headInfo.commit.sha.toLowerCase())
+          .slice(0, 2);
+        for (const commit of preceding) {
+          try {
+            const treeItems = await fetchRecursiveTree(config, commit.treeSha, fetchImpl);
+            ancestorTrees.push({
+              match: {
+                sha: commit.sha,
+                shortSha: commit.shortSha,
+                label: formatCommitShortLabel(commit.message, commit.shortSha),
+              },
+              blobs: indexTreeBlobs(treeItems, rootDir, projectConfig).blobs,
+            });
+          } catch {
+            // Skip unavailable ancestor tree gracefully
+          }
+        }
+      } catch {
+        // Gracefully fall back to pure heuristic recommendations if history API fails
+      }
+    }
+
+    for (const entry of conflictEntries) {
+      let cachedTexts = divergentTextCache.get(entry.path);
+      if (
+        !cachedTexts &&
+        isTestFilePath(entry.path) &&
+        entry.localSha1 &&
+        entry.remoteSha1 &&
+        entry.sizeBytes <= maxMergeBytes
+      ) {
+        try {
+          const [localBuf, remoteBuf] = await Promise.all([
+            fs.readFile(path.resolve(rootDir, entry.path)),
+            fetchBlobBuffer(config, entry.remoteSha1, entry.path, fetchImpl, maxMergeBytes),
+          ]);
+          if (!isProbablyBinaryBuffer(localBuf) && !isProbablyBinaryBuffer(remoteBuf)) {
+            cachedTexts = {
+              localText: localBuf.toString('utf8'),
+              remoteText: remoteBuf.toString('utf8'),
+            };
+          }
+        } catch {
+          // Proceed without text bodies
+        }
+      }
+
+      let localMatchesAncestor: LocalAncestorMatch | null = null;
+      if (entry.localSha1) {
+        for (const anc of ancestorTrees) {
+          const ancBlob = anc.blobs.get(entry.path);
+          if (ancBlob && ancBlob.sha.toLowerCase() === entry.localSha1.toLowerCase()) {
+            localMatchesAncestor = anc.match;
+            break;
+          }
+        }
+      }
+
+      entry.recommendedResolution = adviseConflictResolution({
+        entry,
+        localText: cachedTexts?.localText,
+        remoteText: cachedTexts?.remoteText,
+        localMatchesAncestor,
+      });
+    }
+
+    if (testRegressionCandidates.length > 0) {
+      await runWithConcurrency(testRegressionCandidates.slice(0, 12), 4, async (entry) => {
+        if (!entry.remoteSha1) return;
+        let cachedTexts = divergentTextCache.get(entry.path);
+        if (!cachedTexts) {
+          try {
+            const [localBuf, remoteBuf] = await Promise.all([
+              fs.readFile(path.resolve(rootDir, entry.path)),
+              fetchBlobBuffer(config, entry.remoteSha1, entry.path, fetchImpl, maxMergeBytes),
+            ]);
+            if (isProbablyBinaryBuffer(localBuf) || isProbablyBinaryBuffer(remoteBuf)) return;
+            cachedTexts = {
+              localText: localBuf.toString('utf8'),
+              remoteText: remoteBuf.toString('utf8'),
+            };
+          } catch {
+            return;
+          }
+        }
+        const regression = detectRemoteRegression({
+          path: entry.path,
+          localText: cachedTexts.localText,
+          remoteText: cachedTexts.remoteText,
+        });
+        if (regression?.regressed) {
+          entry.regressionWarning = regression.reason;
+          entry.recommendedResolution = {
+            resolution: 'keep-local',
+            reason: regression.reason,
+            confidence: 'high',
+          };
+        }
+      });
+    }
   }
 
   entries.sort((a, b) => a.path.localeCompare(b.path));

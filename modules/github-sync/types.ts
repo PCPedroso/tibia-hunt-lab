@@ -113,6 +113,12 @@ export interface RemoteFileAuthor {
   htmlUrl?: string;
 }
 
+export interface RecommendedConflictResolution {
+  resolution: ConflictResolution;
+  reason: string;
+  confidence: 'high' | 'medium' | 'low';
+}
+
 export interface DiffEntry {
   path: string;
   status: DiffFileStatus;
@@ -131,6 +137,8 @@ export interface DiffEntry {
   prOverlaps?: PrFileOverlap[];
   lock?: FileLockEntry;
   remoteAuthor?: RemoteFileAuthor;
+  recommendedResolution?: RecommendedConflictResolution;
+  regressionWarning?: string;
 }
 
 export interface CommitSummary {

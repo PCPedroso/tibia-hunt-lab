@@ -138,6 +138,9 @@ describe('lib/equipment catalog & parser', () => {
     const falconCirclet = getEquipmentItem('helmet', 'falcon_circlet');
     expect(isEquipmentSpritePending(falconCirclet)).toBe(false);
     expect(resolveEquipmentSpriteSrc(falconCirclet, 'helmet')).toBe(
+      falconCirclet?.originalSpriteUrl,
+    );
+    expect(resolveEquipmentSpriteSrc(falconCirclet, 'helmet', 'custom')).toBe(
       '/equipment/helmets/falcon_circlet.png',
     );
   });
