@@ -1934,4 +1934,153 @@ describe('GitHubSyncTab', () => {
       }),
     ).toHaveValue('keep-local');
   });
+
+  it('warns when a pulled file is reverted on disk after pull and notes partial-pull anchor state', async () => {
+    const user = userEvent.setup();
+    const EXPECTED_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const REVERTED_SHA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    let diffCalls = 0;
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/github-sync/status') {
+        return new Response(JSON.stringify(makeStatus()), { status: 200 });
+      }
+      if (url === '/api/github-sync/diff') {
+        diffCalls += 1;
+        if (diffCalls === 1) {
+          return new Response(
+            JSON.stringify(
+              makeDiff3Way({
+                added: [],
+                modified: [
+                  {
+                    path: 'components/Example.tsx',
+                    status: 'modified',
+                    sizeBytes: 120,
+                    relation: 'remote-only',
+                    localOp: 'unchanged',
+                    remoteOp: 'modified',
+                    localSha1: REVERTED_SHA,
+                    remoteSha1: EXPECTED_SHA,
+                    baseSha1: REVERTED_SHA,
+                  },
+                ],
+                deleted: [],
+                entries: [
+                  {
+                    path: 'components/Example.tsx',
+                    status: 'modified',
+                    sizeBytes: 120,
+                    relation: 'remote-only',
+                    localOp: 'unchanged',
+                    remoteOp: 'modified',
+                    localSha1: REVERTED_SHA,
+                    remoteSha1: EXPECTED_SHA,
+                    baseSha1: REVERTED_SHA,
+                  },
+                ],
+                counts3Way: {
+                  localOnly: 0,
+                  remoteOnly: 1,
+                  autoMergeable: 0,
+                  conflict: 0,
+                  unknown2Way: 0,
+                  policySpecial: 0,
+                },
+              }),
+            ),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify(
+            makeDiff3Way({
+              added: [],
+              modified: [
+                {
+                  path: 'components/Example.tsx',
+                  status: 'modified',
+                  sizeBytes: 120,
+                  relation: 'remote-only',
+                  localOp: 'unchanged',
+                  remoteOp: 'modified',
+                  localSha1: REVERTED_SHA,
+                  remoteSha1: EXPECTED_SHA,
+                  baseSha1: REVERTED_SHA,
+                },
+              ],
+              deleted: [],
+              entries: [
+                {
+                  path: 'components/Example.tsx',
+                  status: 'modified',
+                  sizeBytes: 120,
+                  relation: 'remote-only',
+                  localOp: 'unchanged',
+                  remoteOp: 'modified',
+                  localSha1: REVERTED_SHA,
+                  remoteSha1: EXPECTED_SHA,
+                  baseSha1: REVERTED_SHA,
+                },
+              ],
+              counts3Way: {
+                localOnly: 0,
+                remoteOnly: 1,
+                autoMergeable: 0,
+                conflict: 0,
+                unknown2Way: 0,
+                policySpecial: 0,
+              },
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/pull' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            branch: 'main',
+            commitSha: HEAD_SHA,
+            shortCommitSha: '1111111',
+            counts: { created: 0, updated: 1, deleted: 0, merged: 0, skipped: 0 },
+            appliedPaths: ['components/Example.tsx'],
+            mergedPaths: [],
+            skippedConflicts: [],
+            backupId: 'bkp-1',
+            requiresInstall: false,
+            requiresRestart: true,
+            hasFirebaseRulesChanges: false,
+            anchorState: 'partial',
+            integrityCheck: {
+              checkedAtIso: '2026-12-19T22:00:00Z',
+              expectedCount: 1,
+              verifiedCount: 1,
+              revertedPaths: [],
+              expectedShaByPath: { 'components/Example.tsx': EXPECTED_SHA },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<GitHubSyncTab currentUser={makeUser()} />);
+    await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
+    await user.click(await screen.findByRole('button', { name: /Baixar do GitHub/i }));
+    await user.click(
+      await screen.findByLabelText(/Confirmo que revisei os 1 arquivo\(s\) selecionados/i),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /Baixar para o Workspace \(1 arquivo\(s\)\)/i }),
+    );
+
+    expect(
+      await screen.findByText(/Reversão detectada após o pull \(1 arquivo\(s\)\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Âncora parcial ativa/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('components/Example.tsx');
+  });
 });
