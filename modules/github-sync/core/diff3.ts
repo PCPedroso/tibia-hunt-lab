@@ -243,6 +243,54 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
+/**
+ * Returns true when `supersetSlice` strictly incorporates every line of `subsetSlice`
+ * in order (insertions only) without reintroducing any base line index deleted by `subsetSlice`.
+ * Used to avoid false conflicts when a stale base anchor overlaps edits already present locally.
+ */
+function strictlyIncorporatesSlice(
+  baseSlice: string[],
+  subsetSlice: string[],
+  supersetSlice: string[],
+): boolean {
+  const subsetToSuperset = computeLineEdits(subsetSlice, supersetSlice);
+  if (!subsetToSuperset) return false;
+  if (subsetToSuperset.some((edit) => edit.type === 'delete')) return false;
+
+  if (baseSlice.length > 0) {
+    const baseToSubset = computeLineEdits(baseSlice, subsetSlice);
+    const baseToSuperset = computeLineEdits(baseSlice, supersetSlice);
+    if (!baseToSubset || !baseToSuperset) return false;
+
+    const deletedBySubset = new Set<number>();
+    let idx = 0;
+    for (const edit of baseToSubset) {
+      if (edit.type === 'equal') {
+        idx += 1;
+      } else if (edit.type === 'delete') {
+        if (baseSlice[idx].trim() !== '') {
+          deletedBySubset.add(idx);
+        }
+        idx += 1;
+      }
+    }
+
+    if (deletedBySubset.size > 0) {
+      idx = 0;
+      for (const edit of baseToSuperset) {
+        if (edit.type === 'equal') {
+          if (deletedBySubset.has(idx)) return false;
+          idx += 1;
+        } else if (edit.type === 'delete') {
+          idx += 1;
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
 export interface ThreeWayMergeResult {
   ok: boolean;
   tooComplex?: boolean;
@@ -383,10 +431,17 @@ export function mergeThreeWayText(
 
     const localSlice = applyCluster(clusterL);
     const remoteSlice = applyCluster(clusterR);
+    const baseSlice = base.lines.slice(clusterStart, clusterEnd);
 
     if (arraysEqual(localSlice, remoteSlice)) {
       out.push(...localSlice);
       localHunks += clusterL.length;
+    } else if (strictlyIncorporatesSlice(baseSlice, remoteSlice, localSlice)) {
+      out.push(...localSlice);
+      localHunks += clusterL.length;
+    } else if (strictlyIncorporatesSlice(baseSlice, localSlice, remoteSlice)) {
+      out.push(...remoteSlice);
+      remoteHunks += clusterR.length;
     } else {
       conflictCount += 1;
       out.push(`<<<<<<< ${localLabel}`);
