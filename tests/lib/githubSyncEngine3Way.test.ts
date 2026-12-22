@@ -92,6 +92,69 @@ describe('diff3, unified diff, and JSON preservation policies', () => {
     expect(crlf.mergedText).toBe('a1\r\nb\r\nc1\r\n');
   });
 
+  it('resolves stale-anchor superset edits cleanly without false conflicts while keeping real deletion conflicts', () => {
+    const base = [
+      'import a from "a";',
+      '',
+      'const oldOne = 1;',
+      '',
+      'const oldTwo = 2;',
+      '',
+      'export const meta = {};',
+      '<head>',
+      '</head>',
+      '',
+    ].join('\n');
+    const remote = [
+      'import a from "a";',
+      '',
+      'const FONT = "inter";',
+      '',
+      'export const meta = {};',
+      '<head>',
+      '  <link rel="stylesheet" href={FONT} />',
+      '</head>',
+      '',
+    ].join('\n');
+    const local = [
+      'import a from "a";',
+      '',
+      'const FONT = "inter";',
+      '',
+      'const SITE_URL = "https://example.com";',
+      '',
+      'const STRUCTURED = { ok: true };',
+      '',
+      'export const meta = {};',
+      '<head>',
+      '  <link rel="stylesheet" href={FONT} />',
+      '  <script type="application/ld+json">{JSON.stringify(STRUCTURED)}</script>',
+      '</head>',
+      '',
+    ].join('\n');
+
+    // Local strictly incorporates remote (with adjacent additions & blank lines)
+    const localSuperset = mergeThreeWayText(base, local, remote);
+    expect(localSuperset.ok).toBe(true);
+    expect(localSuperset.conflictCount).toBe(0);
+    expect(localSuperset.mergedText).toBe(local);
+
+    // Symmetric: remote strictly incorporates local additions
+    const remoteSuperset = mergeThreeWayText(base, remote, local);
+    expect(remoteSuperset.ok).toBe(true);
+    expect(remoteSuperset.conflictCount).toBe(0);
+    expect(remoteSuperset.mergedText).toBe(local);
+
+    // Safety: keeping a non-blank base line deleted by remote must still conflict
+    const realConflict = mergeThreeWayText(
+      'a\nfoo\nb\n',
+      'a\nfoo\nbar\nb\n',
+      'a\nb\n',
+    );
+    expect(realConflict.ok).toBe(false);
+    expect(realConflict.conflictCount).toBe(1);
+  });
+
   it('detects binary buffers and builds unified diff hunks with dual line numbers', () => {
     expect(isProbablyBinaryBuffer(Buffer.from('hello world\n', 'utf8'))).toBe(false);
     expect(isProbablyBinaryBuffer(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]))).toBe(true);

@@ -725,13 +725,19 @@ async function computeInternalDiff(params: {
           entry.relation = 'conflict';
           entry.conflictReason = 'too-large';
         } else if (merged.ok) {
-          entry.relation = 'auto-mergeable';
+          const alreadyIncorporatedLocally =
+            merged.mergedText.replace(/\r\n/g, '\n') === localText.replace(/\r\n/g, '\n');
+          entry.relation = alreadyIncorporatedLocally ? 'local-only' : 'auto-mergeable';
           delete entry.conflictReason;
-          entry.autoMergeSummary = {
-            localHunks: merged.localHunks,
-            remoteHunks: merged.remoteHunks,
-            conflictCount: 0,
-          };
+          if (!alreadyIncorporatedLocally) {
+            entry.autoMergeSummary = {
+              localHunks: merged.localHunks,
+              remoteHunks: merged.remoteHunks,
+              conflictCount: 0,
+            };
+          } else {
+            delete entry.autoMergeSummary;
+          }
         } else {
           entry.relation = 'conflict';
           entry.conflictReason = 'overlapping-lines';
@@ -1604,7 +1610,9 @@ export function createSyncEngine(projectConfig: SyncProjectConfig = {}): SyncEng
           views['merged-vs-local'] = buildUnifiedDiff(localText, merged.mergedText);
           views['merged-vs-remote'] = buildUnifiedDiff(remoteText, merged.mergedText);
           if (merged.ok) {
-            relation = 'auto-mergeable';
+            const alreadyIncorporatedLocally =
+              merged.mergedText.replace(/\r\n/g, '\n') === localText.replace(/\r\n/g, '\n');
+            relation = alreadyIncorporatedLocally ? 'local-only' : 'auto-mergeable';
             conflictReason = undefined;
           }
         } else {
