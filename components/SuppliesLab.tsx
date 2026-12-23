@@ -21,6 +21,7 @@ import {
   formatUnitCost,
 } from '@/lib/potions';
 import { PotionVialThumb } from '@/components/PotionVialThumb';
+import { ImbuementsEconomyPanel } from '@/components/ImbuementsEconomyPanel';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { useI18n } from '@/lib/i18n/context';
@@ -57,6 +58,7 @@ interface SuppliesLabProps {
   onOpenPlans: () => void;
 }
 
+type SuppliesMainTab = 'imbuements' | 'potions';
 type SuppliesSubTab = 'calc' | 'table' | 'cap';
 type PriceSource = 'npc' | 'market';
 type CapSimMode = 'by-cap' | 'by-target';
@@ -77,6 +79,7 @@ export function SuppliesLab({
 }: SuppliesLabProps) {
   const { locale, dict, formatMsg } = useI18n();
   const { settings: userSettings } = useUserSettings();
+  const [mainTab, setMainTab] = useState<SuppliesMainTab>('imbuements');
   const [subTab, setSubTab] = useState<SuppliesSubTab>('calc');
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
 
@@ -357,20 +360,69 @@ export function SuppliesLab({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNewPotionModal}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity duration-100 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>{dict.supplies.newPotionCta}</span>
-        </button>
+        {mainTab === 'potions' && (
+          <button
+            type="button"
+            onClick={onOpenNewPotionModal}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity duration-100 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>{dict.supplies.newPotionCta}</span>
+          </button>
+        )}
       </div>
 
-      {/* 3 Fixed Highlight KPIs */}
-      <section aria-label={dict.supplies.ariaKpis}>
-        {/* Mobile compact 3-col KPI strip */}
-        <div className="grid grid-cols-3 gap-1.5 md:hidden">
+      {/* Level-1 Primary Tool Tabs (Imbuements vs Poções) */}
+      <div
+        role="tablist"
+        aria-label={dict.supplies.pageTitle}
+        className="grid grid-cols-2 md:inline-flex md:self-start gap-1 p-1 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)]"
+      >
+        {(
+          [
+            {
+              id: 'imbuements',
+              desktop: dict.supplies.tabImbuementsDesktop,
+              mobile: dict.supplies.tabImbuementsMobile,
+            },
+            {
+              id: 'potions',
+              desktop: dict.supplies.tabPotions,
+              mobile: dict.supplies.tabPotions,
+            },
+          ] as const
+        ).map((t) => {
+          const selected = mainTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setMainTab(t.id)}
+              className={`min-h-[44px] md:min-h-[40px] px-3 md:px-6 py-1.5 rounded text-xs md:text-sm font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap truncate ${
+                selected
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                  : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+              }`}
+            >
+              <span className="md:hidden">{t.mobile}</span>
+              <span className="hidden md:inline">{t.desktop}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* PRIMARY VIEW 1: Imbuements (Gold vs Gold Token) */}
+      {mainTab === 'imbuements' && <ImbuementsEconomyPanel />}
+
+      {/* PRIMARY VIEW 2: Poções */}
+      {mainTab === 'potions' && (
+        <div className="flex flex-col gap-4 md:gap-6">
+          {/* 3 Fixed Highlight KPIs */}
+          <section aria-label={dict.supplies.ariaKpis}>
+            {/* Mobile compact 3-col KPI strip */}
+            <div className="grid grid-cols-3 gap-1.5 md:hidden">
           <div className="p-2.5 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)]">
             <span className="block text-[11px] font-medium text-[var(--thl-text-muted)]">
               {dict.supplies.kpiBestManaMobile}
@@ -508,12 +560,12 @@ export function SuppliesLab({
         onOpenPlans={onOpenPlans}
       />
 
-      {/* Clean Sub-Tabs (Progressive Disclosure) */}
-      <div className="flex flex-col gap-4">
+      {/* Level-2 Clean Underline Sub-Tabs inside Poções */}
+      <div className="flex flex-col gap-4 md:gap-6">
         <div
           role="tablist"
           aria-label={dict.supplies.ariaSubTabs}
-          className="grid grid-cols-3 md:inline-flex md:self-start gap-1 p-1 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)]"
+          className="border-b border-[var(--thl-border)] flex flex-wrap items-center gap-4 md:gap-7"
         >
           {(
             [
@@ -542,10 +594,10 @@ export function SuppliesLab({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setSubTab(t.id)}
-                className={`min-h-[44px] md:min-h-[40px] px-2 md:px-4 py-1.5 rounded text-xs md:text-sm font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap truncate ${
+                className={`min-h-[44px] pb-2.5 border-b-2 text-xs md:text-sm font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap ${
                   selected
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                    ? 'border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'border-transparent text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
                 }`}
               >
                 <span className="md:hidden">{t.mobile}</span>
@@ -1295,6 +1347,8 @@ export function SuppliesLab({
           </section>
         )}
       </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -168,6 +168,9 @@ export interface TranslationDictionary {
     tabTableMobile: string;
     tabCapDesktop: string;
     tabCapMobile: string;
+    tabImbuementsDesktop: string;
+    tabImbuementsMobile: string;
+    tabPotions: string;
     batchCalcTitle: string;
     potionLabel: string;
     qtyLabel: string;
