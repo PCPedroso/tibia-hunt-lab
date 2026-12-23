@@ -1,8 +1,18 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BarChart3, Check, Layers, TrendingUp, X } from 'lucide-react';
+import {
+  BarChart3,
+  Check,
+  ChevronUp,
+  Layers,
+  Plus,
+  Search,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
+import type { LocaleId } from '@/lib/i18n/types';
 import { formatGpCompact, formatNumber, type PotionItem } from '@/lib/potions';
 import {
   formatDurationExact,
@@ -17,6 +27,8 @@ import { VOCATION_META, type CharacterCombatStats } from '@/lib/spells';
 
 type ChartViewFocus = 'all' | 'economy' | 'supplies' | 'efficiency';
 type SupplyScaleMode = 'gp' | 'pct';
+
+const MAX_COMPARE_SELECTED = 6;
 
 const SERIES_COLORS = [
   { bg: 'bg-amber-400', text: 'text-amber-400', dot: 'bg-amber-400' },
@@ -57,6 +69,21 @@ function getReportScopeKey(report: RealHuntReport): string {
   return `voc:${report.vocation}`;
 }
 
+function getReportSpotLabel(report: RealHuntReport): string | null {
+  const sorted = [...report.killedMonsters].sort((a, b) => b.count - a.count);
+  const top = sorted[0]?.name?.trim();
+  if (top) return top;
+  const fallback = report.title.split('·')[0]?.trim();
+  if (fallback && !/^\d{2}\/\d{2}\/\d{2,4}$/.test(fallback)) {
+    return fallback;
+  }
+  return null;
+}
+
+function formatCompactMetricHour(value: number, locale: LocaleId): string {
+  return `${formatGpCompact(value, locale)}/h`;
+}
+
 function formatSignedDeltaPct(
   value: number,
   baselineValue: number,
@@ -87,6 +114,9 @@ export function ReportsChartComparisonPanel({
   const [viewFocus, setViewFocus] = useState<ChartViewFocus>('all');
   const [supplyScale, setSupplyScale] = useState<SupplyScaleMode>('gp');
   const [hoveredReportId, setHoveredReportId] = useState<string | null>(null);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [spotFilter, setSpotFilter] = useState<string>('all');
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const rawSelectedReports = useMemo(
@@ -140,6 +170,43 @@ export function ReportsChartComparisonPanel({
     [comparison.series, comparison.highlights.baselineReportId],
   );
 
+  const isAtSelectionLimit = selectedReports.length >= MAX_COMPARE_SELECTED;
+
+  const activeScopeBadge = useMemo(() => {
+    const sample = selectedReports[0] ?? compatibleReports[0] ?? reports[0] ?? null;
+    if (!sample) return null;
+    const voc = sample.vocation ? VOCATION_META[sample.vocation].short : 'Hunt';
+    return sample.characterName ? `${voc} · ${sample.characterName}` : voc;
+  }, [selectedReports, compatibleReports, reports]);
+
+  const spotChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const rep of reports) {
+      const spot = getReportSpotLabel(rep);
+      if (!spot) continue;
+      counts.set(spot, (counts.get(spot) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 8)
+      .map(([name, count]) => ({ name, count }));
+  }, [reports]);
+
+  const filteredPickerReports = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return reports.filter((rep) => {
+      const spot = getReportSpotLabel(rep);
+      if (spotFilter !== 'all' && spot !== spotFilter) {
+        return false;
+      }
+      if (!q) return true;
+      if (rep.title.toLowerCase().includes(q)) return true;
+      if (spot && spot.toLowerCase().includes(q)) return true;
+      if (rep.sessionStart && rep.sessionStart.toLowerCase().includes(q)) return true;
+      return rep.killedMonsters.some((m) => m.name.toLowerCase().includes(q));
+    });
+  }, [reports, searchQuery, spotFilter]);
+
   const toggleReportSelection = (reportId: string) => {
     const target = reports.find((r) => r.id === reportId);
     if (!target) return;
@@ -149,6 +216,9 @@ export function ReportsChartComparisonPanel({
       if (baselineId === reportId && next[0]) {
         onChangeBaselineId(next[0]);
       }
+      return;
+    }
+    if (selectedReports.length >= MAX_COMPARE_SELECTED) {
       return;
     }
     const targetScope = getReportScopeKey(target);
@@ -162,9 +232,9 @@ export function ReportsChartComparisonPanel({
     }
   };
 
-  const applyQuickSelection = (limit: number | 'all') => {
-    const slice =
-      limit === 'all' ? compatibleReports : compatibleReports.slice(0, limit);
+  const applyQuickSelection = (limit: number) => {
+    const capped = Math.min(limit, MAX_COMPARE_SELECTED);
+    const slice = compatibleReports.slice(0, capped);
     const nextIds = slice.map((r) => r.id);
     onChangeSelectedIds(nextIds);
     // Keep oldest selected as baseline by default so "before -> after" reads intuitively
@@ -172,6 +242,11 @@ export function ReportsChartComparisonPanel({
     if (oldestInSlice) {
       onChangeBaselineId(oldestInSlice);
     }
+  };
+
+  const clearSelection = () => {
+    onChangeSelectedIds([]);
+    onChangeBaselineId('');
   };
 
   const colorForIndex = (idx: number) =>
@@ -194,165 +269,148 @@ export function ReportsChartComparisonPanel({
       aria-label={dict.reports.chartCompareTitle}
       className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 md:p-5 flex flex-col gap-5"
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[var(--thl-border)]">
+      {/* Compact Header with inline scope badge and quick actions */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-[var(--thl-border)]">
         <div className="min-w-0">
-          <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)] flex items-center gap-2">
-            <BarChart3
-              className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
-              aria-hidden="true"
-            />
-            <span>{dict.reports.chartCompareTitle}</span>
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base md:text-lg font-bold text-[var(--thl-text)] flex items-center gap-2">
+              <BarChart3
+                className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
+                aria-hidden="true"
+              />
+              <span>{dict.reports.chartCompareTitle}</span>
+            </h2>
+            {activeScopeBadge && (
+              <span className="px-2 py-0.5 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-border)] font-mono text-[11px] font-semibold text-[var(--thl-accent)] whitespace-nowrap">
+                {activeScopeBadge}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[var(--thl-text-muted)] mt-0.5 max-w-3xl">
             {dict.reports.chartCompareSubtitle}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={dict.common.close}
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer shrink-0 self-end sm:self-start"
-        >
-          <X className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Multi-Report Selector */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-[var(--thl-text)]">
-              {dict.reports.chartCompareSelectLabel}
-            </span>
-            <span className="text-[var(--thl-text-muted)]">·</span>
-            <span className="font-mono tabular-nums text-[var(--thl-accent)]">
-              {formatMsg(dict.reports.chartCompareSelectCount, {
-                count: selectedReports.length,
-              })}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {reports.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => applyQuickSelection(2)}
-                className="min-h-[32px] px-2.5 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
-              >
-                {dict.reports.chartCompareQuickLast2}
-              </button>
-            )}
-            {reports.length >= 3 && (
-              <button
-                type="button"
-                onClick={() => applyQuickSelection(3)}
-                className="min-h-[32px] px-2.5 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
-              >
-                {dict.reports.chartCompareQuickLast3}
-              </button>
-            )}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <span
+            className="font-mono text-xs tabular-nums text-[var(--thl-accent)] px-1.5 whitespace-nowrap"
+            aria-label={formatMsg(dict.reports.chartCompareSelectCount, {
+              count: selectedReports.length,
+            })}
+          >
+            {selectedReports.length} / {MAX_COMPARE_SELECTED}
+          </span>
+          {compatibleReports.length >= 2 && (
             <button
               type="button"
-              onClick={() => applyQuickSelection('all')}
-              className="min-h-[32px] px-2.5 rounded-md bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
+              onClick={() => applyQuickSelection(2)}
+              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
             >
-              {dict.reports.chartCompareQuickAll}
+              {dict.reports.chartCompareQuickLast2}
             </button>
-          </div>
+          )}
+          {compatibleReports.length >= 3 && (
+            <button
+              type="button"
+              onClick={() => applyQuickSelection(3)}
+              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
+            >
+              {dict.reports.chartCompareQuickLast3}
+            </button>
+          )}
+          {selectedReports.length > 0 && (
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] hover:border-[var(--thl-text-muted)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer whitespace-nowrap transition-colors"
+            >
+              {dict.reports.chartCompareQuickClear}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsPickerOpen((prev) => !prev)}
+            aria-expanded={isPickerOpen}
+            className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              isPickerOpen
+                ? 'bg-[var(--thl-accent)] border-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                : 'bg-[var(--thl-bg)] border-[var(--thl-accent)] text-[var(--thl-accent)] hover:bg-[var(--thl-accent)]/10'
+            }`}
+          >
+            {isPickerOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {formatMsg(dict.reports.chartComparePickerBtn, {
+                count: reports.length,
+              })}
+            </span>
+          </button>
+          <span
+            aria-hidden="true"
+            className="hidden sm:block h-5 w-px bg-[var(--thl-border)] mx-0.5"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={dict.common.close}
+            className="w-9 h-9 rounded-lg flex items-center justify-center border border-[var(--thl-border)] bg-[var(--thl-bg)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-text-muted)] cursor-pointer shrink-0 transition-colors"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {reports.map((rep) => {
-            const selectedIdx = selectedReports.findIndex((r) => r.id === rep.id);
-            const isSelected = selectedIdx !== -1;
-            const isIncompatible =
-              Boolean(activeScopeKey) &&
-              getReportScopeKey(rep) !== activeScopeKey;
+      {/* Selected Hunts Tray (compact horizontal chips — charts stay above the fold) */}
+      {selectedReports.length > 0 && (
+        <div
+          aria-label={dict.reports.chartCompareSelectLabel}
+          className="flex flex-wrap items-stretch gap-2"
+        >
+          {selectedReports.map((rep, idx) => {
             const isBaseline =
-              isSelected && comparison.highlights.baselineReportId === rep.id;
-            const color = isSelected ? colorForIndex(selectedIdx) : null;
+              comparison.highlights.baselineReportId === rep.id;
+            const color = colorForIndex(idx);
             const repMetrics = comparison.series.find(
               (s) => s.report.id === rep.id,
             )?.metrics;
-            const suppliesHour =
-              repMetrics?.suppliesPerHourReal ??
-              (rep.supplies * 3600) / Math.max(1, rep.durationSeconds);
+            const xpHour =
+              repMetrics?.xpPerHourReal ??
+              (rep.xpGain * 3600) / Math.max(1, rep.durationSeconds);
 
             return (
               <div
                 key={rep.id}
-                onMouseEnter={() => isSelected && setHoveredReportId(rep.id)}
+                onMouseEnter={() => setHoveredReportId(rep.id)}
                 onMouseLeave={() => setHoveredReportId(null)}
-                className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 transition-colors ${
-                  isSelected
+                className={`rounded-lg border px-3 py-2 flex items-center gap-2.5 transition-colors max-w-full ${
+                  isBaseline
                     ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]/70'
-                    : isIncompatible
-                      ? 'bg-[var(--thl-bg)] border-[var(--thl-border)] opacity-50'
-                      : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
+                    : 'bg-[var(--thl-bg)] border-[var(--thl-border)] hover:border-[var(--thl-text-muted)]/60'
                 }`}
               >
-                <label
-                  className={`flex items-start gap-2.5 min-w-0 flex-1 ${
-                    isIncompatible ? 'cursor-not-allowed' : 'cursor-pointer'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    disabled={isIncompatible}
-                    onChange={() => toggleReportSelection(rep.id)}
-                    className="sr-only"
-                    aria-label={rep.title}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--thl-accent)] border-[var(--thl-accent)] text-[var(--thl-on-accent)]'
-                        : 'bg-[var(--thl-card)] border-[var(--thl-border)]'
-                    }`}
-                  >
-                    {isSelected && <Check className="w-3 h-3" />}
-                  </span>
-
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      {color && (
-                        <span
-                          aria-hidden="true"
-                          className={`w-2 h-2 rounded-sm shrink-0 ${color.dot}`}
-                        />
-                      )}
-                      <span className="text-xs font-semibold text-[var(--thl-text)] truncate">
-                        {rep.title}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] block mt-0.5 truncate">
-                      {rep.vocation ? VOCATION_META[rep.vocation].short : 'Hunt'}
-                      {rep.characterName ? ` · ${rep.characterName}` : ''}
-                      {' · '}
-                      {formatDurationExact(rep.durationSeconds)}
-                      {' · '}
-                      {formatGpCompact(suppliesHour, locale)}/h
-                      {isIncompatible
-                        ? !rep.characterSlotId
-                          ? ' · Sem personagem'
-                          : ' · Outro personagem'
-                        : ''}
-                    </span>
-                  </span>
-                </label>
-
-                {isSelected && selectedReports.length >= 2 && (
+                <span
+                  aria-hidden="true"
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${color.dot}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold tabular-nums text-[var(--thl-text)] whitespace-nowrap">
+                    {rep.title}
+                  </div>
+                  <div className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
+                    {formatDurationExact(rep.durationSeconds)} · {formatCompactMetricHour(xpHour, locale)}
+                  </div>
+                </div>
+                {selectedReports.length >= 2 && (
                   <button
                     type="button"
                     onClick={() => onChangeBaselineId(rep.id)}
-                    className={`min-h-[28px] px-2 rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`min-h-[28px] px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       isBaseline
-                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                        : 'bg-[var(--thl-bg)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)]'
+                        ? 'bg-[var(--thl-accent)]/15 text-[var(--thl-accent)] border border-[var(--thl-accent)] font-semibold'
+                        : 'bg-[var(--thl-card)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)] hover:border-[var(--thl-text-muted)]'
                     }`}
                   >
                     {isBaseline
@@ -360,11 +418,263 @@ export function ReportsChartComparisonPanel({
                       : dict.reports.chartCompareSetBaseline}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => toggleReportSelection(rep.id)}
+                  aria-label={formatMsg(dict.reports.chartCompareRemoveAria, {
+                    title: rep.title,
+                  })}
+                  className="p-1 rounded text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer shrink-0 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
             );
           })}
         </div>
-      </div>
+      )}
+
+      {/* Collapsible Searchable Hunt Picker Drawer */}
+      {isPickerOpen && (
+        <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] overflow-hidden flex flex-col">
+          {/* Search & Max Hint */}
+          <div className="p-3 border-b border-[var(--thl-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 max-w-xl">
+              <Search
+                className="w-4 h-4 text-[var(--thl-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={dict.reports.chartCompareSearchPlaceholder}
+                aria-label={dict.reports.chartCompareSearchPlaceholder}
+                className="w-full min-h-[38px] pl-9 pr-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] placeholder:text-[var(--thl-text-muted)] focus:outline-none focus:border-[var(--thl-accent)]"
+              />
+            </div>
+            <span className="text-xs text-[var(--thl-text-muted)] font-mono tabular-nums whitespace-nowrap shrink-0">
+              {formatMsg(dict.reports.chartCompareMaxLimitHint, {
+                max: MAX_COMPARE_SELECTED,
+              })}
+            </span>
+          </div>
+
+          {/* Spot / Creature Filter Chips */}
+          {spotChips.length > 0 && (
+            <div className="px-3 py-2.5 border-b border-[var(--thl-border)] flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSpotFilter('all')}
+                className={`min-h-[30px] px-2.5 rounded-md border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  spotFilter === 'all'
+                    ? 'bg-[var(--thl-accent)]/15 border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                    : 'bg-[var(--thl-card)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-text-muted)]'
+                }`}
+              >
+                {formatMsg(dict.reports.chartCompareFilterAll, {
+                  count: reports.length,
+                })}
+              </button>
+              {spotChips.map((chip) => {
+                const active = spotFilter === chip.name;
+                return (
+                  <button
+                    key={chip.name}
+                    type="button"
+                    onClick={() => setSpotFilter(active ? 'all' : chip.name)}
+                    className={`min-h-[30px] px-2.5 rounded-md border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--thl-accent)]/15 border-[var(--thl-accent)] text-[var(--thl-accent)] font-semibold'
+                        : 'bg-[var(--thl-card)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-text-muted)]'
+                    }`}
+                  >
+                    {chip.name} ({chip.count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Compact Single-Line Table */}
+          <div className="max-h-[300px] overflow-y-auto overflow-x-auto">
+            {filteredPickerReports.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[var(--thl-text-muted)]">
+                {dict.reports.chartCompareNoMatches}
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse min-w-[600px]">
+                <thead className="sticky top-0 z-10 bg-[var(--thl-card)] border-b border-[var(--thl-border)] text-[11px] font-semibold text-[var(--thl-text-muted)]">
+                  <tr>
+                    <th className="py-2 pl-3 pr-2 w-10">
+                      <span className="sr-only">Selecionar</span>
+                    </th>
+                    <th className="py-2 pr-3">{dict.reports.chartCompareColName}</th>
+                    <th className="py-2 pr-3 whitespace-nowrap">
+                      {dict.reports.chartCompareColDuration}
+                    </th>
+                    <th className="py-2 pr-3 whitespace-nowrap">
+                      {dict.reports.chartCompareColXpHour}
+                    </th>
+                    <th className="py-2 pr-3 whitespace-nowrap">
+                      {dict.reports.chartCompareColSuppliesHour}
+                    </th>
+                    <th className="py-2 pr-3 text-right whitespace-nowrap">
+                      {dict.reports.chartCompareBaselineTag}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--thl-border)]/70">
+                  {filteredPickerReports.map((rep) => {
+                    const selectedIdx = selectedReports.findIndex((r) => r.id === rep.id);
+                    const isSelected = selectedIdx !== -1;
+                    const isIncompatible =
+                      Boolean(activeScopeKey) &&
+                      getReportScopeKey(rep) !== activeScopeKey;
+                    const isDisabled =
+                      isIncompatible || (!isSelected && isAtSelectionLimit);
+                    const isBaseline =
+                      isSelected && comparison.highlights.baselineReportId === rep.id;
+                    const color = isSelected ? colorForIndex(selectedIdx) : null;
+                    const spot = getReportSpotLabel(rep);
+                    const showSpotPrefix =
+                      spot && !rep.title.toLowerCase().includes(spot.toLowerCase());
+                    const factor = 3600 / Math.max(1, rep.durationSeconds);
+                    const xpHour = rep.xpGain * factor;
+                    const suppliesHour = rep.supplies * factor;
+
+                    return (
+                      <tr
+                        key={rep.id}
+                        className={`transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--thl-card-high)]/70'
+                            : isDisabled
+                              ? 'opacity-45'
+                              : 'hover:bg-[var(--thl-card)]/60'
+                        }`}
+                      >
+                        <td className="py-2.5 pl-3 pr-2">
+                          <label
+                            className={`inline-flex items-center justify-center ${
+                              isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              disabled={isDisabled}
+                              onChange={() => toggleReportSelection(rep.id)}
+                              className="sr-only"
+                              aria-label={rep.title}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                                isSelected
+                                  ? 'bg-[var(--thl-accent)] border-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                                  : 'bg-[var(--thl-card)] border-[var(--thl-border)]'
+                              }`}
+                            >
+                              {isSelected && <Check className="w-3 h-3" />}
+                            </span>
+                          </label>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <button
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => toggleReportSelection(rep.id)}
+                            className={`flex items-center gap-2 text-left min-w-0 w-full ${
+                              isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
+                            {color && (
+                              <span
+                                aria-hidden="true"
+                                className={`w-2.5 h-2.5 rounded-full shrink-0 ${color.dot}`}
+                              />
+                            )}
+                            <span className="text-xs truncate">
+                              {showSpotPrefix && (
+                                <>
+                                  <span className="font-semibold text-[var(--thl-text)]">
+                                    {spot}
+                                  </span>
+                                  <span className="text-[var(--thl-text-muted)]"> · </span>
+                                </>
+                              )}
+                              <span
+                                className={`tabular-nums ${
+                                  showSpotPrefix
+                                    ? 'text-[var(--thl-text-muted)]'
+                                    : 'font-semibold text-[var(--thl-text)]'
+                                }`}
+                              >
+                                {rep.title}
+                              </span>
+                            </span>
+                            {isIncompatible && (
+                              <span className="text-[10px] text-[var(--thl-text-muted)] whitespace-nowrap shrink-0">
+                                ({!rep.characterSlotId
+                                  ? dict.reports.chartCompareNoCharTag
+                                  : dict.reports.chartCompareOtherCharTag})
+                              </span>
+                            )}
+                          </button>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-xs tabular-nums text-[var(--thl-text)] whitespace-nowrap">
+                          {formatDurationExact(rep.durationSeconds)}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] whitespace-nowrap">
+                          {formatCompactMetricHour(xpHour, locale)}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-xs tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
+                          {formatCompactMetricHour(suppliesHour, locale)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                          {isSelected && selectedReports.length >= 2 && (
+                            <button
+                              type="button"
+                              onClick={() => onChangeBaselineId(rep.id)}
+                              className={`min-h-[28px] px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                                isBaseline
+                                  ? 'bg-[var(--thl-accent)]/15 text-[var(--thl-accent)] border border-[var(--thl-accent)] font-semibold'
+                                  : 'bg-[var(--thl-card)] text-[var(--thl-text-muted)] border border-[var(--thl-border)] hover:text-[var(--thl-text)]'
+                              }`}
+                            >
+                              {isBaseline
+                                ? dict.reports.chartCompareBaselineTag
+                                : dict.reports.chartCompareSetBaseline}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="px-3 py-2.5 border-t border-[var(--thl-border)] bg-[var(--thl-card)]/60 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs tabular-nums text-[var(--thl-text-muted)]">
+              {formatMsg(dict.reports.chartCompareDrawerSummary, {
+                selected: selectedReports.length,
+                available: Math.max(0, compatibleReports.length - selectedReports.length),
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen(false)}
+              className="min-h-[34px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer hover:brightness-110 transition-all"
+            >
+              {dict.reports.chartCompareDoneBtn}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Empty / < 2 selected guard */}
       {selectedReports.length < 2 ? (

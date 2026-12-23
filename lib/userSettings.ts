@@ -11,6 +11,7 @@ import { formatGpCompact, formatNumber } from '@/lib/potions';
 export type ItemSpriteStyle = 'custom' | 'tibia';
 export type GoldDisplayFormat = 'compact' | 'exact';
 export type DefaultSupplyPriceSource = 'npc' | 'market';
+export type ReportTitleTimeRef = 'start' | 'end' | 'range';
 export type LocalCacheTarget = 'settings' | 'loadouts' | 'recommender' | 'creatures';
 
 export interface UserSettings {
@@ -26,6 +27,7 @@ export interface UserSettings {
   defaultHuntMinutes: number;
   defaultImageImportFolder: string;
   defaultHuntSessionImportFolder: string;
+  reportTitleTimeRef: ReportTitleTimeRef;
 }
 
 export const USER_SETTINGS_STORAGE_KEY = 'thl-user-settings-v1';
@@ -54,6 +56,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   defaultHuntMinutes: 60,
   defaultImageImportFolder: '',
   defaultHuntSessionImportFolder: '',
+  reportTitleTimeRef: 'range',
 };
 
 export function sanitizeUserSettings(raw: unknown): UserSettings {
@@ -104,6 +107,11 @@ export function sanitizeUserSettings(raw: unknown): UserSettings {
   const defaultImageImportFolder = sanitizeFolderPathString(obj.defaultImageImportFolder);
   const defaultHuntSessionImportFolder = sanitizeFolderPathString(obj.defaultHuntSessionImportFolder);
 
+  const reportTitleTimeRef: ReportTitleTimeRef =
+    obj.reportTitleTimeRef === 'start' || obj.reportTitleTimeRef === 'end'
+      ? obj.reportTitleTimeRef
+      : 'range';
+
   return {
     itemSpriteStyle,
     goldFormat,
@@ -117,6 +125,7 @@ export function sanitizeUserSettings(raw: unknown): UserSettings {
     defaultHuntMinutes,
     defaultImageImportFolder,
     defaultHuntSessionImportFolder,
+    reportTitleTimeRef,
   };
 }
 

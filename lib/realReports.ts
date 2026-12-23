@@ -291,14 +291,119 @@ export function normalizeHuntReport(report: RealHuntReport): NormalizedReportMet
   };
 }
 
+interface SessionWallClock {
+  year: string;
+  month: string;
+  day: string;
+  hh: string;
+  mm: string;
+}
+
+function parseSessionWallClock(raw: string): SessionWallClock | null {
+  if (!raw) return null;
+  const match = raw
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})[,\s]+(\d{2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return null;
+  const [, year, month, day, hh, mm] = match;
+  return { year, month, day, hh, mm };
+}
+
+function formatWallDate(parts: SessionWallClock, locale: string, includeYear: boolean): string {
+  const shortYear = parts.year.slice(-2);
+  const isMonthFirst = locale.toLowerCase().startsWith('en');
+  if (isMonthFirst) {
+    return includeYear ? `${parts.month}/${parts.day}/${shortYear}` : `${parts.month}/${parts.day}`;
+  }
+  return includeYear ? `${parts.day}/${parts.month}/${shortYear}` : `${parts.day}/${parts.month}`;
+}
+
+function deriveEndWallClock(
+  start: SessionWallClock,
+  durationSeconds?: number,
+): SessionWallClock | null {
+  if (!durationSeconds || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    return null;
+  }
+  const startMs = Date.UTC(
+    Number(start.year),
+    Number(start.month) - 1,
+    Number(start.day),
+    Number(start.hh),
+    Number(start.mm),
+    0,
+  );
+  if (!Number.isFinite(startMs)) return null;
+  const endDate = new Date(startMs + Math.round(durationSeconds) * 1000);
+  return {
+    year: String(endDate.getUTCFullYear()).padStart(4, '0'),
+    month: String(endDate.getUTCMonth() + 1).padStart(2, '0'),
+    day: String(endDate.getUTCDate()).padStart(2, '0'),
+    hh: String(endDate.getUTCHours()).padStart(2, '0'),
+    mm: String(endDate.getUTCMinutes()).padStart(2, '0'),
+  };
+}
+
+/**
+ * Formats a default report title purely from the session wall-clock timestamps
+ * (no timezone shift), obeying the active locale's date order, 2-digit year,
+ * and keeping 24h time to match native game client logs:
+ *   - 'start': `23/12/26 · 16:56 →`  (en-US: `12/23/26 · 16:56 →`)
+ *   - 'end':   `23/12/26 · → 17:56`  (en-US: `12/23/26 · → 17:56`)
+ *   - 'range': `23/12/26 · 16:56 → 17:56` (midnight wrap adds short end date)
+ * When `sessionEnd` is missing, falls back to `start + durationSeconds` so
+ * 'range' and 'end' always fill in the ending timestamp.
+ */
+export function formatReportTitleFromSession(
+  sessionStart: string,
+  sessionEnd: string,
+  timeRef: 'start' | 'end' | 'range' = 'range',
+  locale = 'pt-BR',
+  durationSeconds?: number,
+): string | null {
+  const start = parseSessionWallClock(sessionStart);
+  const parsedEnd = parseSessionWallClock(sessionEnd);
+  const end = parsedEnd ?? (start ? deriveEndWallClock(start, durationSeconds) : null);
+  if (!start && !end) return null;
+
+  if (timeRef === 'end') {
+    const target = end ?? start!;
+    return `${formatWallDate(target, locale, true)} · → ${target.hh}:${target.mm}`.slice(0, 60);
+  }
+
+  if (timeRef === 'range' && start && end) {
+    const sameDay =
+      start.year === end.year && start.month === end.month && start.day === end.day;
+    const endLabel = sameDay
+      ? `${end.hh}:${end.mm}`
+      : `${formatWallDate(end, locale, false)} ${end.hh}:${end.mm}`;
+    return `${formatWallDate(start, locale, true)} · ${start.hh}:${start.mm} → ${endLabel}`.slice(0, 60);
+  }
+
+  const target = start ?? end!;
+  return `${formatWallDate(target, locale, true)} · ${target.hh}:${target.mm} →`.slice(0, 60);
+}
+
 function buildDefaultReportTitle(
   monsters: ReportMonsterEntry[],
   sessionStart: string,
+  sessionEnd: string,
   fallbackTitle?: string,
+  options?: { titleTimeRef?: 'start' | 'end' | 'range'; locale?: string },
+  durationSeconds?: number,
 ): string {
   if (fallbackTitle && fallbackTitle.trim().length > 0) {
     return fallbackTitle.trim().slice(0, 60);
   }
+  const formatted = formatReportTitleFromSession(
+    sessionStart,
+    sessionEnd,
+    options?.titleTimeRef ?? 'range',
+    options?.locale ?? 'pt-BR',
+    durationSeconds,
+  );
+  if (formatted) return formatted;
+
   const sorted = [...monsters].sort((a, b) => b.count - a.count);
   const topMonster = sorted[0]?.name?.trim();
   const datePart = sessionStart.split(',')[0]?.trim() ?? '';
@@ -315,7 +420,11 @@ function makeReportId(): string {
 
 export function parseHuntAnalyserInput(
   rawInput: string,
-  options?: { defaultTitle?: string },
+  options?: {
+    defaultTitle?: string;
+    titleTimeRef?: 'start' | 'end' | 'range';
+    locale?: string;
+  },
 ): RealHuntReport {
   const trimmed = rawInput.trim();
   if (!trimmed) {
@@ -381,7 +490,10 @@ export function parseHuntAnalyserInput(
       title: buildDefaultReportTitle(
         killedMonsters,
         sessionStart,
+        sessionEnd,
         options?.defaultTitle,
+        options,
+        durationSeconds,
       ),
       sourceFormat: 'json',
       sessionStart,
@@ -527,7 +639,10 @@ export function parseHuntAnalyserInput(
     title: buildDefaultReportTitle(
       killedMonsters,
       sessionStart,
+      sessionEnd,
       options?.defaultTitle,
+      options,
+      durationSeconds,
     ),
     sourceFormat: 'txt',
     sessionStart,

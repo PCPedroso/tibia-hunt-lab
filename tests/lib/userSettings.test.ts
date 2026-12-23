@@ -39,6 +39,7 @@ describe('lib/userSettings', () => {
     expect(DEFAULT_USER_SETTINGS.defaultHuntMinutes).toBe(60);
     expect(DEFAULT_USER_SETTINGS.defaultImageImportFolder).toBe('');
     expect(DEFAULT_USER_SETTINGS.defaultHuntSessionImportFolder).toBe('');
+    expect(DEFAULT_USER_SETTINGS.reportTitleTimeRef).toBe('range');
   });
 
   it('sanitizes malformed values and clamps numeric bounds safely', () => {
@@ -58,6 +59,7 @@ describe('lib/userSettings', () => {
       defaultHuntMinutes: 999,
       defaultImageImportFolder: '  C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots  ',
       defaultHuntSessionImportFolder: '  C:\\Program Files (x86)\\RubinOT 2.0\\bin  ',
+      reportTitleTimeRef: 'start',
     });
 
     expect(sanitized).toEqual({
@@ -73,14 +75,17 @@ describe('lib/userSettings', () => {
       defaultHuntMinutes: 480,
       defaultImageImportFolder: 'C:\\Program Files (x86)\\RubinOT 2.0\\bin\\screenshots',
       defaultHuntSessionImportFolder: 'C:\\Program Files (x86)\\RubinOT 2.0\\bin',
+      reportTitleTimeRef: 'start',
     });
 
     const lowClamped = sanitizeUserSettings({
       defaultRtcHumanDelaySec: -3,
       defaultHuntMinutes: 2,
+      reportTitleTimeRef: 'invalid' as 'range',
     });
     expect(lowClamped.defaultRtcHumanDelaySec).toBe(0);
     expect(lowClamped.defaultHuntMinutes).toBe(15);
+    expect(lowClamped.reportTitleTimeRef).toBe('range');
   });
 
   it('reads, writes, patches, and resets UserSettings in localStorage', () => {

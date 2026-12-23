@@ -2714,6 +2714,7 @@ export function PotionLabWorkspace() {
                   serverPreset={uiPrefs.serverPreset}
                   simulations={simulations}
                   isSignedIn={Boolean(user)}
+                  isAdmin={isAdmin}
                   userId={user?.uid ?? null}
                   plan={plan}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
