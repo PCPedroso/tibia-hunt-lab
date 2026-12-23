@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   FileText,
   FolderOpen,
@@ -27,6 +28,8 @@ export interface ImportFolderBarProps {
   kind: ImportFolderKind;
   onSelectFile: (file: File) => void;
   compact?: boolean;
+  /** 'card' (default) renders inline box; 'toolbar' renders compact "Pasta ▾" popover trigger */
+  variant?: 'card' | 'toolbar';
 }
 
 interface PendingFolderPrompt {
@@ -39,6 +42,7 @@ export function ImportFolderBar({
   kind,
   onSelectFile,
   compact = false,
+  variant = 'card',
 }: ImportFolderBarProps) {
   const { dict, formatMsg } = useI18n();
   const r = dict.reports;
@@ -54,7 +58,9 @@ export function ImportFolderBar({
   const configuredPath = getConfiguredPath(kind);
   const configuredHandle = getConfiguredHandle(kind);
   const dirFallbackInputRef = useRef<HTMLInputElement>(null);
+  const popoverRootRef = useRef<HTMLDivElement>(null);
 
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const [useOtherOpen, setUseOtherOpen] = useState(false);
   const [manualPathDraft, setManualPathDraft] = useState('');
   const [listedFiles, setListedFiles] = useState<File[] | null>(null);
@@ -64,6 +70,30 @@ export function ImportFolderBar({
   const [promptState, setPromptState] = useState<PendingFolderPrompt | null>(null);
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (variant !== 'toolbar' || !popoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        popoverRootRef.current &&
+        !popoverRootRef.current.contains(e.target as Node)
+      ) {
+        setPopoverOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [variant, popoverOpen]);
 
   const title = kind === 'images' ? r.folderBarImagesTitle : r.folderBarHuntTitle;
   const otherTitle = kind === 'images' ? r.folderBarHuntTitle : r.folderBarImagesTitle;
@@ -219,81 +249,8 @@ export function ImportFolderBar({
     setToastMsg(r.folderBarDefaultAppliedToast);
   };
 
-  return (
-    <div
-      className={`rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] ${
-        compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'
-      }`}
-    >
-      {/* Top Row: Configured folder summary + quick actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <FolderOpen className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[var(--thl-text)] shrink-0">{title}:</span>
-          {configuredPath ? (
-            <span
-              className="font-mono text-[11px] text-[var(--thl-text-muted)] truncate"
-              title={configuredPath}
-            >
-              {configuredPath}
-            </span>
-          ) : (
-            <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
-              {r.folderBarNotConfigured}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          {configuredPath ? (
-            <button
-              type="button"
-              onClick={() => void handleCopyConfigured()}
-              className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] text-[var(--thl-text)] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Copy className="w-3 h-3" aria-hidden="true" />
-              <span>{s.copyPathBtn}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void handleApplyRubinotPreset()}
-              className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] text-[var(--thl-text)] cursor-pointer"
-            >
-              {s.useRubinotDefaultBtn}
-            </button>
-          )}
-
-          {configuredHandle && (
-            <button
-              type="button"
-              onClick={() =>
-                void handleListFromHandle(
-                  configuredHandle,
-                  configuredPath || configuredHandle.name,
-                )
-              }
-              className="min-h-[28px] px-2 rounded border border-[var(--thl-accent)]/50 bg-[var(--thl-accent-soft)] text-[11px] font-medium text-[var(--thl-accent)] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" aria-hidden="true" />
-              <span>{r.folderBarOpenDefaultBtn}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setUseOtherOpen((v) => !v);
-              setWarningMsg(null);
-            }}
-            className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-accent)] inline-flex items-center gap-1 cursor-pointer"
-          >
-            <FolderSync className="w-3 h-3" aria-hidden="true" />
-            <span>{useOtherOpen ? r.folderBarUseOtherCancelBtn : r.folderBarUseOtherBtn}</span>
-          </button>
-        </div>
-      </div>
-
+  const detailsContent = (
+    <>
       {/* Re-authorize expired DirectoryHandle (Variation 5) */}
       {needsReauthHandle && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded bg-amber-500/10 border border-amber-500/35 px-2.5 py-1.5 text-[11px] text-amber-200">
@@ -440,7 +397,10 @@ export function ImportFolderBar({
                 <button
                   key={`${file.name}-${file.lastModified}-${file.size}`}
                   type="button"
-                  onClick={() => onSelectFile(file)}
+                  onClick={() => {
+                    onSelectFile(file);
+                    if (variant === 'toolbar') setPopoverOpen(false);
+                  }}
                   className="w-full text-left px-2 py-1 rounded bg-[var(--thl-bg)] hover:border-[var(--thl-accent)] border border-[var(--thl-border)] text-[11px] font-mono text-[var(--thl-text)] flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -457,6 +417,192 @@ export function ImportFolderBar({
           )}
         </div>
       )}
+    </>
+  );
+
+  if (variant === 'toolbar') {
+    return (
+      <div ref={popoverRootRef} className="relative inline-flex shrink-0">
+        <button
+          type="button"
+          aria-expanded={popoverOpen}
+          aria-haspopup="dialog"
+          onClick={() => setPopoverOpen((v) => !v)}
+          className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            popoverOpen
+              ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)] text-[var(--thl-text)]'
+              : 'bg-[var(--thl-card)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:border-[var(--thl-accent)]/70'
+          }`}
+        >
+          <FolderOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{r.folderToolbarBtn}</span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+              popoverOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {popoverOpen && (
+          <div
+            role="dialog"
+            aria-label={title}
+            className="absolute left-0 top-[calc(100%+6px)] z-30 w-72 sm:w-80 rounded-xl border border-[var(--thl-border)] bg-[var(--thl-card-high)] shadow-2xl p-2.5 flex flex-col gap-2 text-xs"
+          >
+            <div className="flex flex-col gap-1 pb-2 border-b border-[var(--thl-border)]">
+              <span className="font-semibold text-[var(--thl-text)] text-[11px]">
+                {title}
+              </span>
+              {configuredPath ? (
+                <span
+                  className="font-mono text-[11px] text-[var(--thl-text-muted)] truncate"
+                  title={configuredPath}
+                >
+                  {configuredPath}
+                </span>
+              ) : (
+                <span className="text-[11px] text-[var(--thl-text-muted)]">
+                  {r.folderBarNotConfigured}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              {configuredPath ? (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyConfigured()}
+                  className="w-full min-h-[32px] px-2.5 rounded-lg border border-transparent hover:border-[var(--thl-border)] hover:bg-[var(--thl-card)] text-left text-xs text-[var(--thl-text)] inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{s.copyPathBtn}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleApplyRubinotPreset()}
+                  className="w-full min-h-[32px] px-2.5 rounded-lg border border-transparent hover:border-[var(--thl-border)] hover:bg-[var(--thl-card)] text-left text-xs text-[var(--thl-text)] inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{s.useRubinotDefaultBtn}</span>
+                </button>
+              )}
+
+              {configuredHandle && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleListFromHandle(
+                      configuredHandle,
+                      configuredPath || configuredHandle.name,
+                    )
+                  }
+                  className="w-full min-h-[32px] px-2.5 rounded-lg border border-[var(--thl-accent)]/40 bg-[var(--thl-accent-soft)] text-left text-xs font-medium text-[var(--thl-accent)] inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{r.folderBarOpenDefaultBtn}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setUseOtherOpen((v) => !v);
+                  setWarningMsg(null);
+                }}
+                className="w-full min-h-[32px] px-2.5 rounded-lg border border-transparent hover:border-[var(--thl-border)] hover:bg-[var(--thl-card)] text-left text-xs text-[var(--thl-accent)] inline-flex items-center gap-2 cursor-pointer"
+              >
+                <FolderSync className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {useOtherOpen ? r.folderBarUseOtherCancelBtn : r.folderBarUseOtherBtn}
+                </span>
+              </button>
+            </div>
+
+            {detailsContent}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] ${
+        compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'
+      }`}
+    >
+      {/* Top Row: Configured folder summary + quick actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <FolderOpen className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+          <span className="font-semibold text-[var(--thl-text)] shrink-0">{title}:</span>
+          {configuredPath ? (
+            <span
+              className="font-mono text-[11px] text-[var(--thl-text-muted)] truncate"
+              title={configuredPath}
+            >
+              {configuredPath}
+            </span>
+          ) : (
+            <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
+              {r.folderBarNotConfigured}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {configuredPath ? (
+            <button
+              type="button"
+              onClick={() => void handleCopyConfigured()}
+              className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] text-[var(--thl-text)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Copy className="w-3 h-3" aria-hidden="true" />
+              <span>{s.copyPathBtn}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleApplyRubinotPreset()}
+              className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] text-[var(--thl-text)] cursor-pointer"
+            >
+              {s.useRubinotDefaultBtn}
+            </button>
+          )}
+
+          {configuredHandle && (
+            <button
+              type="button"
+              onClick={() =>
+                void handleListFromHandle(
+                  configuredHandle,
+                  configuredPath || configuredHandle.name,
+                )
+              }
+              className="min-h-[28px] px-2 rounded border border-[var(--thl-accent)]/50 bg-[var(--thl-accent-soft)] text-[11px] font-medium text-[var(--thl-accent)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" aria-hidden="true" />
+              <span>{r.folderBarOpenDefaultBtn}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setUseOtherOpen((v) => !v);
+              setWarningMsg(null);
+            }}
+            className="min-h-[28px] px-2 rounded border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-accent)] inline-flex items-center gap-1 cursor-pointer"
+          >
+            <FolderSync className="w-3 h-3" aria-hidden="true" />
+            <span>{useOtherOpen ? r.folderBarUseOtherCancelBtn : r.folderBarUseOtherBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {detailsContent}
     </div>
   );
 }
