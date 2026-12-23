@@ -1333,3 +1333,29 @@ export function createDemoRealReport(): RealHuntReport {
     createdAtMs: Date.now(),
   };
 }
+
+/**
+ * Canonical owner key identifying which character a hunt report belongs to.
+ * Uses `characterSlotId` when bound, otherwise falls back to legacy vocation scope
+ * so reports from different characters or vocations are never mixed together.
+ */
+export function getReportCharacterKey(
+  report: Pick<RealHuntReport, 'characterSlotId' | 'vocation'>,
+): string {
+  const slotId = report.characterSlotId?.trim();
+  if (slotId) return `slot:${slotId}`;
+  if (report.vocation) return `voc:${report.vocation}`;
+  return 'legacy:unknown';
+}
+
+/**
+ * Checks whether two hunt reports belong to the same character
+ * and can safely be compared against each other.
+ */
+export function areReportsSameCharacter(
+  a: Pick<RealHuntReport, 'characterSlotId' | 'vocation'>,
+  b: Pick<RealHuntReport, 'characterSlotId' | 'vocation'>,
+): boolean {
+  return getReportCharacterKey(a) === getReportCharacterKey(b);
+}
+
