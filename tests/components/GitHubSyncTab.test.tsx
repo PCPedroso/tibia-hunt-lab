@@ -2065,8 +2065,8 @@ describe('GitHubSyncTab', () => {
       }
       return new Response('{}', { status: 404 });
     });
-    vi.stubGlobal('fetch', fetchMock);
 
+    vi.stubGlobal('fetch', fetchMock);
     render(<GitHubSyncTab currentUser={makeUser()} />);
     await user.click(await screen.findByRole('button', { name: /Comparar com main/i }));
     await user.click(await screen.findByRole('button', { name: /Baixar do GitHub/i }));
