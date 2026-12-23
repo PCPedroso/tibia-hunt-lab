@@ -42,6 +42,8 @@ export interface ImportTourStep {
   body: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Optional hook triggered when the tour lands on this step (e.g. switch wizard tab) */
+  onEnter?: () => void;
 }
 
 interface SpotlightRect {
@@ -116,13 +118,16 @@ function ImportReportTourOverlay({
 
   useEffect(() => {
     if (!currentStep) return;
-    const el = document.querySelector<HTMLElement>(
-      `[data-tour-id="${currentStep.targetId}"]`,
-    );
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    const rafId = window.requestAnimationFrame(measureTarget);
+    currentStep.onEnter?.();
+    const rafScrollId = window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(
+        `[data-tour-id="${currentStep.targetId}"]`,
+      );
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      measureTarget();
+    });
     const timerId = window.setTimeout(measureTarget, 220);
 
     const scrollEl = scrollContainerRef?.current ?? null;
@@ -131,7 +136,7 @@ function ImportReportTourOverlay({
     scrollEl?.addEventListener('scroll', measureTarget);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(rafScrollId);
       window.clearTimeout(timerId);
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);

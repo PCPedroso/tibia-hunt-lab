@@ -9,6 +9,7 @@ import {
   computeSessionDurationSeconds,
   createDemoRealReport,
   formatDurationExact,
+  formatReportTitleFromSession,
   getReportRecencyMs,
   normalizeHuntReport,
   sortReportsByRecency,
@@ -113,7 +114,7 @@ describe('lib/realReports', () => {
       expect(report.balance).toBe(300_000); // computed fallback loot - supplies
       expect(report.killedMonsters).toEqual([{ name: 'Rotten Golem', count: 120 }]);
       expect(report.lootedItems).toEqual([{ name: 'platinum coin', count: 1500 }]);
-      expect(report.title).toContain('Rotten Golem');
+      expect(report.title).toBe('12/12/26 · 10:00 → 10:30');
     });
 
     it('parses Tibia Hunt Analyser TXT export accurately', () => {
@@ -152,6 +153,86 @@ describe('lib/realReports', () => {
       expect(() => parseHuntAnalyserInput('{ invalid')).toThrow('INVALID_JSON');
       expect(() => parseHuntAnalyserInput('{"foo":"bar"}')).toThrow('UNRECOGNIZED_JSON');
       expect(() => parseHuntAnalyserInput('random chat log line')).toThrow('UNRECOGNIZED_TEXT');
+    });
+
+    it('respects titleTimeRef and locale options without overriding an explicit defaultTitle', () => {
+      const jsonInput = JSON.stringify({
+        SessionStart: '2026-12-23, 16:56:00',
+        SessionEnd: '2026-12-23, 17:56:00',
+        XPGain: '100,000',
+      });
+
+      expect(parseHuntAnalyserInput(jsonInput, { titleTimeRef: 'range', locale: 'pt-BR' }).title).toBe(
+        '23/12/26 · 16:56 → 17:56',
+      );
+      expect(parseHuntAnalyserInput(jsonInput, { titleTimeRef: 'end', locale: 'en-US' }).title).toBe(
+        '12/23/26 · → 17:56',
+      );
+      expect(
+        parseHuntAnalyserInput(jsonInput, {
+          defaultTitle: 'Custom Hunt Name',
+          titleTimeRef: 'range',
+          locale: 'en-US',
+        }).title,
+      ).toBe('Custom Hunt Name');
+    });
+
+    it('derives the end time from SessionLength when SessionEnd is missing', () => {
+      const jsonWithoutEnd = JSON.stringify({
+        SessionStart: '2026-12-23, 08:25:00',
+        SessionLength: '00:25:03',
+        XPGain: '100,000',
+      });
+
+      expect(parseHuntAnalyserInput(jsonWithoutEnd, { locale: 'pt-BR' }).title).toBe(
+        '23/12/26 · 08:25 → 08:50',
+      );
+      expect(parseHuntAnalyserInput(jsonWithoutEnd, { titleTimeRef: 'end', locale: 'pt-BR' }).title).toBe(
+        '23/12/26 · → 08:50',
+      );
+    });
+  });
+
+  describe('formatReportTitleFromSession', () => {
+    it('formats start, end, and same-day range with 2-digit year in pt-BR, en-US (24h), and es-ES', () => {
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'start', 'pt-BR')).toBe(
+        '23/12/26 · 16:56 →',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'end', 'pt-BR')).toBe(
+        '23/12/26 · → 17:56',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'range', 'pt-BR')).toBe(
+        '23/12/26 · 16:56 → 17:56',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'start', 'en-US')).toBe(
+        '12/23/26 · 16:56 →',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'end', 'en-US')).toBe(
+        '12/23/26 · → 17:56',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'range', 'en-US')).toBe(
+        '12/23/26 · 16:56 → 17:56',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 16:56:00', '2026-12-23, 17:56:00', 'start', 'es-ES')).toBe(
+        '23/12/26 · 16:56 →',
+      );
+    });
+
+    it('appends a short end date when a range crosses midnight', () => {
+      expect(formatReportTitleFromSession('2026-12-23, 23:40:00', '2026-12-24, 00:35:00', 'range', 'pt-BR')).toBe(
+        '23/12/26 · 23:40 → 24/12 00:35',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 23:40:00', '2026-12-24, 00:35:00', 'range', 'en-US')).toBe(
+        '12/23/26 · 23:40 → 12/24 00:35',
+      );
+      expect(formatReportTitleFromSession('2026-12-23, 23:40:00', '', 'range', 'pt-BR', 3300)).toBe(
+        '23/12/26 · 23:40 → 24/12 00:35',
+      );
+    });
+
+    it('returns null when timestamps are missing or invalid', () => {
+      expect(formatReportTitleFromSession('', '', 'start', 'pt-BR')).toBeNull();
+      expect(formatReportTitleFromSession('invalid', '', 'range', 'pt-BR')).toBeNull();
     });
   });
 

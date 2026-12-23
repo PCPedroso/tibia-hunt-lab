@@ -211,7 +211,13 @@ describe('RealReportsHub', () => {
     expect(screen.getByRole('heading', { name: 'Importar Relatório de Hunt' })).toBeInTheDocument();
 
     const huntInput = screen.getByLabelText('Ou cole aqui o texto / JSON do Hunt Analyser');
-    fireEvent.change(huntInput, { target: { value: 'invalid report text' } });
+    expect(huntInput).toHaveAttribute('readonly');
+    expect(
+      screen.queryByText(/Composição Vinculada/i),
+    ).not.toBeInTheDocument();
+    fireEvent.paste(huntInput, {
+      clipboardData: { getData: () => 'invalid report text' },
+    });
     expect(
       screen.getByText(
         'Não reconhecemos um relatório válido do Hunt Analyser. Cole o JSON ou texto completo.',
@@ -219,7 +225,9 @@ describe('RealReportsHub', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar Relatório' })).toBeDisabled();
 
-    fireEvent.change(huntInput, { target: { value: SAMPLE_HUNT_TXT } });
+    fireEvent.paste(huntInput, {
+      clipboardData: { getData: () => SAMPLE_HUNT_TXT },
+    });
     expect(screen.getByText(/Sessão lida com sucesso:/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar Relatório' })).toBeEnabled();
 
@@ -738,29 +746,49 @@ describe('RealReportsHub · graphical report comparison', () => {
     expect(
       screen.getByRole('region', { name: 'Relatório Gráfico Comparativo de Hunts' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('3 selecionado(s)')).toBeInTheDocument();
+    expect(screen.getByLabelText('3 selecionado(s)')).toBeInTheDocument();
+    expect(screen.getByText('3 / 6')).toBeInTheDocument();
 
     // Diamond Arrow must appear as top driver card and inside the supply item X-ray
     expect(screen.getByText('Maior Impacto nos Supplies')).toBeInTheDocument();
     expect(screen.getAllByText('Diamond Arrow').length).toBeGreaterThan(0);
 
+    // Picker drawer starts collapsed so charts stay above the fold
+    expect(
+      screen.queryByPlaceholderText('Buscar por data, nome ou criatura...'),
+    ).not.toBeInTheDocument();
+
     // Quick preset: Últimos 2 drops selection to 2 reports
     await user.click(screen.getByRole('button', { name: 'Últimos 2' }));
-    expect(screen.getByText('2 selecionado(s)')).toBeInTheDocument();
+    expect(screen.getByText('2 / 6')).toBeInTheDocument();
+
+    // Open collapsible picker drawer and inspect checkboxes
+    await user.click(screen.getByRole('button', { name: 'Selecionar hunts (3)' }));
     expect(screen.getByRole('checkbox', { name: 'Asura · Diamond Arrow' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Asura · Burst Arrow' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Asura · Crystalline Arrow' })).not.toBeChecked();
 
+    // Search filters rows cleanly
+    const searchInput = screen.getByPlaceholderText('Buscar por data, nome ou criatura...');
+    await user.type(searchInput, 'Crystal');
+    expect(screen.getByRole('checkbox', { name: 'Asura · Crystalline Arrow' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Asura · Burst Arrow' })).not.toBeInTheDocument();
+    await user.clear(searchInput);
+
     // Unchecking one leaves < 2 selected and shows guard state
     await user.click(screen.getByRole('checkbox', { name: 'Asura · Burst Arrow' }));
-    expect(screen.getByText('1 selecionado(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 / 6')).toBeInTheDocument();
     expect(
       screen.getByText('Selecione pelo menos 2 relatórios salvos'),
     ).toBeInTheDocument();
 
-    // Restore all 3 via Todos button
-    await user.click(screen.getByRole('button', { name: 'Todos' }));
-    expect(screen.getByText('3 selecionado(s)')).toBeInTheDocument();
+    // Restore all 3 via Últimos 3 and close drawer via Concluir
+    await user.click(screen.getByRole('button', { name: 'Últimos 3' }));
+    expect(screen.getByText('3 / 6')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(
+      screen.queryByPlaceholderText('Buscar por data, nome ou criatura...'),
+    ).not.toBeInTheDocument();
 
     // Toggle supply scale to 100% and switch baseline
     await user.click(screen.getByRole('button', { name: 'Proporção 100%' }));
@@ -946,6 +974,7 @@ describe('RealReportsHub · import report guided tour', () => {
         serverPreset="rubinot"
         simulations={[]}
         isSignedIn={true}
+        isAdmin={true}
         plan={PLAN_LIMITS.pro}
         onRequireAuth={vi.fn()}
         onOpenPlans={vi.fn()}
@@ -1064,8 +1093,8 @@ describe('RealReportsHub · import report guided tour', () => {
     expect(screen.queryByRole('heading', { name: 'Selecionar personagem' })).not.toBeInTheDocument();
     expect(screen.getByText('Solo Mage')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
-      target: { value: SAMPLE_HUNT_TXT },
+    fireEvent.paste(screen.getByPlaceholderText(/Session data: From/i), {
+      clipboardData: { getData: () => SAMPLE_HUNT_TXT },
     });
     await user.click(screen.getByRole('button', { name: 'Salvar Relatório' }));
 
@@ -1166,8 +1195,8 @@ describe('RealReportsHub · import report guided tour', () => {
     await user.click(screen.getByRole('button', { name: /Continuar para importação/i }));
 
     // Fill base hunt report
-    fireEvent.change(screen.getByPlaceholderText(/Session data: From/i), {
-      target: { value: SAMPLE_HUNT_TXT },
+    fireEvent.paste(screen.getByPlaceholderText(/Session data: From/i), {
+      clipboardData: { getData: () => SAMPLE_HUNT_TXT },
     });
 
     // Upload koreno-skills-left.png while EK is selected -> critical mismatch!
@@ -1543,6 +1572,7 @@ describe('RealReportsHub · character isolation', () => {
     expect(screen.getByText('+1 em outros')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+    await user.click(screen.getByRole('button', { name: /Selecionar hunts/i }));
     expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 2' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 1' })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'Glooth Bandit · RP' })).not.toBeInTheDocument();
@@ -1633,6 +1663,7 @@ describe('RealReportsHub · character isolation', () => {
 
     // Graphical comparator distinguishes legacy unassigned reports from other characters
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+    await user.click(screen.getByRole('button', { name: /Selecionar hunts/i }));
     expect(screen.getAllByText(/Sem personagem/).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/Outro personagem/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Fechar' }));

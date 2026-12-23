@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Clock,
   Cloud,
   Copy,
   Database,
@@ -38,8 +39,10 @@ import { useI18n } from '@/lib/i18n/context';
 import { LOCALE_OPTIONS, type LocaleId } from '@/lib/i18n/types';
 import type { SubscriptionPlan } from '@/lib/plans';
 import { SERVER_PRESETS, type ServerPresetId, THEME_OPTIONS, type ThemeId } from '@/lib/theme';
+import { formatReportTitleFromSession } from '@/lib/realReports';
 import {
   type LocalCacheTarget,
+  type ReportTitleTimeRef,
   canSyncUserSettingsToCloud,
   clearSelectiveLocalCache,
   formatGoldByPreference,
@@ -821,7 +824,75 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Section 4: Default Import Folders (Images vs Hunting_Session) */}
+      {/* Section 4: Hunt Reports Default Title Format */}
+      <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-4">
+        <div className="flex items-start gap-3 border-b border-[var(--thl-border)] pb-4">
+          <Clock className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[var(--thl-text)]">
+              {s.sectionReportsTitle}
+            </h2>
+            <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+              {s.sectionReportsSub}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5 max-w-xl">
+          <span className="text-sm font-medium text-[var(--thl-text)]">
+            {s.reportTitleTimeRefLabel}
+          </span>
+          <div
+            role="radiogroup"
+            aria-label={s.reportTitleTimeRefLabel}
+            className="grid grid-cols-3 gap-2"
+          >
+            {(
+              [
+                { id: 'start' as ReportTitleTimeRef, label: s.reportTitleRefStart },
+                { id: 'end' as ReportTitleTimeRef, label: s.reportTitleRefEnd },
+                { id: 'range' as ReportTitleTimeRef, label: s.reportTitleRefRange },
+              ] as const
+            ).map((opt) => {
+              const active = settings.reportTitleTimeRef === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => updateSettings({ reportTitleTimeRef: opt.id })}
+                  className={`min-h-[40px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] font-semibold'
+                      : 'bg-[var(--thl-bg)] text-[var(--thl-text)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+            <span className="text-[var(--thl-text-muted)]">
+              {s.reportTitlePreviewLabel}{' '}
+              <span className="font-mono tabular-nums text-[var(--thl-text)]">
+                {formatReportTitleFromSession(
+                  '2026-12-23, 16:56:00',
+                  '2026-12-23, 17:56:00',
+                  settings.reportTitleTimeRef,
+                  locale,
+                )}
+              </span>
+            </span>
+          </div>
+          <span className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+            {s.reportTitleTimeRefHint}
+          </span>
+        </div>
+      </section>
+
+      {/* Section 5: Default Import Folders (Images vs Hunting_Session) */}
       <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--thl-border)] pb-4">
           <div className="flex items-start gap-3">
