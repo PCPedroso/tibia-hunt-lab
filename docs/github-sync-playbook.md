@@ -41,26 +41,36 @@ Guia operacional definitivo para sincronizar o repositório **`PCPedroso/tibia-h
 
 ### Passo a passo que o agente deve seguir
 
-1. **Ler a âncora atual:** abrir `/.github-sync-anchor.json` e anotar `commitHash` atual (ex.: `1608746`).
+1. **Ler a âncora atual:** abrir `/.github-sync-anchor.json` e usar **os próprios valores** de `repository`, `branch` e `commitHash` da âncora (nunca assumir cegamente se for outro repo/branch).
 2. **Consultar o `HEAD` remoto e o diff (somente leitura):**
-   - Consultar `https://api.github.com/repos/PCPedroso/tibia-hunt-lab/commits/main` e `compare/<baseSha>...<headSha>` (o repositório é público; **nunca** peça nem exponha `GITHUB_TOKEN`).
-   - Listar apenas os arquivos modificados/adicionados/removidos entre a âncora e o `HEAD` remoto.
-3. **Classificar cada arquivo antes de alterar:**
-   - **Sem mudança local** → aplicar a versão remota exata (conferindo Git blob SHA-1).
-   - **Com mudança nos dois lados** (ex.: `lib/i18n/dictionaries.ts`, `lib/i18n/types.ts`) → **nunca** sobrescrever; fazer *merge* cirúrgico preservando as duas frentes.
+   - Consultar `https://api.github.com/repos/<repository>/commits/<branch>` e `compare/<baseSha>...<headSha>` (**nunca** peça nem exponha `GITHUB_TOKEN`).
+   - Se a API retornar `403`/`404` (repositório privado ou limite de requisições), **pare imediatamente** e peça ao dev o diff ou sincronização externa em vez de insistir em chamadas.
+   - Listar os arquivos `added`, `modified` e `removed` entre a âncora e o `HEAD` remoto.
+3. **Classificar cada arquivo antes de alterar (verificando o Git blob SHA-1 local):**
+   - **Sem mudança local** (`localSha === baseSha`) → aplicar a versão remota exata.
+   - **Removido no remoto (`status: removed`)**:
+     - Se `localSha === baseSha` → remover com `delete_file`.
+     - Se o local foi editado → **não remover**; perguntar ao dev antes.
+   - **Já igual ao remoto** (`localSha === remoteSha`) → não tocar.
+   - **Com mudança nos dois lados (conflito real)**:
+     - **Nunca** sobrescrever direto por nenhum dos dois lados.
+     - Comparar `base → local` e `base → remoto` e fazer *merge* cirúrgico preservando as duas frentes (atenção especial a `lib/i18n/dictionaries.ts` e `lib/i18n/types.ts` nos 3 idiomas: `pt-BR`, `en-US`, `es-ES`).
+     - **Arquivos de teste:** nunca aceitar versão que apague casos `it()`/`test()` ou blocos grandes de `expect()` sem confirmação explícita.
+     - Se houver ambiguidade real de regra de negócio/UI, **parar e perguntar ao dev** mostrando apenas um resumo curto (1 linha por bloco conflitante) antes de gravar.
    - **Arquivos exclusivos locais / WIP** → não tocar.
-   - **`package.json` / `next.config.ts` / regras de segurança** → mostrar o diff antes se houver mudança sensível.
+   - **`package.json` / `next.config.ts` / regras de segurança** (`firestore.rules`) → mostrar resumo do diff antes se houver mudança sensível.
 4. **Gravar de forma persistente no snapshot do AI Studio:**
-   - Para arquivos de texto (`.ts`, `.tsx`, `.css`, `.json`, `.md`), **preferir ferramentas do agente (`write_to_file`, `replace_file_content`, `multi_replace_file_content`)** para garantir persistência no snapshot interno.
-   - Para arquivos binários (ex.: imagens em `public/`), baixar com verificação de Git blob SHA-1.
+   - Para arquivos de texto (`.ts`, `.tsx`, `.css`, `.json`, `.md`), **preferir ferramentas do agente (`write_to_file`, `replace_file_content`, `multi_replace_file_content`, `delete_file`)** para garantir persistência no snapshot interno.
+   - Para arquivos binários (ex.: imagens em `public/`), baixar verificando o Git blob SHA-1.
 5. **Atualizar a âncora (`/.github-sync-anchor.json`) via `write_to_file`:**
-   - Atualizar `commitHash`, `shortHash`, `treeSha`, `commitDateIso`, `commitMessage`, `syncedAtIso` e `syncSource` (`"github_anchor_adopt:agent-sync"`) apenas quando a árvore estiver realmente alinhada ao `HEAD` remoto (remover `fileBaseShas`, `partialPullTargetSha` e `partialPullFileCount` antigos).
-6. **Validar em sequência (evitar rodar vários comandos pesados em paralelo):**
-   - Conferir SHA-1 dos arquivos trazidos do remoto.
+   - **Pull completo (todos os arquivos do `compare` tratados/mesclados):** atualizar `commitHash`, `shortHash`, `treeSha`, `commitDateIso`, `commitMessage`, `syncedAtIso`, `syncSource` (`"github_anchor_adopt:agent-sync"`) e remover `fileBaseShas`, `partialPullTargetSha` e `partialPullFileCount` antigos.
+   - **Pull parcial (algum arquivo ficou pendente de decisão):** manter o `commitHash` global anterior e registrar apenas em `fileBaseShas` os arquivos efetivamente alinhados ao `headSha` (informando o dev claramente o que ficou pendente).
+6. **Validar em sequência (nunca rodar vários comandos pesados em paralelo):**
+   - Conferir SHA-1 dos arquivos trazidos sem alteração local.
    - Rodar `timeout 90 ./node_modules/.bin/tsc --noEmit`.
    - Rodar ESLint apenas nos arquivos alterados.
    - Rodar apenas os testes relevantes (`vitest run --no-file-parallelism <arquivos>`).
-   - Se houver mudança estrutural/import novo, rodar build de produção (`compile_applet`).
+   - Se houver arquivo novo ou import alterado, rodar build de produção (`compile_applet`).
 
 ---
 
