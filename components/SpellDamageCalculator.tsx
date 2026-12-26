@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import {
   AlertTriangle,
@@ -57,7 +57,10 @@ import type { ServerPresetId } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n/context';
 import { CharacterBar } from '@/components/CharacterBar';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
-import { ElementalMatrixPanel } from '@/components/ElementalMatrixPanel';
+import {
+  ElementalMatrixPanel,
+  type RotationApplyReceipt,
+} from '@/components/ElementalMatrixPanel';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
 import {
@@ -71,6 +74,12 @@ import {
   type CombatRotationDraft,
   type RealHuntReport,
 } from '@/lib/realReports';
+import {
+  type HuntBestiarySummary,
+  recommendHuntRotation,
+} from '@/lib/creatures';
+import { upsertLocalRtcHuntProfile } from '@/lib/huntLocalStore';
+import type { DerivedHuntMatrixPreset } from '@/lib/huntMatrixPresets';
 import { formatGpCompact } from '@/lib/potions';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { applySkillsToCombatStats, type SkillsCapture } from '@/lib/analyserImage';
@@ -278,6 +287,53 @@ export function SpellDamageCalculator({
     [activeDraft, stats.vocation],
   );
 
+  const [appliedRotationHuntId, setAppliedRotationHuntId] = useState<string | null>(null);
+  const [appliedReceipt, setAppliedReceipt] = useState<RotationApplyReceipt | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    stats: CharacterCombatStats;
+    draft: Partial<Omit<CombatRotationDraft, 'vocation'>>;
+    huntId: string;
+  } | null>(null);
+  const [simulatorHighlighted, setSimulatorHighlighted] = useState(false);
+  const pulseTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerSimulatorPulse = useCallback(() => {
+    setSimulatorHighlighted(true);
+    if (pulseTimerRef.current !== null) {
+      window.clearTimeout(pulseTimerRef.current);
+    }
+    pulseTimerRef.current = window.setTimeout(() => {
+      setSimulatorHighlighted(false);
+      pulseTimerRef.current = null;
+    }, 2400);
+  }, []);
+
+  const handleFocusSimulator = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setMobileTab('rtc');
+      window.setTimeout(() => {
+        document.getElementById('simulador-rotacao-mobile')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 60);
+    } else {
+      document.getElementById('simulador-rotacao')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+    triggerSimulatorPulse();
+  }, [triggerSimulatorPulse]);
+
   const setRotationMode = (next: RotationMode) =>
     writeDraftPatch({ rotationMode: next });
   const setHumanDelaySec = (next: number) =>
@@ -286,6 +342,170 @@ export function SpellDamageCalculator({
     writeDraftPatch({ creaturePresetId: next });
   const setManualRtcState = (next: CombatRotationDraft['manualRtcState']) =>
     writeDraftPatch({ manualRtcState: next });
+
+  const clearRotationFeedback = () => {
+    setAppliedRotationHuntId(null);
+    setAppliedReceipt(null);
+  };
+
+  const handleApplyBestHuntRotation = (preset: DerivedHuntMatrixPreset) => {
+    const prevStats: CharacterCombatStats = {
+      ...stats,
+      elementSensitivities: { ...stats.elementSensitivities },
+    };
+    const prevDraft: Partial<Omit<CombatRotationDraft, 'vocation'>> = {
+      rotationMode,
+      humanDelaySec,
+      creaturePresetId: selectedPresetId,
+      manualRtcState,
+    };
+
+    const refPotion = potions.find((p) => p.id === stats.referenceManaPotionId);
+    const costPerMana =
+      (refPotion ? computePotionMetrics(refPotion).costPerMana : null) ?? 0.56;
+    const beforeSpells = SPELL_CATALOG.filter((s) => s.vocation === stats.vocation).map(
+      (sp) => computeSpellDamage(sp, stats, costPerMana),
+    );
+    const beforeOptimal = buildOptimalRtcSlots(beforeSpells, stats, isRubinOt);
+    const beforeManual =
+      manualRtcState && manualRtcState.isRubinOt === isRubinOt ? manualRtcState : null;
+    const beforeSpellSlots = beforeManual ? beforeManual.spellSlots : beforeOptimal.spellSlots;
+    const beforeRuneSlots = beforeManual ? beforeManual.runeSlots : beforeOptimal.runeSlots;
+    const beforeCombined = isRubinOt
+      ? [...beforeSpellSlots, ...beforeRuneSlots]
+      : beforeSpellSlots;
+    const beforeEffectiveMode: RotationMode = isRubinOt ? rotationMode : 'fixed';
+    const beforeSim =
+      beforeEffectiveMode === 'rtc'
+        ? simulateRtcCasterScenarios(beforeCombined, beforeSpells, stats)
+        : simulateFixedTurnCycle(
+            [...beforeCombined]
+              .sort((a, b) => {
+                if (a.priority !== b.priority) return a.priority - b.priority;
+                if (a.kind !== b.kind) return a.kind === 'spell' ? -1 : 1;
+                return a.slotId.localeCompare(b.slotId);
+              })
+              .map((s) => s.spellId)
+              .filter((id) => Boolean(id) && id !== 'none'),
+            beforeSpells,
+            humanDelaySec,
+          );
+
+    const summary: HuntBestiarySummary = {
+      matchedCount: preset.matchedCreatures,
+      totalCreatures: preset.totalCreatures,
+      unmatchedNames: preset.breakdown.filter((b) => !b.matched).map((b) => b.name),
+      weightedElements: { ...preset.weightedElements },
+      weightedMitigationPct: preset.weightedMitigationPct,
+      theoreticalTotalHp: 0,
+      theoreticalBaseExp: 0,
+      damageToHpRatio: null,
+      rawXpToBaseXpRatio: null,
+      bestElements: preset.bestElements,
+      avoidElements: preset.avoidElements,
+      rows: [],
+    };
+    const rec = recommendHuntRotation(summary, stats, potions, isRubinOt);
+    const weaponModeChanged =
+      stats.vocation === 'ek' &&
+      Boolean(rec.suggestedKnightWeaponElement) &&
+      stats.knightWeaponMode === 'physical';
+    const nextKnightElement =
+      stats.vocation === 'ek' && rec.suggestedKnightWeaponElement
+        ? rec.suggestedKnightWeaponElement
+        : null;
+
+    setUndoSnapshot({
+      stats: prevStats,
+      draft: prevDraft,
+      huntId: preset.id,
+    });
+    setSelectedPresetId(preset.id);
+    onChangeStats({
+      ...stats,
+      monsterMitigationPct: rec.weightedMitigationPct,
+      elementSensitivities: { ...rec.weightedElements },
+      ...(stats.vocation === 'ek' && nextKnightElement
+        ? {
+            knightWeaponMode:
+              stats.knightWeaponMode === 'physical'
+                ? 'elemental-100'
+                : stats.knightWeaponMode,
+            knightWeaponElement: nextKnightElement,
+          }
+        : {}),
+    });
+    writeDraftPatch({
+      rotationMode: rec.rotationMode,
+      creaturePresetId: preset.id,
+      manualRtcState: {
+        isRubinOt,
+        spellSlots: rec.suggestedSpellSlots,
+        runeSlots: rec.suggestedRuneSlots,
+      },
+    });
+    upsertLocalRtcHuntProfile(
+      {
+        huntKey: preset.id,
+        displayName: preset.displayName,
+        vocation: stats.vocation,
+        rotationMode: rec.rotationMode,
+        weightedElements: { ...rec.weightedElements },
+        weightedMitigationPct: rec.weightedMitigationPct,
+        maxMonsterDmg: 0,
+        suggestedSpellSlots: rec.suggestedSpellSlots,
+        suggestedRuneSlots: rec.suggestedRuneSlots,
+        suggestedOrderNames: rec.suggestedOrderNames,
+        suggestedDpsAoe: rec.suggestedDpsAoe,
+        suggestedGpPerHour: rec.suggestedGpPerHour,
+        suggestedKnightWeaponElement: rec.suggestedKnightWeaponElement,
+        ineffectiveAlerts: rec.ineffectiveAlerts,
+        matchedCount: preset.matchedCreatures,
+        totalCreatures: preset.totalCreatures,
+        pullAssumed: stats.aoeTargets,
+        source: 'hunt-local-draft',
+        updatedAtMs: Date.now(),
+      },
+      userId,
+    );
+
+    const dpsBefore = Math.round(beforeSim.dpsAoe);
+    const dpsAfter = Math.round(rec.suggestedDpsAoe);
+    const gpBefore = Math.round(beforeSim.totalGpPerHour);
+    const gpAfter = Math.round(rec.suggestedGpPerHour);
+    const weaponSwitched =
+      stats.vocation === 'ek' &&
+      nextKnightElement !== null &&
+      (stats.knightWeaponElement !== nextKnightElement || weaponModeChanged);
+
+    setAppliedRotationHuntId(preset.id);
+    setAppliedReceipt({
+      huntId: preset.id,
+      huntName: preset.displayName,
+      dpsBefore,
+      dpsAfter,
+      gpBefore,
+      gpAfter,
+      rotationMode: rec.rotationMode,
+      orderNames: rec.suggestedOrderNames,
+      weaponElementFrom:
+        stats.vocation === 'ek' ? stats.knightWeaponElement : null,
+      weaponElementTo: nextKnightElement,
+      weaponModeChanged,
+      isAlreadyOptimal: Math.abs(dpsAfter - dpsBefore) <= 1 && !weaponSwitched,
+      appliedAtMs: Date.now(),
+    });
+    triggerSimulatorPulse();
+  };
+
+  const handleUndoBestHuntRotation = () => {
+    if (!undoSnapshot) return;
+    onChangeStats(undoSnapshot.stats);
+    writeDraftPatch(undoSnapshot.draft);
+    setUndoSnapshot(null);
+    clearRotationFeedback();
+    triggerSimulatorPulse();
+  };
 
   const manaPotions = useMemo(
     () => potions.filter((p) => p.manaMax > 0),
@@ -765,6 +985,9 @@ export function SpellDamageCalculator({
       reports={reports}
       userId={userId}
       onSelectDerivedHunt={(preset) => {
+        if (preset.id !== appliedRotationHuntId) {
+          clearRotationFeedback();
+        }
         setSelectedPresetId(preset.id);
         onChangeStats({
           ...stats,
@@ -773,6 +996,7 @@ export function SpellDamageCalculator({
         });
       }}
       onSelectStaticPreset={(preset) => {
+        clearRotationFeedback();
         setSelectedPresetId(preset.id);
         onChangeStats({
           ...stats,
@@ -782,6 +1006,7 @@ export function SpellDamageCalculator({
         });
       }}
       onSelectCreature={(creature) => {
+        clearRotationFeedback();
         setSelectedPresetId('');
         onChangeStats({
           ...stats,
@@ -790,18 +1015,21 @@ export function SpellDamageCalculator({
         });
       }}
       onSelectNeutral={() => {
+        clearRotationFeedback();
         setSelectedPresetId('');
         updateField('elementSensitivities', {
           ...NEUTRAL_ELEMENT_SENSITIVITIES,
         });
       }}
       onSelectExample={() => {
+        clearRotationFeedback();
         setSelectedPresetId('');
         updateField('elementSensitivities', {
           ...EXAMPLE_CREATURE_SENSITIVITIES,
         });
       }}
       onChangeElement={(key, nextVal) => {
+        clearRotationFeedback();
         if (selectedPresetId) {
           setSelectedPresetId('');
         }
@@ -810,6 +1038,11 @@ export function SpellDamageCalculator({
           [key]: nextVal,
         });
       }}
+      onApplyBestHuntRotation={handleApplyBestHuntRotation}
+      appliedRotationHuntId={appliedRotationHuntId}
+      appliedReceipt={appliedReceipt}
+      onUndoBestHuntRotation={undoSnapshot ? handleUndoBestHuntRotation : undefined}
+      onFocusSimulator={handleFocusSimulator}
     />
   );
 
@@ -1358,9 +1591,16 @@ export function SpellDamageCalculator({
         {/* Header — single clear title (no duplicated RTC Caster 0ms heading) */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-[var(--thl-text)] leading-tight">
-              {dict.spells.fixedTitle}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-base font-semibold text-[var(--thl-text)] leading-tight">
+                {dict.spells.fixedTitle}
+              </h2>
+              {simulatorHighlighted && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--thl-accent)]/15 border border-[var(--thl-accent)]/40 text-[10px] font-semibold text-[var(--thl-accent)] animate-pulse">
+                  {dict.spells.matrixSimUpdatedBadge}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[var(--thl-text-muted)] mt-0.5 truncate">
               {effectiveRotationMode === 'rtc'
                 ? dict.spells.rtcSubtitleRubinot
@@ -2478,7 +2718,14 @@ export function SpellDamageCalculator({
 
         {/* Mobile Panel 3: RTC Caster */}
         {mobileTab === 'rtc' && (
-          <section className="p-4 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)]">
+          <section
+            id="simulador-rotacao-mobile"
+            className={`p-4 rounded-xl bg-[var(--thl-card)] border transition-all duration-300 ${
+              simulatorHighlighted
+                ? 'border-[var(--thl-accent)] ring-2 ring-[var(--thl-accent)]/50 shadow-[0_0_24px_rgba(245,158,11,0.22)]'
+                : 'border-[var(--thl-border)]'
+            }`}
+          >
             {renderRtcPanel('m-rtc', true)}
           </section>
         )}
@@ -2496,7 +2743,14 @@ export function SpellDamageCalculator({
           </section>
 
           {/* Right Column (4 cols): Simulador de Rotação */}
-          <aside className="lg:col-span-4 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 xl:p-6 flex flex-col min-w-0">
+          <aside
+            id="simulador-rotacao"
+            className={`lg:col-span-4 rounded-xl bg-[var(--thl-card)] border p-5 xl:p-6 flex flex-col min-w-0 transition-all duration-300 ${
+              simulatorHighlighted
+                ? 'border-[var(--thl-accent)] ring-2 ring-[var(--thl-accent)]/50 shadow-[0_0_28px_rgba(245,158,11,0.24)]'
+                : 'border-[var(--thl-border)]'
+            }`}
+          >
             {renderRtcPanel('d-rtc', false)}
           </aside>
         </div>

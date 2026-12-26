@@ -30,6 +30,8 @@ describe('SuppliesLab', () => {
     const user = userEvent.setup();
     const { props } = renderSuppliesLab();
 
+    await user.click(screen.getByRole('tab', { name: /Poções/i }));
+
     const unitPriceInput = screen.getByLabelText('Preço Unitário (gp)');
     fireEvent.change(unitPriceInput, { target: { value: '180' } });
 
@@ -45,6 +47,8 @@ describe('SuppliesLab', () => {
   it('filters potions in NPC/Market table, resets defaults, and switches cap simulator modes', async () => {
     const user = userEvent.setup();
     const { props } = renderSuppliesLab();
+
+    await user.click(screen.getByRole('tab', { name: /Poções/i }));
 
     await user.click(
       screen.getByRole('tab', { name: /Comparativo NPC\/Market|NPC \/ Market/i }),

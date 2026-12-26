@@ -1109,7 +1109,18 @@ describe('runValidationChecks', () => {
       workspaceFingerprint: 'fp1',
     });
     expect(envRes.status).toBe('passed');
-    expect(envRes.output.trim()).toBe('TOK=NONE');
+    expect(envRes.output).not.toContain('super-secret');
+    const cleanEnvLines = envRes.output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(
+        (line) =>
+          line.length > 0 &&
+          !line.includes('ExperimentalWarning') &&
+          !line.includes('UNDICI-EHPA') &&
+          !line.includes('--trace-warnings'),
+      );
+    expect(cleanEnvLines).toEqual(['TOK=NONE']);
 
     // Concurrency lock + timeout
     const p1 = runValidationChecks({
