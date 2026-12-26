@@ -1473,4 +1473,3 @@ export function areReportsSameCharacter(
 ): boolean {
   return getReportCharacterKey(a) === getReportCharacterKey(b);
 }
-

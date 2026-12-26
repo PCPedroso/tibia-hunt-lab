@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Calculator,
+  Check,
   ChevronDown,
   Crosshair,
   Flame,
@@ -13,8 +17,10 @@ import {
   Search,
   Skull,
   Snowflake,
+  Sparkles,
   Sun,
   Swords,
+  Undo2,
   X,
   Zap,
 } from 'lucide-react';
@@ -42,7 +48,7 @@ import {
   buildDerivedHuntMatrixPresets,
   collectUniqueReportMonsterNames,
 } from '@/lib/huntMatrixPresets';
-import { formatNumber } from '@/lib/potions';
+import { formatGpCompact, formatNumber } from '@/lib/potions';
 import type { RealHuntReport } from '@/lib/realReports';
 import { useI18n } from '@/lib/i18n/context';
 import { NumericInput } from '@/components/NumericInput';
@@ -83,6 +89,22 @@ const BESTIARY_ELEMENT_ORDER: Array<{
   { key: 'Healing', label: 'Healing', Icon: Heart, iconColor: 'text-blue-600 dark:text-blue-400' },
 ];
 
+export interface RotationApplyReceipt {
+  huntId: string;
+  huntName: string;
+  dpsBefore: number;
+  dpsAfter: number;
+  gpBefore: number;
+  gpAfter: number;
+  rotationMode: 'rtc' | 'fixed';
+  orderNames: string[];
+  weaponElementFrom: string | null;
+  weaponElementTo: string | null;
+  weaponModeChanged: boolean;
+  isAlreadyOptimal: boolean;
+  appliedAtMs: number;
+}
+
 interface ElementalMatrixPanelProps {
   idPrefix: string;
   compactMobile?: boolean;
@@ -96,6 +118,11 @@ interface ElementalMatrixPanelProps {
   onSelectNeutral: () => void;
   onSelectExample: () => void;
   onChangeElement: (key: keyof ElementSensitivities, nextVal: number) => void;
+  onApplyBestHuntRotation?: (preset: DerivedHuntMatrixPreset) => void;
+  appliedRotationHuntId?: string | null;
+  appliedReceipt?: RotationApplyReceipt | null;
+  onUndoBestHuntRotation?: () => void;
+  onFocusSimulator?: () => void;
 }
 
 export function ElementalMatrixPanel({
@@ -111,6 +138,11 @@ export function ElementalMatrixPanel({
   onSelectNeutral,
   onSelectExample,
   onChangeElement,
+  onApplyBestHuntRotation,
+  appliedRotationHuntId = null,
+  appliedReceipt = null,
+  onUndoBestHuntRotation,
+  onFocusSimulator,
 }: ElementalMatrixPanelProps) {
   const { locale, dict, formatMsg } = useI18n();
   const [storeVersion, setStoreVersion] = useState(0);
@@ -126,6 +158,7 @@ export function ElementalMatrixPanel({
   const [isSearchingCreature, setIsSearchingCreature] = useState(false);
   const [creatureNotFoundQuery, setCreatureNotFoundQuery] = useState<string | null>(null);
   const [selectedCreature, setSelectedCreature] = useState<CreatureBestiaryInfo | null>(null);
+  const [previousHuntPreset, setPreviousHuntPreset] = useState<DerivedHuntMatrixPreset | null>(null);
   const [creatureSuggestions, setCreatureSuggestions] = useState<string[]>([]);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
@@ -439,9 +472,26 @@ export function ElementalMatrixPanel({
     }
   };
 
-  const handleLookupCreature = async (rawName: string) => {
+  const handleReturnToPreviousHunt = () => {
+    if (!previousHuntPreset) return;
+    const target = previousHuntPreset;
+    setPreviousHuntPreset(null);
+    setMode('hunt');
+    setSelectedCreature(null);
+    setCreatureNotFoundQuery(null);
+    setEditedManually(false);
+    onSelectDerivedHunt(target);
+  };
+
+  const handleLookupCreature = async (
+    rawName: string,
+    fromHunt?: DerivedHuntMatrixPreset | null,
+  ) => {
     const trimmed = rawName.trim();
     if (!trimmed) return;
+    if (fromHunt) {
+      setPreviousHuntPreset(fromHunt);
+    }
     setIsSuggestionsOpen(false);
     setActiveSuggestionIdx(-1);
     setCreatureNotFoundQuery(null);
@@ -520,6 +570,7 @@ export function ElementalMatrixPanel({
             aria-pressed={mode === 'hunt'}
             onClick={() => {
               setMode('hunt');
+              setPreviousHuntPreset(null);
               setCreatureNotFoundQuery(null);
             }}
             className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -550,6 +601,31 @@ export function ElementalMatrixPanel({
       {/* Mode-specific selector bar */}
       {mode === 'creature' ? (
         <div className="flex flex-col gap-2">
+          <AnimatePresence initial={false}>
+            {previousHuntPreset && (
+              <motion.div
+                key="back-to-hunt"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <button
+                  type="button"
+                  onClick={handleReturnToPreviousHunt}
+                  className="inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-md border border-[var(--thl-accent)]/40 bg-[var(--thl-accent)]/10 text-[11px] font-semibold text-[var(--thl-accent)] hover:bg-[var(--thl-accent)]/20 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {formatMsg(dict.spells.matrixBackToHuntBtn, {
+                      hunt: previousHuntPreset.displayName,
+                    })}
+                  </span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1244,12 +1320,199 @@ export function ElementalMatrixPanel({
                     {dict.spells.matrixAnalysisTitle}
                   </span>
                 </div>
-                {activeDerivedPreset.matchedCreatures > 0 && (
-                  <span className="text-[10px] text-[var(--thl-text-muted)]">
-                    {dict.spells.matrixAnalysisClickHint}
-                  </span>
+                {activeDerivedPreset.matchedCreatures > 0 && onApplyBestHuntRotation && (
+                  <button
+                    type="button"
+                    onClick={() => onApplyBestHuntRotation(activeDerivedPreset)}
+                    title={dict.spells.matrixApplyRotationHint}
+                    className={`inline-flex items-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      appliedRotationHuntId === activeDerivedPreset.id
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--thl-accent)] border-[var(--thl-accent)] text-[var(--thl-on-accent)] hover:opacity-90'
+                    }`}
+                  >
+                    {appliedRotationHuntId === activeDerivedPreset.id ? (
+                      <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {appliedRotationHuntId === activeDerivedPreset.id
+                        ? dict.spells.matrixApplyRotationDone
+                        : dict.spells.matrixApplyRotationBtn}
+                    </span>
+                  </button>
                 )}
               </div>
+
+              <AnimatePresence initial={false}>
+                {appliedReceipt && appliedReceipt.huntId === activeDerivedPreset.id && (() => {
+                  const dpsDelta = appliedReceipt.dpsAfter - appliedReceipt.dpsBefore;
+                  const dpsDeltaPct =
+                    appliedReceipt.dpsBefore > 0
+                      ? (dpsDelta / appliedReceipt.dpsBefore) * 100
+                      : 0;
+                  const gpDelta = appliedReceipt.gpAfter - appliedReceipt.gpBefore;
+                  const maxDps = Math.max(
+                    1,
+                    appliedReceipt.dpsBefore,
+                    appliedReceipt.dpsAfter,
+                  );
+                  const beforeBarPct = Math.max(4, Math.round((appliedReceipt.dpsBefore / maxDps) * 100));
+                  const afterBarPct = Math.max(4, Math.round((appliedReceipt.dpsAfter / maxDps) * 100));
+                  const weaponSwitched =
+                    appliedReceipt.weaponElementTo &&
+                    (appliedReceipt.weaponElementFrom !== appliedReceipt.weaponElementTo ||
+                      appliedReceipt.weaponModeChanged);
+
+                  return (
+                    <motion.div
+                      key={`receipt-${appliedReceipt.appliedAtMs}`}
+                      initial={{ opacity: 0, y: -8, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                      className="rounded-lg border border-emerald-500/35 bg-emerald-500/[0.06] px-3 py-2.5 flex flex-col gap-2"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Check
+                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            {dict.spells.matrixReceiptTitle}
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-[var(--thl-text-muted)]">
+                            · {appliedReceipt.isAlreadyOptimal
+                              ? dict.spells.matrixReceiptAlreadyOptimal
+                              : dpsDelta > 0
+                                ? `+${formatNumber(dpsDelta, 0, locale)} (${dpsDeltaPct >= 0 ? '+' : ''}${dpsDeltaPct.toFixed(1)}%)`
+                                : `${formatNumber(dpsDelta, 0, locale)} (${dpsDeltaPct.toFixed(1)}%)`}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {onFocusSimulator && (
+                            <button
+                              type="button"
+                              onClick={onFocusSimulator}
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded border border-[var(--thl-border)] bg-[var(--thl-card)] text-[10px] font-semibold text-[var(--thl-text)] hover:border-[var(--thl-accent)] hover:text-[var(--thl-accent)] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <span>{dict.spells.matrixReceiptFocusSimBtn}</span>
+                              <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            </button>
+                          )}
+                          {onUndoBestHuntRotation && (
+                            <button
+                              type="button"
+                              onClick={onUndoBestHuntRotation}
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded border border-[var(--thl-border)] bg-[var(--thl-card)] text-[10px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Undo2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>{dict.spells.matrixReceiptUndoBtn}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] tabular-nums">
+                        <div className="rounded-md bg-[var(--thl-card)]/80 border border-[var(--thl-border)]/70 px-2.5 py-1.5 flex flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] uppercase tracking-wider text-[var(--thl-text-muted)] font-medium">
+                              {dict.spells.matrixReceiptDpsLabel}
+                            </span>
+                            <span className="font-mono font-semibold text-[var(--thl-text)]">
+                              {formatNumber(appliedReceipt.dpsBefore, 0, locale)} → {formatNumber(appliedReceipt.dpsAfter, 0, locale)}
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <div className="h-1.5 rounded-full bg-[var(--thl-bg)] overflow-hidden">
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${beforeBarPct}%` }}
+                                transition={{ duration: 0.35, ease: 'easeOut' }}
+                                className="h-full rounded-full bg-[var(--thl-text-muted)]/45"
+                              />
+                            </div>
+                            <div className="h-1.5 rounded-full bg-[var(--thl-bg)] overflow-hidden">
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${afterBarPct}%` }}
+                                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.05 }}
+                                className={`h-full rounded-full ${
+                                  dpsDelta > 0
+                                    ? 'bg-emerald-500'
+                                    : dpsDelta < 0
+                                      ? 'bg-amber-500'
+                                      : 'bg-[var(--thl-accent)]'
+                                }`}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="rounded-md bg-[var(--thl-card)]/80 border border-[var(--thl-border)]/70 px-2.5 py-1.5 flex flex-col justify-between gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] uppercase tracking-wider text-[var(--thl-text-muted)] font-medium">
+                              {dict.spells.matrixReceiptCostLabel}
+                            </span>
+                            <span className="font-mono font-medium text-[var(--thl-text)]">
+                              {formatGpCompact(appliedReceipt.gpBefore, locale)} → {formatGpCompact(appliedReceipt.gpAfter, locale)}
+                              {gpDelta !== 0 && (
+                                <span
+                                  className={`ml-1 text-[10px] ${
+                                    gpDelta < 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-amber-600 dark:text-amber-300'
+                                  }`}
+                                >
+                                  ({gpDelta > 0 ? '+' : ''}{formatGpCompact(gpDelta, locale)})
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          {weaponSwitched && (
+                            <div className="flex items-center justify-between gap-2 text-[10px]">
+                              <span className="uppercase tracking-wider text-[var(--thl-text-muted)] font-medium">
+                                {dict.spells.matrixReceiptWeaponLabel}
+                              </span>
+                              <span className="font-mono font-semibold text-[var(--thl-accent)]">
+                                {appliedReceipt.weaponElementFrom ?? '—'} → {appliedReceipt.weaponElementTo}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {appliedReceipt.orderNames.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="uppercase tracking-wider text-[var(--thl-text-muted)] font-medium mr-0.5">
+                            {dict.spells.matrixReceiptOrderLabel}:
+                          </span>
+                          {appliedReceipt.orderNames.slice(0, 6).map((name, idx) => (
+                            <span key={`${name}-${idx}`} className="inline-flex items-center gap-1">
+                              {idx > 0 && (
+                                <span aria-hidden="true" className="text-[var(--thl-text-muted)]">
+                                  →
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--thl-border)] bg-[var(--thl-card)] font-medium text-[var(--thl-text)]">
+                                <span className="font-mono text-[9px] text-[var(--thl-accent)]">
+                                  {idx + 1}
+                                </span>
+                                <span>{name}</span>
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </motion.div>
+                  );
+                })()}
+              </AnimatePresence>
 
               <p className="text-[11px] text-[var(--thl-text-muted)] leading-relaxed">
                 {dict.spells.matrixAnalysisBody}
@@ -1298,7 +1561,7 @@ export function ElementalMatrixPanel({
                           onClick={() => {
                             if (!row.matched) return;
                             setCreatureQuery(row.name);
-                            void handleLookupCreature(row.name);
+                            void handleLookupCreature(row.name, activeDerivedPreset);
                           }}
                           className={`group relative w-full text-left rounded-md border px-2.5 py-1.5 overflow-hidden transition-colors flex items-center justify-between gap-2 ${
                             row.matched

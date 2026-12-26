@@ -1822,7 +1822,7 @@ describe('RealReportsHub · character isolation', () => {
       characterName: 'RP Main',
       killedMonsters: [{ name: 'Behemoth', count: 98 }],
       durationSeconds: 1503,
-      createdAt: '2026-12-23T08:50:00.000Z',
+      createdAtMs: Date.parse('2026-12-23T08:50:00.000Z'),
     };
     const repB: RealHuntReport = {
       ...base,
@@ -1835,7 +1835,7 @@ describe('RealReportsHub · character isolation', () => {
       characterName: 'RP Main',
       killedMonsters: [{ name: 'Elder Wyrm', count: 140 }],
       durationSeconds: 1331,
-      createdAt: '2026-12-23T16:47:00.000Z',
+      createdAtMs: Date.parse('2026-12-23T16:47:00.000Z'),
     };
 
     renderWithI18n(

@@ -138,6 +138,8 @@ describe('ElementalMatrixPanel', () => {
       makeReport('r5', [{ name: 'Gazer Spectre', count: 90 }], 'char-2'),
     ];
 
+    const onApplyBestHuntRotation = vi.fn();
+
     render(
       <I18nProvider>
         <ElementalMatrixPanel
@@ -150,12 +152,17 @@ describe('ElementalMatrixPanel', () => {
           onSelectNeutral={vi.fn()}
           onSelectExample={vi.fn()}
           onChangeElement={vi.fn()}
+          onApplyBestHuntRotation={onApplyBestHuntRotation}
         />
       </I18nProvider>,
     );
 
     expect(screen.getByText(/400 abates/i)).toBeInTheDocument();
     expect(screen.getByText(/Mitig\. 14%/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Aplicar melhor rotação/i }));
+    expect(onApplyBestHuntRotation).toHaveBeenCalledTimes(1);
+    expect(onApplyBestHuntRotation.mock.calls[0]![0].id).toBe('hunt:cobra-bastion');
 
     await user.click(screen.getByRole('button', { name: /Mais locais \(5\)/i }));
     const search = screen.getByPlaceholderText(/Buscar localização ou criatura/i);
@@ -250,6 +257,9 @@ describe('ElementalMatrixPanel', () => {
     const user = userEvent.setup();
     const onSelectCreature = vi.fn();
 
+    const onSelectDerivedHunt = vi.fn();
+    const onUndoBestHuntRotation = vi.fn();
+    const onFocusSimulator = vi.fn();
     const reports: RealHuntReport[] = [
       makeReport(
         'r1',
@@ -268,17 +278,47 @@ describe('ElementalMatrixPanel', () => {
           elementSensitivities={NEUTRAL_ELEMENT_SENSITIVITIES}
           selectedPresetId="hunt:cobra-bastion"
           reports={reports}
-          onSelectDerivedHunt={vi.fn()}
+          onSelectDerivedHunt={onSelectDerivedHunt}
           onSelectStaticPreset={vi.fn()}
           onSelectCreature={onSelectCreature}
           onSelectNeutral={vi.fn()}
           onSelectExample={vi.fn()}
           onChangeElement={vi.fn()}
+          appliedReceipt={{
+            huntId: 'hunt:cobra-bastion',
+            huntName: 'Cobra Bastion',
+            dpsBefore: 1200,
+            dpsAfter: 1440,
+            gpBefore: 100000,
+            gpAfter: 92000,
+            rotationMode: 'rtc',
+            orderNames: ['Exori Gran', 'Exori'],
+            weaponElementFrom: 'Physical',
+            weaponElementTo: 'Ice',
+            weaponModeChanged: true,
+            isAlreadyOptimal: false,
+            appliedAtMs: 1,
+          }}
+          onUndoBestHuntRotation={onUndoBestHuntRotation}
+          onFocusSimulator={onFocusSimulator}
         />
       </I18nProvider>,
     );
 
     expect(screen.getByText(/Como esta análise foi calculada/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Clique em uma criatura para inspecionar/i),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Rotação otimizada aplicada/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+240 \(\+20\.0%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Physical → Ice/i)).toBeInTheDocument();
+    expect(screen.getByText('Exori Gran')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ver no simulador/i }));
+    expect(onFocusSimulator).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: /Desfazer/i }));
+    expect(onUndoBestHuntRotation).toHaveBeenCalledTimes(1);
+
     await user.click(screen.getByRole('button', { name: /Cobra Assassin/i }));
 
     expect(onSelectCreature).toHaveBeenCalledTimes(1);
@@ -289,6 +329,14 @@ describe('ElementalMatrixPanel', () => {
     );
     expect(screen.getByText(/HP 1\.000/i)).toBeInTheDocument();
     expect(screen.getByText(/Valores diretos do bestiário/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Voltar para Cobra Bastion/i }));
+    expect(onSelectDerivedHunt).toHaveBeenCalledTimes(1);
+    expect(onSelectDerivedHunt.mock.calls[0]![0].id).toBe('hunt:cobra-bastion');
+    expect(screen.getByRole('button', { name: /Hunt \/ Local/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('shows live autocomplete suggestions only after 3 characters and applies the chosen creature', async () => {

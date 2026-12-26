@@ -271,7 +271,8 @@ describe('EquipmentBuilder', () => {
     await user.click(within(weaponDialog).getByRole('button', { name: /Soulshredder/i }));
 
     expect(screen.getByRole('heading', { name: 'Soulshredder' })).toBeInTheDocument();
-    expect(screen.getAllByText('S/ arte').length).toBeGreaterThan(0);
+    // Default sprite style is 'tibia' and Soulshredder has originalSpriteUrl, so no 'S/ arte' badge is shown
+    expect(screen.queryByText('S/ arte')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Escudo / Spellbook: Bloq.' }),
     ).toBeInTheDocument();
@@ -349,33 +350,27 @@ describe('EquipmentBuilder', () => {
     });
     expect(compareButtons).toHaveLength(2);
     await user.click(compareButtons[0]);
-    const compareDialog1 = screen.getByRole('dialog', { name: 'Comparação de Atributos' });
+    const compareDialog1 = screen.getByRole('dialog', { name: /Comparação de Atributos/i });
     expect(within(compareDialog1).getByText('Boots of Haste')).toBeInTheDocument();
 
-    // "Só diferenças" is selected by default and rendered before "Mostrar todos"
-    const diffOnlyBtn = within(compareDialog1).getByRole('button', { name: 'Só diferenças' });
+    // Diff-only mode is active by default (toggle button offers "Mostrar todos")
     const showAllBtn = within(compareDialog1).getByRole('button', { name: 'Mostrar todos' });
-    expect(diffOnlyBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(showAllBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(
-      Boolean(diffOnlyBtn.compareDocumentPosition(showAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    // Both items have Level 0, so it is hidden when "Só diferenças" is active
+    // Both items have Level 0, so it is hidden when diff-only mode is active
     expect(within(compareDialog1).queryByText('Level mínimo')).not.toBeInTheDocument();
 
     await user.click(showAllBtn);
-    expect(showAllBtn).toHaveAttribute('aria-pressed', 'true');
     expect(within(compareDialog1).getByText('Level mínimo')).toBeInTheDocument();
+    const diffOnlyBtn = within(compareDialog1).getByRole('button', { name: 'Só diferenças' });
     await user.click(diffOnlyBtn);
-    expect(diffOnlyBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(compareDialog1).queryByText('Level mínimo')).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Comparação de Atributos/i })).not.toBeInTheDocument();
 
     await user.click(compareButtons[1]);
-    const compareDialog2 = screen.getByRole('dialog', { name: 'Comparação de Atributos' });
+    const compareDialog2 = screen.getByRole('dialog', { name: /Comparação de Atributos/i });
     expect(within(compareDialog2).getByText('Boots of Haste')).toBeInTheDocument();
     await user.click(within(compareDialog2).getAllByRole('button', { name: 'Fechar' })[1]);
-    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Comparação de Atributos/i })).not.toBeInTheDocument();
 
     // Inspeção & Aprimoramentos also shows next upgrade and BIS for the selected equipped slot
     const inspectorUpgrades = screen.getByTestId('inspector-slot-upgrades');
@@ -388,13 +383,13 @@ describe('EquipmentBuilder', () => {
     expect(inspectorCompareButtons).toHaveLength(2);
     await user.click(inspectorCompareButtons[0]);
     const inspectorCompareDialog = screen.getByRole('dialog', {
-      name: 'Comparação de Atributos',
+      name: /Comparação de Atributos/i,
     });
     expect(
-      within(inspectorCompareDialog).getByRole('button', { name: 'Só diferenças' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(inspectorCompareDialog).getByRole('button', { name: 'Mostrar todos' }),
+    ).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Comparação de Atributos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Comparação de Atributos/i })).not.toBeInTheDocument();
 
     // Switch priority focus to Cura & Sustain and Solo/Grupo
     await user.click(within(advisorSection).getByRole('button', { name: 'Cura & Sustain' }));
