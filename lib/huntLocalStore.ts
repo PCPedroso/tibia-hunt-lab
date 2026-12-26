@@ -1,3 +1,15 @@
+'use client';
+
+import type {
+  HuntAliasEntry,
+  HuntConfidence,
+  HuntNameSource,
+  HuntRecognitionResult,
+} from '@/lib/huntRecognizer';
+import {
+  STORAGE_CAPABILITIES,
+  buildScopedStorageKey,
+} from '@/lib/storageCapabilities';
 import type {
   ElementSensitivities,
   ElementalWeaponType,
@@ -6,35 +18,33 @@ import type {
 } from '@/lib/spells';
 import type { HuntRotationIneffectiveAlert } from '@/lib/creatures';
 
-export const HUNT_LOCAL_STORE_EVENT = 'thl:hunt-local-store-changed';
+export const HUNT_LOCAL_STORE_EVENT = 'thl-hunt-local-store-change';
 
-export type HuntNameSource =
-  | 'user-renamed'
-  | 'auto-catalog'
-  | 'dominant-monster'
-  | 'short-sample'
-  | 'mixed-session';
+const ALIASES_BASE_KEY = STORAGE_CAPABILITIES['hunt-aliases'].localStorageKey!;
+const REPORT_META_BASE_KEY =
+  STORAGE_CAPABILITIES['report-hunt-links'].localStorageKey!;
+const RTC_PROFILES_BASE_KEY =
+  STORAGE_CAPABILITIES['hunt-rtc-profiles'].localStorageKey!;
 
-export type HuntConfidence = 'high' | 'medium' | 'low';
+const MAX_ALIASES = 150;
+const MAX_REPORT_META = 200;
+const MAX_RTC_PROFILES = 100;
 
 export interface ReportHuntMetaEntry {
+  reportId: string;
   huntKey: string;
+  spotId: string | null;
   displayName: string;
   nameSource: HuntNameSource;
   confidence: HuntConfidence;
   matchScorePct: number;
-  weightedBy: 'hp' | 'kills';
   signatureHash: string;
+  topMonsters: string[];
   monsterWeights: Record<string, number>;
+  weightedBy: 'hp' | 'count';
+  totalKills: number;
+  isShortSample: boolean;
   typicalBox?: number;
-  updatedAtMs: number;
-}
-
-export interface HuntAliasEntry {
-  signatureHash: string;
-  displayName: string;
-  monsterKeys: string[];
-  monsterWeights: Record<string, number>;
   updatedAtMs: number;
 }
 
@@ -60,19 +70,16 @@ export interface LocalRtcHuntProfile {
   updatedAtMs: number;
 }
 
-function scopeKey(base: string, userId?: string | null): string {
-  const cleanUser = userId?.trim();
-  return cleanUser ? `${base}:${cleanUser}` : `${base}:guest`;
+function emitStoreChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(HUNT_LOCAL_STORE_EVENT));
+  }
 }
 
-function isBrowser(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-}
-
-function readJsonRecord<T>(key: string): Record<string, T> {
-  if (!isBrowser()) return {};
+function safeReadMap<T>(storageKey: string): Record<string, T> {
+  if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
@@ -82,125 +89,210 @@ function readJsonRecord<T>(key: string): Record<string, T> {
   }
 }
 
-function writeJsonRecord<T>(key: string, value: Record<string, T>): void {
-  if (!isBrowser()) return;
+function safeWriteTrimmedMap<T extends { updatedAtMs: number }>(
+  storageKey: string,
+  map: Record<string, T>,
+  maxEntries: number,
+): void {
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    window.dispatchEvent(new CustomEvent(HUNT_LOCAL_STORE_EVENT));
+    const entries = Object.entries(map);
+    const finalMap =
+      entries.length > maxEntries
+        ? Object.fromEntries(
+            entries
+              .sort((a, b) => (a[1]?.updatedAtMs ?? 0) - (b[1]?.updatedAtMs ?? 0))
+              .slice(entries.length - maxEntries),
+          )
+        : map;
+    window.localStorage.setItem(storageKey, JSON.stringify(finalMap));
+    emitStoreChange();
   } catch {
-    // Ignore storage quota or private browsing errors
+    // Ignore localStorage quota errors
   }
 }
 
-export function readReportHuntMetaMap(
-  userId?: string | null,
-): Record<string, ReportHuntMetaEntry> {
-  return readJsonRecord<ReportHuntMetaEntry>(
-    scopeKey('thl-report-hunt-meta-v1', userId),
-  );
-}
+// --- Hunt Aliases ---
 
-export function saveReportHuntMeta(
-  reportId: string,
-  entry: ReportHuntMetaEntry,
-  userId?: string | null,
-  options?: { preserveUserRenamed?: boolean },
-): ReportHuntMetaEntry {
-  const key = scopeKey('thl-report-hunt-meta-v1', userId);
-  const current = readJsonRecord<ReportHuntMetaEntry>(key);
-  const existing = current[reportId];
-  if (
-    options?.preserveUserRenamed !== false &&
-    existing?.nameSource === 'user-renamed' &&
-    entry.nameSource !== 'user-renamed'
-  ) {
-    return existing;
-  }
-  const next: ReportHuntMetaEntry = {
-    ...entry,
-    updatedAtMs: entry.updatedAtMs || Date.now(),
-  };
-  current[reportId] = next;
-  writeJsonRecord(key, current);
-  return next;
-}
-
-export function removeReportHuntMeta(
-  reportId: string,
-  userId?: string | null,
-): void {
-  const key = scopeKey('thl-report-hunt-meta-v1', userId);
-  const current = readJsonRecord<ReportHuntMetaEntry>(key);
-  if (!(reportId in current)) return;
-  delete current[reportId];
-  writeJsonRecord(key, current);
-}
-
-export function pruneOrphanedReportHuntMeta(
-  validReportIds: string[],
-  userId?: string | null,
-): void {
-  const key = scopeKey('thl-report-hunt-meta-v1', userId);
-  const current = readJsonRecord<ReportHuntMetaEntry>(key);
-  const allowed = new Set(validReportIds);
-  let changed = false;
-  for (const id of Object.keys(current)) {
-    if (!allowed.has(id)) {
-      delete current[id];
-      changed = true;
-    }
-  }
-  if (changed) {
-    writeJsonRecord(key, current);
-  }
-}
-
-export function readHuntAliases(
-  userId?: string | null,
-): HuntAliasEntry[] {
-  const record = readJsonRecord<HuntAliasEntry>(
-    scopeKey('thl-hunt-aliases-v1', userId),
-  );
-  return Object.values(record).filter(
-    (entry): entry is HuntAliasEntry =>
-      Boolean(entry && typeof entry.signatureHash === 'string' && entry.displayName),
+export function readHuntAliases(uid?: string | null): HuntAliasEntry[] {
+  const key = buildScopedStorageKey(ALIASES_BASE_KEY, uid);
+  const map = safeReadMap<HuntAliasEntry>(key);
+  return Object.values(map).filter(
+    (entry) =>
+      entry &&
+      typeof entry.signatureHash === 'string' &&
+      typeof entry.displayName === 'string' &&
+      entry.displayName.trim().length > 0 &&
+      entry.monsterWeights &&
+      typeof entry.monsterWeights === 'object',
   );
 }
 
 export function upsertHuntAlias(
-  alias: HuntAliasEntry,
-  userId?: string | null,
-): HuntAliasEntry {
-  const key = scopeKey('thl-hunt-aliases-v1', userId);
-  const current = readJsonRecord<HuntAliasEntry>(key);
-  const next: HuntAliasEntry = {
-    ...alias,
-    updatedAtMs: alias.updatedAtMs || Date.now(),
+  entry: HuntAliasEntry,
+  uid?: string | null,
+): void {
+  const cleanName = entry.displayName.trim();
+  if (!entry.signatureHash || !cleanName) return;
+  const key = buildScopedStorageKey(ALIASES_BASE_KEY, uid);
+  const map = safeReadMap<HuntAliasEntry>(key);
+  map[entry.signatureHash] = {
+    ...entry,
+    displayName: cleanName.slice(0, 80),
+    updatedAtMs: entry.updatedAtMs || Date.now(),
   };
-  current[alias.signatureHash] = next;
-  writeJsonRecord(key, current);
-  return next;
+  safeWriteTrimmedMap(key, map, MAX_ALIASES);
 }
 
+// --- Report Hunt Metadata ---
+
+export function readReportHuntMetaMap(
+  uid?: string | null,
+): Record<string, ReportHuntMetaEntry> {
+  const key = buildScopedStorageKey(REPORT_META_BASE_KEY, uid);
+  return safeReadMap<ReportHuntMetaEntry>(key);
+}
+
+export function saveReportHuntMeta(
+  reportId: string,
+  result: HuntRecognitionResult,
+  uid?: string | null,
+  options?: { preserveUserRenamed?: boolean },
+): ReportHuntMetaEntry {
+  const key = buildScopedStorageKey(REPORT_META_BASE_KEY, uid);
+  const map = safeReadMap<ReportHuntMetaEntry>(key);
+  const existing = map[reportId];
+
+  if (
+    options?.preserveUserRenamed !== false &&
+    existing &&
+    existing.nameSource === 'user-renamed' &&
+    result.nameSource !== 'user-renamed'
+  ) {
+    return existing;
+  }
+
+  const nextEntry: ReportHuntMetaEntry = {
+    reportId,
+    huntKey: result.huntKey,
+    spotId: result.spotId,
+    displayName: result.displayName,
+    nameSource: result.nameSource,
+    confidence: result.confidence,
+    matchScorePct: result.matchScorePct,
+    signatureHash: result.signatureHash,
+    topMonsters: result.topMonsters,
+    monsterWeights: result.monsterWeights,
+    weightedBy: result.weightedBy,
+    totalKills: result.totalKills,
+    isShortSample: result.isShortSample,
+    typicalBox: result.typicalBox,
+    updatedAtMs: Date.now(),
+  };
+
+  map[reportId] = nextEntry;
+  safeWriteTrimmedMap(key, map, MAX_REPORT_META);
+  return nextEntry;
+}
+
+export function removeReportHuntMeta(
+  reportId: string,
+  uid?: string | null,
+): void {
+  const key = buildScopedStorageKey(REPORT_META_BASE_KEY, uid);
+  const map = safeReadMap<ReportHuntMetaEntry>(key);
+  if (!(reportId in map)) return;
+  delete map[reportId];
+  safeWriteTrimmedMap(key, map, MAX_REPORT_META);
+}
+
+export function pruneOrphanedReportHuntMeta(
+  validReportIds: string[],
+  uid?: string | null,
+): number {
+  const key = buildScopedStorageKey(REPORT_META_BASE_KEY, uid);
+  const map = safeReadMap<ReportHuntMetaEntry>(key);
+  const validSet = new Set(validReportIds);
+  let removed = 0;
+  for (const id of Object.keys(map)) {
+    if (!validSet.has(id)) {
+      delete map[id];
+      removed += 1;
+    }
+  }
+  if (removed > 0) {
+    safeWriteTrimmedMap(key, map, MAX_REPORT_META);
+  }
+  return removed;
+}
+
+// --- Local RTC Caster Hunt Profiles ---
+
 export function readLocalRtcHuntProfiles(
-  userId?: string | null,
+  uid?: string | null,
 ): Record<string, LocalRtcHuntProfile> {
-  return readJsonRecord<LocalRtcHuntProfile>(
-    scopeKey('thl-rtc-hunt-profiles-v1', userId),
-  );
+  const key = buildScopedStorageKey(RTC_PROFILES_BASE_KEY, uid);
+  return safeReadMap<LocalRtcHuntProfile>(key);
 }
 
 export function upsertLocalRtcHuntProfile(
   profile: LocalRtcHuntProfile,
-  userId?: string | null,
+  uid?: string | null,
 ): LocalRtcHuntProfile {
-  const key = scopeKey('thl-rtc-hunt-profiles-v1', userId);
-  const current = readJsonRecord<LocalRtcHuntProfile>(key);
-  const next: LocalRtcHuntProfile = {
+  const key = buildScopedStorageKey(RTC_PROFILES_BASE_KEY, uid);
+  const map = safeReadMap<LocalRtcHuntProfile>(key);
+  const cleanProfile: LocalRtcHuntProfile = {
     ...profile,
-    updatedAtMs: profile.updatedAtMs || Date.now(),
+    displayName: profile.displayName.trim().slice(0, 80) || profile.huntKey,
+    source: 'hunt-local-draft',
+    updatedAtMs: Date.now(),
   };
-  current[profile.huntKey] = next;
-  writeJsonRecord(key, current);
-  return next;
+  map[cleanProfile.huntKey] = cleanProfile;
+  safeWriteTrimmedMap(key, map, MAX_RTC_PROFILES);
+  return cleanProfile;
+}
+
+export function removeLocalRtcHuntProfile(
+  huntKey: string,
+  uid?: string | null,
+): void {
+  const key = buildScopedStorageKey(RTC_PROFILES_BASE_KEY, uid);
+  const map = safeReadMap<LocalRtcHuntProfile>(key);
+  if (!(huntKey in map)) return;
+  delete map[huntKey];
+  safeWriteTrimmedMap(key, map, MAX_RTC_PROFILES);
+}
+
+export function countScopedHuntCacheEntries(uid?: string | null): {
+  huntAliasesCount: number;
+  reportHuntMetaCount: number;
+  rtcHuntProfilesCount: number;
+} {
+  return {
+    huntAliasesCount: Object.keys(
+      safeReadMap(buildScopedStorageKey(ALIASES_BASE_KEY, uid)),
+    ).length,
+    reportHuntMetaCount: Object.keys(
+      safeReadMap(buildScopedStorageKey(REPORT_META_BASE_KEY, uid)),
+    ).length,
+    rtcHuntProfilesCount: Object.keys(
+      safeReadMap(buildScopedStorageKey(RTC_PROFILES_BASE_KEY, uid)),
+    ).length,
+  };
+}
+
+export function clearScopedHuntCaches(uid?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(buildScopedStorageKey(ALIASES_BASE_KEY, uid));
+    window.localStorage.removeItem(
+      buildScopedStorageKey(REPORT_META_BASE_KEY, uid),
+    );
+    window.localStorage.removeItem(
+      buildScopedStorageKey(RTC_PROFILES_BASE_KEY, uid),
+    );
+    emitStoreChange();
+  } catch {
+    // Ignore storage removal errors
+  }
 }

@@ -7,7 +7,6 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-  type KeyboardEvent,
 } from 'react';
 import { AlertTriangle, CheckCircle2, Upload } from 'lucide-react';
 import { ImportFolderBar } from '@/components/ImportFolderBar';
@@ -68,6 +67,8 @@ export interface AnalyserImageImportProps {
   /** Permite trocar o personagem alvo direto a partir de um alerta crítico. */
   canSwitchCharacter?: boolean;
   onSwitchCharacter?: () => void;
+  /** Acionado quando um print começa a ser lido (upload, drag ou Ctrl+V) para o modal focar esta etapa. */
+  onPrintActivity?: () => void;
 }
 
 interface ReadResult {
@@ -146,6 +147,7 @@ export function AnalyserImageImport({
   onToggleApplySkills,
   canSwitchCharacter,
   onSwitchCharacter,
+  onPrintActivity,
 }: AnalyserImageImportProps) {
   const { locale, dict, formatMsg } = useI18n();
   const d = dict.reports;
@@ -156,9 +158,11 @@ export function AnalyserImageImport({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReadResult | null>(null);
   const [itemNames, setItemNames] = useState<string[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
 
   const readBlob = useCallback(
     async (blob: Blob, fileName?: string) => {
+      onPrintActivity?.();
       const token = ++readToken.current;
       setStatus('reading');
       setError(null);
@@ -198,7 +202,15 @@ export function AnalyserImageImport({
         else setError(`${d.ocrErrorPrefix}${err instanceof Error ? err.message : ''}`.trim());
       }
     },
-    [decodeImage, storage, d.printErrNotPng, d.printErrTooLarge, d.ocrErrorPrefix, onSkillsRead],
+    [
+      decodeImage,
+      storage,
+      d.printErrNotPng,
+      d.printErrTooLarge,
+      d.ocrErrorPrefix,
+      onSkillsRead,
+      onPrintActivity,
+    ],
   );
 
   // Ctrl+V em qualquer lugar do modal com uma imagem copiada.
@@ -227,19 +239,25 @@ export function AnalyserImageImport({
     if (file) void readBlob(file, file.name);
   };
 
+  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
+  };
+
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) void readBlob(file, file.name);
   };
 
   const openPicker = () => inputRef.current?.click();
-  const handleZoneKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openPicker();
-    }
-  };
 
   const handleApply = () => {
     if (!result || !result.capture.ok) return;
@@ -278,28 +296,12 @@ export function AnalyserImageImport({
     : [];
 
   return (
-    <div className="flex flex-col gap-3">
-      <ImportFolderBar
-        kind="images"
-        onSelectFile={(file) => void readBlob(file, file.name)}
-      />
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={openPicker}
-        onKeyDown={handleZoneKey}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={handleDrop}
-        className="flex flex-col items-center gap-1.5 p-4 text-center rounded-lg border border-dashed border-[var(--thl-border)] bg-[var(--thl-bg)] cursor-pointer hover:border-[var(--thl-accent)] focus:outline-none focus-visible:border-[var(--thl-accent)]"
-      >
-        <Upload className="w-5 h-5 text-[var(--thl-accent)]" aria-hidden="true" />
-        <span className="text-xs font-medium text-[var(--thl-text)]">{d.ocrUploadLabel}</span>
-        <span className="text-xs text-[var(--thl-text-muted)]">{d.printPngHint}</span>
-        <span className="text-xs text-[var(--thl-text-muted)]">{d.ocrPasteHint}</span>
-        <span className="mt-1 inline-flex items-center min-h-[32px] px-3 rounded-lg border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-accent)]">
-          {d.printChooseBtn}
-        </span>
-      </div>
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="flex flex-col gap-3"
+    >
       <input
         ref={inputRef}
         type="file"
@@ -311,42 +313,151 @@ export function AnalyserImageImport({
         onChange={handleFileChange}
       />
 
-      {status === 'reading' && (
-        <p role="status" className="text-xs text-[var(--thl-text-muted)]">
-          {d.ocrAnalyzingLabel}
-        </p>
-      )}
+      {/* Idle State: Compact toolbar + informational OCR preview card */}
+      {(!capture || !result) && (
+        <>
+          <div
+            className={`rounded-lg border p-3.5 flex flex-col gap-2.5 bg-[var(--thl-bg)] transition-colors ${
+              isDragging
+                ? 'border-dashed border-[var(--thl-accent)]'
+                : 'border-[var(--thl-border)] hover:border-[var(--thl-accent)]/60'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openPicker}
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Upload className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+                <span>{d.choosePrintFileBtn}</span>
+              </button>
 
-      {error && (
-        <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-400">
-          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </p>
-      )}
+              <ImportFolderBar
+                kind="images"
+                variant="toolbar"
+                onSelectFile={(file) => void readBlob(file, file.name)}
+              />
+            </div>
 
-      {capture && result && (
-        <div className="flex flex-col gap-3 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card)] p-3">
-          <div className="flex flex-col gap-0.5 text-xs">
-            <span className="text-[var(--thl-text)]">
-              {formatMsg(d.printPanelsFound, { panels: panelsFound.length ? panelsFound.join(' · ') : '—' })}
-            </span>
-            {result.nativeName && capturedWhen && (
-              <span className="text-[var(--thl-text-muted)]">
-                {formatMsg(d.printCapturedAt, {
-                  character: result.nativeName.characterName,
-                  level: result.nativeName.level,
-                  when: capturedWhen,
-                })}
-              </span>
-            )}
-            <span className="text-[var(--thl-text-muted)]">
-              {result.nativeStructure ? d.printSealNative : d.printSealOther}
-            </span>
+            <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+              {d.printPngHint} {d.ocrPasteHint}
+            </p>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-[var(--thl-text-muted)]">{d.printIssuesTitle}</span>
-            {grouped.length === 0 ? (
+          {status === 'reading' && (
+            <p role="status" className="text-xs text-[var(--thl-text-muted)]">
+              {d.ocrAnalyzingLabel}
+            </p>
+          )}
+
+          {error && (
+            <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-400">
+              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </p>
+          )}
+
+          {status === 'idle' && (
+            <div className="rounded-lg border border-[var(--thl-border)] bg-[var(--thl-card-high)] p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[var(--thl-text)] truncate">
+                  {d.printIdleCardTitle}
+                </span>
+                <span className="font-mono text-[11px] text-[var(--thl-text-muted)] shrink-0">
+                  {d.printIdleCardBadge}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--thl-text-muted)]">
+                {d.printIdleCardPanelsLabel}{' '}
+                <span className="text-[var(--thl-text)]">
+                  Hunt · Supply · Impact · Loot · Skills
+                </span>
+                .
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pt-2 border-t border-[var(--thl-border)] font-mono text-[11px] tabular-nums text-[var(--thl-text-muted)]">
+                <div className="flex items-center justify-between">
+                  <span className="font-sans">Supplies</span>
+                  <span>— gp</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-sans">Loot</span>
+                  <span>— gp</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-sans">Dano / Impact</span>
+                  <span>—</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-sans">Skills</span>
+                  <span>—</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Loaded State: Compact summary header with discreet Replace Print action */}
+      {capture && result && (
+        <div
+          className={`flex flex-col rounded-lg border bg-[var(--thl-bg)] overflow-hidden transition-colors ${
+            isDragging
+              ? 'border-dashed border-[var(--thl-accent)]'
+              : 'border-[var(--thl-border)]'
+          }`}
+        >
+          {/* Thin top bar matching Stitch Frame 2 */}
+          <div className="px-3.5 py-2.5 border-b border-[var(--thl-border)] flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+              <span className="font-mono text-xs text-[var(--thl-text)]">
+                {formatMsg(d.printPanelsFound, { panels: panelsFound.length ? panelsFound.join(' · ') : '—' })}
+              </span>
+              {result.nativeName && capturedWhen && (
+                <span className="text-[11px] text-[var(--thl-text-muted)]">
+                  {formatMsg(d.printCapturedAt, {
+                    character: result.nativeName.characterName,
+                    level: result.nativeName.level,
+                    when: capturedWhen,
+                  })}
+                </span>
+              )}
+              <span
+                className={`text-[11px] ${
+                  result.nativeStructure ? 'text-emerald-400' : 'text-[var(--thl-text-muted)]'
+                }`}
+              >
+                {result.nativeStructure ? d.printSealNative : d.printSealOther}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <ImportFolderBar
+                kind="images"
+                variant="toolbar"
+                onSelectFile={(file) => void readBlob(file, file.name)}
+              />
+              <button
+                type="button"
+                onClick={openPicker}
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {d.replacePrintBtn}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3.5 flex flex-col gap-3">
+            {error && (
+              <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-400">
+                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-[var(--thl-text-muted)]">{d.printIssuesTitle}</span>
+              {grouped.length === 0 ? (
               <p className="flex items-center gap-1.5 text-xs text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{d.printAllChecksPass}</span>
@@ -582,16 +693,17 @@ export function AnalyserImageImport({
             </div>
           )}
 
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-end gap-1 pt-2 border-t border-[var(--thl-border)]">
             <button
               type="button"
               onClick={handleApply}
               disabled={!capture.ok}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-accent)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-accent)] hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {d.printApplyBtn}
             </button>
             {!capture.ok && <span className="text-xs text-[var(--thl-text-muted)]">{d.printApplyBlocked}</span>}
+          </div>
           </div>
         </div>
       )}
