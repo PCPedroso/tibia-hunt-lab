@@ -358,6 +358,17 @@ export function RealReportsHub({
     return readReportHuntMetaMap(userId);
   }, [userId, huntStoreVersion]);
 
+  const huntLocationByReportId = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const [reportId, meta] of Object.entries(reportHuntMetaMap)) {
+      const displayName = meta?.displayName?.trim();
+      if (displayName) {
+        map[reportId] = displayName;
+      }
+    }
+    return map;
+  }, [reportHuntMetaMap]);
+
   const localRtcProfilesMap = useMemo<Record<string, LocalRtcHuntProfile>>(() => {
     void huntStoreVersion;
     return readLocalRtcHuntProfiles(userId);
@@ -1362,6 +1373,13 @@ export function RealReportsHub({
           baselineId={resolvedChartBaselineId}
           potions={potions}
           combatStats={combatStats}
+          huntLocationByReportId={huntLocationByReportId}
+          planTier={plan.tier}
+          isSignedIn={isSignedIn}
+          isAdmin={isAdmin}
+          userId={userId}
+          onOpenPlans={onOpenPlans}
+          onRequireAuth={onRequireAuth}
           onChangeSelectedIds={setChartSelectedIdsState}
           onChangeBaselineId={setChartBaselineIdState}
           onClose={() => setIsChartCompareOpen(false)}
@@ -1383,6 +1401,7 @@ export function RealReportsHub({
             combatSims={combatSims}
             potions={potions}
             combatStats={combatStats}
+            huntLocationByReportId={huntLocationByReportId}
             locale={locale}
             dict={dict}
             formatMsg={formatMsg}
@@ -4050,6 +4069,7 @@ interface ReportsSideBySidePanelProps {
   combatSims: Array<SavedSimulation<CombatSimPayload>>;
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
+  huntLocationByReportId?: Record<string, string>;
   locale: 'pt-BR' | 'en-US' | 'es-ES';
   dict: ReturnType<typeof useI18n>['dict'];
   formatMsg: (template: string, vars: Record<string, string | number>) => string;
@@ -4068,6 +4088,7 @@ function ReportsSideBySidePanel({
   combatSims,
   potions,
   combatStats,
+  huntLocationByReportId,
   locale,
   dict,
   formatMsg,
@@ -4077,6 +4098,17 @@ function ReportsSideBySidePanel({
 }: ReportsSideBySidePanelProps) {
   const normA = normalizeHuntReport(reportA);
   const normB = normalizeHuntReport(reportB);
+
+  const getLocationForReport = (rep: RealHuntReport): string | null => {
+    const mapped = huntLocationByReportId?.[rep.id]?.trim();
+    if (mapped) return mapped;
+    const top = [...rep.killedMonsters].sort((a, b) => b.count - a.count)[0]?.name?.trim();
+    return top || null;
+  };
+  const shouldShowLocation = (rep: RealHuntReport, loc: string | null): loc is string =>
+    Boolean(loc && !rep.title.toLowerCase().includes(loc.toLowerCase()));
+  const locationA = getLocationForReport(reportA);
+  const locationB = getLocationForReport(reportB);
 
   const resolveLinkedBuild = (rep: RealHuntReport) => {
     const linkedSim = rep.linkedCombatSimId
@@ -4167,16 +4199,20 @@ function ReportsSideBySidePanel({
             onChange={(e) => onSelectA(e.target.value)}
             className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] cursor-pointer"
           >
-            {reports.map((rep) => (
-              <option key={rep.id} value={rep.id}>
-                {rep.title}
-                {rep.vocation ? ` · ${VOCATION_META[rep.vocation].short}` : ''}
-                {` · ${formatDurationExact(rep.durationSeconds)}`}
-                {rep.id === temporaryReportId
-                  ? ` (${formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })})`
-                  : ''}
-              </option>
-            ))}
+            {reports.map((rep) => {
+              const loc = getLocationForReport(rep);
+              return (
+                <option key={rep.id} value={rep.id}>
+                  {rep.title}
+                  {shouldShowLocation(rep, loc) ? ` · ${loc}` : ''}
+                  {rep.vocation ? ` · ${VOCATION_META[rep.vocation].short}` : ''}
+                  {` · ${formatDurationExact(rep.durationSeconds)}`}
+                  {rep.id === temporaryReportId
+                    ? ` (${formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })})`
+                    : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -4189,16 +4225,20 @@ function ReportsSideBySidePanel({
             onChange={(e) => onSelectB(e.target.value)}
             className="min-h-[40px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] cursor-pointer"
           >
-            {reportsB.map((rep) => (
-              <option key={rep.id} value={rep.id}>
-                {rep.title}
-                {rep.vocation ? ` · ${VOCATION_META[rep.vocation].short}` : ''}
-                {` · ${formatDurationExact(rep.durationSeconds)}`}
-                {rep.id === temporaryReportId
-                  ? ` (${formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })})`
-                  : ''}
-              </option>
-            ))}
+            {reportsB.map((rep) => {
+              const loc = getLocationForReport(rep);
+              return (
+                <option key={rep.id} value={rep.id}>
+                  {rep.title}
+                  {shouldShowLocation(rep, loc) ? ` · ${loc}` : ''}
+                  {rep.vocation ? ` · ${VOCATION_META[rep.vocation].short}` : ''}
+                  {` · ${formatDurationExact(rep.durationSeconds)}`}
+                  {rep.id === temporaryReportId
+                    ? ` (${formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })})`
+                    : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
       </div>
@@ -4212,21 +4252,37 @@ function ReportsSideBySidePanel({
                 {dict.reports.sideCompareColMetric}
               </th>
               <th className="py-2 px-3 font-medium text-right">
-                <span className="inline-flex items-center gap-1.5">
-                  <span>{reportA.title}</span>
-                  {reportA.id === temporaryReportId && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300">
-                      {formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })}
+                <span className="inline-flex flex-col items-end gap-0.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{reportA.title}</span>
+                    {reportA.id === temporaryReportId && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300">
+                        {formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })}
+                      </span>
+                    )}
+                  </span>
+                  {shouldShowLocation(reportA, locationA) && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--thl-accent)]/90">
+                      <MapPin className="w-2.5 h-2.5 text-amber-400/90 shrink-0" aria-hidden="true" />
+                      <span>{locationA}</span>
                     </span>
                   )}
                 </span>
               </th>
               <th className="py-2 px-3 font-medium text-right">
-                <span className="inline-flex items-center gap-1.5">
-                  <span>{reportB.title}</span>
-                  {reportB.id === temporaryReportId && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300">
-                      {formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })}
+                <span className="inline-flex flex-col items-end gap-0.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{reportB.title}</span>
+                    {reportB.id === temporaryReportId && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/35 text-amber-300">
+                        {formatMsg(dict.reports.tempCardBadge, { time: tempCountdown })}
+                      </span>
+                    )}
+                  </span>
+                  {shouldShowLocation(reportB, locationB) && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--thl-accent)]/90">
+                      <MapPin className="w-2.5 h-2.5 text-amber-400/90 shrink-0" aria-hidden="true" />
+                      <span>{locationB}</span>
                     </span>
                   )}
                 </span>

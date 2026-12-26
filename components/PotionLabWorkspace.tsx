@@ -2661,6 +2661,8 @@ export function PotionLabWorkspace() {
                   onSaveSimulation={handleSaveSimulation}
                   onDeleteSimulation={handleDeleteSimulation}
                   onRequireAuth={() => setIsVisitorPromptOpen(true)}
+                  reports={realReports}
+                  userId={user?.uid ?? null}
                 />
               ) : safeActiveSection === 'equipment' ? (
                 <EquipmentBuilder

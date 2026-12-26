@@ -14,12 +14,13 @@ import {
   Leaf,
   RotateCcw,
   ScanLine,
+  Search,
   Skull,
   Snowflake,
   Sparkles,
   Sun,
   Swords,
-  Timer,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -56,7 +57,7 @@ import type { ServerPresetId } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n/context';
 import { CharacterBar } from '@/components/CharacterBar';
 import { SavedSimulationsBar } from '@/components/SavedSimulationsBar';
-import { HUNT_CREATURE_PRESETS } from '@/lib/hunts';
+import { ElementalMatrixPanel } from '@/components/ElementalMatrixPanel';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
 import {
@@ -68,6 +69,7 @@ import {
   COMBAT_ROTATION_DRAFT_EVENT,
   COMBAT_ROTATION_DRAFT_KEY,
   type CombatRotationDraft,
+  type RealHuntReport,
 } from '@/lib/realReports';
 import { formatGpCompact } from '@/lib/potions';
 import { useUserSettings } from '@/hooks/useUserSettings';
@@ -102,69 +104,48 @@ interface SpellDamageCalculatorProps {
   ) => Promise<SavedSimulation | void>;
   onDeleteSimulation: (simId: string) => Promise<void>;
   onRequireAuth: () => void;
+  reports?: RealHuntReport[];
+  userId?: string | null;
 }
 
 type SpellSortKey = 'avg-desc' | 'dps-desc' | 'eff-desc' | 'level-asc';
 type RotationMode = 'rtc' | 'fixed';
 type MobileSimTab = 'attributes' | 'spells' | 'rtc';
 
-const BESTIARY_ELEMENT_ORDER: Array<{
-  key: keyof ElementSensitivities;
-  label: string;
-  Icon: typeof Swords;
-  iconColor: string;
-}> = [
-  {
-    key: 'Physical',
-    label: 'Physical',
-    Icon: Swords,
-    iconColor: 'text-rose-500 dark:text-rose-300',
-  },
-  {
-    key: 'Earth',
-    label: 'Earth',
-    Icon: Leaf,
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
-  },
-  {
-    key: 'Fire',
-    label: 'Fire',
-    Icon: Flame,
-    iconColor: 'text-orange-500 dark:text-orange-400',
-  },
-  {
-    key: 'Death',
-    label: 'Death',
-    Icon: Skull,
-    iconColor: 'text-zinc-500 dark:text-zinc-300',
-  },
-  {
-    key: 'Energy',
-    label: 'Energy',
-    Icon: Zap,
-    iconColor: 'text-violet-600 dark:text-violet-400',
-  },
-  {
-    key: 'Holy',
-    label: 'Holy',
-    Icon: Sun,
-    iconColor: 'text-amber-500 dark:text-amber-300',
-  },
-  {
-    key: 'Ice',
-    label: 'Ice',
-    Icon: Snowflake,
-    iconColor: 'text-sky-600 dark:text-sky-400',
-  },
-  {
-    key: 'Healing',
-    label: 'Healing',
-    Icon: Heart,
-    iconColor: 'text-blue-600 dark:text-blue-400',
-  },
-];
-
 const CREATURE_THRESHOLD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+function getElementIconMeta(elementLabel: string) {
+  const lower = elementLabel.toLowerCase();
+  if (lower.includes('fire')) {
+    return { Icon: Flame, color: 'text-orange-500 dark:text-orange-400' };
+  }
+  if (lower.includes('ice')) {
+    return { Icon: Snowflake, color: 'text-sky-600 dark:text-sky-400' };
+  }
+  if (lower.includes('earth')) {
+    return { Icon: Leaf, color: 'text-emerald-600 dark:text-emerald-400' };
+  }
+  if (lower.includes('energy')) {
+    return { Icon: Zap, color: 'text-violet-600 dark:text-violet-400' };
+  }
+  if (lower.includes('holy')) {
+    return { Icon: Sun, color: 'text-amber-500 dark:text-amber-300' };
+  }
+  if (lower.includes('death')) {
+    return { Icon: Skull, color: 'text-zinc-500 dark:text-zinc-300' };
+  }
+  if (lower.includes('heal')) {
+    return { Icon: Heart, color: 'text-blue-600 dark:text-blue-400' };
+  }
+  return { Icon: Swords, color: 'text-rose-500 dark:text-rose-300' };
+}
+
+function getSensitivityColorClass(pct: number): string {
+  if (pct === 0) return 'text-rose-600 dark:text-rose-400';
+  if (pct < 100) return 'text-amber-600 dark:text-amber-300';
+  if (pct > 100) return 'text-emerald-600 dark:text-emerald-400';
+  return 'text-[var(--thl-text-muted)]';
+}
 
 function subscribeCombatDraft(onStoreChange: () => void) {
   window.addEventListener('storage', onStoreChange);
@@ -208,11 +189,14 @@ export function SpellDamageCalculator({
   onSaveSimulation,
   onDeleteSimulation,
   onRequireAuth,
+  reports = [],
+  userId = null,
 }: SpellDamageCalculatorProps) {
   const { locale, dict, formatMsg } = useI18n();
   const { settings: userSettings } = useUserSettings();
   const isRubinOt = serverPreset === 'rubinot';
   const [sortBy, setSortBy] = useState<SpellSortKey>('dps-desc');
+  const [spellSearchQuery, setSpellSearchQuery] = useState('');
   const [mobileTab, setMobileTab] = useState<MobileSimTab>('attributes');
   const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
   const [skillsImportOpen, setSkillsImportOpen] = useState(false);
@@ -239,7 +223,7 @@ export function SpellDamageCalculator({
             : userSettings.defaultRtcHumanDelaySec,
         creaturePresetId:
           typeof parsed.creaturePresetId === 'string'
-            ? parsed.creaturePresetId.slice(0, 60)
+            ? parsed.creaturePresetId.slice(0, 120)
             : '',
         manualRtcState:
           parsed.manualRtcState &&
@@ -355,6 +339,17 @@ export function SpellDamageCalculator({
       return b.dpsTotal - a.dpsTotal;
     });
   }, [vocationSpells, stats, costPerManaGp, sortBy]);
+
+  const filteredComputedSpells = useMemo(() => {
+    const q = spellSearchQuery.trim().toLowerCase();
+    if (!q) return computedSpells;
+    return computedSpells.filter(
+      (row) =>
+        row.spell.name.toLowerCase().includes(q) ||
+        row.spell.incantation.toLowerCase().includes(q) ||
+        row.effectiveElementLabel.toLowerCase().includes(q),
+    );
+  }, [computedSpells, spellSearchQuery]);
 
   const pullScenarioMode: PullScenarioMode = stats.pullScenarioMode ?? 'fixed';
 
@@ -761,154 +756,61 @@ export function SpellDamageCalculator({
   const showMeleeInputs = stats.vocation === 'ek' || stats.vocation === 'em';
   const showDistanceInputs = stats.vocation === 'rp';
 
-  const getElementStatus = (val: number) => {
-    if (val === 0) {
-      return {
-        text: dict.spells.statusImmune,
-        color: 'text-rose-600 dark:text-rose-400',
-        inputColor: 'text-rose-600 dark:text-rose-400',
-      };
-    }
-    if (val < 100) {
-      return {
-        text: formatMsg(dict.spells.statusResist, { delta: val - 100 }),
-        color: 'text-amber-600 dark:text-amber-300',
-        inputColor: 'text-amber-600 dark:text-amber-300',
-      };
-    }
-    if (val > 100) {
-      return {
-        text: formatMsg(dict.spells.statusWeak, { delta: val - 100 }),
-        color: 'text-emerald-600 dark:text-emerald-400',
-        inputColor: 'text-emerald-600 dark:text-emerald-400',
-      };
-    }
-    return {
-      text: dict.spells.statusNeutral,
-      color: 'text-[var(--thl-text-muted)]',
-      inputColor: 'text-[var(--thl-text)]',
-    };
-  };
-
   const renderElementalMatrix = (idPrefix: string, compactMobile = false) => (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2 min-w-0">
-          <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-            {dict.spells.matrixTitle}
-          </span>
-          <span className="hidden sm:inline text-[11px] text-[var(--thl-text-muted)]">
-            · {dict.spells.matrixHint}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          {HUNT_CREATURE_PRESETS.slice(0, 3).map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => {
-                setSelectedPresetId(preset.id);
-                onChangeStats({
-                  ...stats,
-                  aoeTargets: preset.aoeTargets,
-                  monsterMitigationPct: preset.monsterMitigationPct,
-                  elementSensitivities: { ...preset.elementSensitivities },
-                });
-              }}
-              className={`px-2 py-1 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                selectedPresetId === preset.id
-                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)]'
-                  : 'bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-              }`}
-            >
-              {preset.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedPresetId('');
-              updateField('elementSensitivities', {
-                ...NEUTRAL_ELEMENT_SENSITIVITIES,
-              });
-            }}
-            className="px-2.5 py-1 rounded-md bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {dict.spells.matrixNeutralBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedPresetId('');
-              updateField('elementSensitivities', {
-                ...EXAMPLE_CREATURE_SENSITIVITIES,
-              });
-            }}
-            className="px-2.5 py-1 rounded-md bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)] text-[11px] font-medium text-[var(--thl-accent)] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {dict.spells.matrixExampleBtn}
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {BESTIARY_ELEMENT_ORDER.map(({ key, label, Icon, iconColor }) => {
-          const val = stats.elementSensitivities[key] ?? 100;
-          const status = getElementStatus(val);
-
-          return (
-            <div
-              key={key}
-              className={`bg-[var(--thl-bg)] border border-[var(--thl-border)] rounded-lg flex items-center justify-between gap-1.5 ${
-                compactMobile ? 'px-2.5 py-2' : 'px-3 py-2.5'
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${iconColor}`}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <label
-                    htmlFor={`${idPrefix}-elem-${key}`}
-                    className="block text-xs font-medium text-[var(--thl-text)] truncate"
-                  >
-                    {label}
-                  </label>
-                  <span
-                    className={`block text-[11px] leading-tight truncate ${status.color}`}
-                  >
-                    {status.text}
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <NumericInput
-                  id={`${idPrefix}-elem-${key}`}
-                  min={0}
-                  max={300}
-                  integerOnly
-                  fallbackValue={0}
-                  value={val}
-                  onValueChange={(nextVal) =>
-                    updateField('elementSensitivities', {
-                      ...stats.elementSensitivities,
-                      [key]: nextVal,
-                    })
-                  }
-                  className={`${
-                    compactMobile ? 'w-11 h-8 px-1' : 'w-14 h-8 px-1.5'
-                  } text-right rounded bg-[var(--thl-card)] border border-[var(--thl-border)] font-mono tabular-nums text-xs font-semibold focus:outline-none focus:border-[var(--thl-accent)] ${status.inputColor}`}
-                />
-                <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
-                  %
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <ElementalMatrixPanel
+      idPrefix={idPrefix}
+      compactMobile={compactMobile}
+      elementSensitivities={stats.elementSensitivities}
+      selectedPresetId={selectedPresetId}
+      reports={reports}
+      userId={userId}
+      onSelectDerivedHunt={(preset) => {
+        setSelectedPresetId(preset.id);
+        onChangeStats({
+          ...stats,
+          monsterMitigationPct: preset.weightedMitigationPct,
+          elementSensitivities: { ...preset.weightedElements },
+        });
+      }}
+      onSelectStaticPreset={(preset) => {
+        setSelectedPresetId(preset.id);
+        onChangeStats({
+          ...stats,
+          aoeTargets: preset.aoeTargets,
+          monsterMitigationPct: preset.monsterMitigationPct,
+          elementSensitivities: { ...preset.elementSensitivities },
+        });
+      }}
+      onSelectCreature={(creature) => {
+        setSelectedPresetId('');
+        onChangeStats({
+          ...stats,
+          monsterMitigationPct: creature.mitigationPct,
+          elementSensitivities: { ...creature.elements },
+        });
+      }}
+      onSelectNeutral={() => {
+        setSelectedPresetId('');
+        updateField('elementSensitivities', {
+          ...NEUTRAL_ELEMENT_SENSITIVITIES,
+        });
+      }}
+      onSelectExample={() => {
+        setSelectedPresetId('');
+        updateField('elementSensitivities', {
+          ...EXAMPLE_CREATURE_SENSITIVITIES,
+        });
+      }}
+      onChangeElement={(key, nextVal) => {
+        if (selectedPresetId) {
+          setSelectedPresetId('');
+        }
+        updateField('elementSensitivities', {
+          ...stats.elementSensitivities,
+          [key]: nextVal,
+        });
+      }}
+    />
   );
 
   const renderAttributesFields = (idPrefix: string, isMobile = false) => {
@@ -1155,9 +1057,12 @@ export function SpellDamageCalculator({
               step={0.1}
               fallbackValue={0}
               value={stats.monsterMitigationPct}
-              onValueChange={(nextVal) =>
-                updateField('monsterMitigationPct', nextVal)
-              }
+              onValueChange={(nextVal) => {
+                if (selectedPresetId) {
+                  setSelectedPresetId('');
+                }
+                updateField('monsterMitigationPct', nextVal);
+              }}
               className={inputCls}
             />
           </label>
@@ -1176,8 +1081,11 @@ export function SpellDamageCalculator({
               className={inputCls}
             />
           </label>
+        </div>
 
-          <label className="flex flex-col gap-1">
+        {/* Server Scale + Base Potion + Target Distribution Toggle */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <label className="flex flex-col gap-1 sm:col-span-3">
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {dict.spells.serverScaleLabel}
             </span>
@@ -1194,7 +1102,7 @@ export function SpellDamageCalculator({
             />
           </label>
 
-          <label className="flex flex-col gap-1 col-span-2">
+          <label className="flex flex-col gap-1 sm:col-span-5 min-w-0">
             <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
               {formatMsg(dict.spells.refPotionLabel, {
                 cost: formatUnitCost(costPerManaGp, locale),
@@ -1216,6 +1124,44 @@ export function SpellDamageCalculator({
               ))}
             </select>
           </label>
+
+          <div className="flex flex-col gap-1 sm:col-span-4">
+            <span className="text-xs font-medium text-[var(--thl-text-muted)] truncate">
+              {dict.spells.targetModeLabel}
+            </span>
+            <div
+              className={`grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] ${
+                isMobile ? 'min-h-[44px]' : 'min-h-[40px]'
+              }`}
+              role="group"
+              aria-label={dict.spells.targetModeLabel}
+            >
+              <button
+                type="button"
+                aria-pressed={pullScenarioMode === 'fixed'}
+                onClick={() => updatePullScenarioMode('fixed')}
+                className={`px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  pullScenarioMode === 'fixed'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                {dict.spells.targetModeFixed}
+              </button>
+              <button
+                type="button"
+                aria-pressed={pullScenarioMode === 'scenarios'}
+                onClick={() => updatePullScenarioMode('scenarios')}
+                className={`px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  pullScenarioMode === 'scenarios'
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                {dict.spells.targetModeScenarios}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* EK / EM Weapon Elemental Conversion */}
@@ -1272,9 +1218,10 @@ export function SpellDamageCalculator({
             )}
           </div>
         )}
-        {/* Pull Distribution Scenarios (%) */}
-        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+
+        {/* Pull Distribution Scenarios (%) — Expanded only when Scenarios mode is active */}
+        {pullScenarioMode === 'scenarios' && (
+          <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-2.5">
             <div className="min-w-0">
               <span className="text-xs font-medium text-[var(--thl-text-muted)]">
                 {dict.spells.scenariosTitle}
@@ -1284,41 +1231,7 @@ export function SpellDamageCalculator({
               </span>
             </div>
 
-            <div
-              className="inline-flex items-center p-0.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]"
-              role="group"
-              aria-label={dict.spells.targetModeLabel}
-            >
-              <button
-                type="button"
-                aria-pressed={pullScenarioMode === 'fixed'}
-                onClick={() => updatePullScenarioMode('fixed')}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  pullScenarioMode === 'fixed'
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {dict.spells.targetModeFixed}
-              </button>
-              <button
-                type="button"
-                aria-pressed={pullScenarioMode === 'scenarios'}
-                onClick={() => updatePullScenarioMode('scenarios')}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  pullScenarioMode === 'scenarios'
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {dict.spells.targetModeScenarios}
-              </button>
-            </div>
-          </div>
-
-          {pullScenarioMode === 'scenarios' && (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
@@ -1428,86 +1341,128 @@ export function SpellDamageCalculator({
                 })}
               </div>
             </div>
-          )}
-        </div>
+        )}
       </div>
     );
   };
 
   const renderRtcPanel = (idPrefix: string, isMobile = false) => {
     const selectRowCls = isMobile ? 'min-h-[42px]' : 'min-h-[36px]';
+    const turnCount =
+      effectiveRotationMode === 'rtc'
+        ? rtcMultiResult.timeline.length
+        : fixedResult.turns.length;
 
     return (
-      <div className="flex flex-col gap-4">
-        {/* Header */}
+      <div className="flex flex-col gap-3.5 h-full">
+        {/* Header — single clear title (no duplicated RTC Caster 0ms heading) */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-semibold text-[var(--thl-text)] leading-tight">
-              {isRubinOt ? dict.spells.rtcTitle : dict.spells.fixedTitle}
+            <h2 className="font-display text-base font-semibold text-[var(--thl-text)] leading-tight">
+              {dict.spells.fixedTitle}
             </h2>
-            <p className="text-[13px] text-[var(--thl-text-muted)] mt-0.5">
+            <p className="text-xs text-[var(--thl-text-muted)] mt-0.5 truncate">
               {effectiveRotationMode === 'rtc'
                 ? dict.spells.rtcSubtitleRubinot
                 : dict.spells.fixedSubtitle}
             </p>
           </div>
-          <Timer
-            className="w-5 h-5 text-[var(--thl-accent)] shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
+          {isManualMode ? (
+            <button
+              type="button"
+              onClick={() => setManualRtcState(null)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--thl-accent)] hover:underline cursor-pointer whitespace-nowrap shrink-0 mt-0.5"
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>{dict.spells.applyBestDps}</span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0 mt-0.5">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>{dict.spells.autoBestDps}</span>
+            </span>
+          )}
         </div>
 
-        {/* Mode Switch (RTC Caster visible only when RubinOT is selected) + Auto Best DPS */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {isRubinOt && (
-            <div
-              className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] w-full"
-              role="group"
-              aria-label={dict.spells.rtcTitle}
+        {/* Mode Switch (RTC Caster visible only when RubinOT is selected) */}
+        {isRubinOt && (
+          <div
+            className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] w-full"
+            role="group"
+            aria-label={dict.spells.rtcTitle}
+          >
+            <button
+              type="button"
+              aria-pressed={effectiveRotationMode === 'rtc'}
+              onClick={() => setRotationMode('rtc')}
+              className={`min-h-[32px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                effectiveRotationMode === 'rtc'
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                  : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+              }`}
             >
-              <button
-                type="button"
-                aria-pressed={effectiveRotationMode === 'rtc'}
-                onClick={() => setRotationMode('rtc')}
-                className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  effectiveRotationMode === 'rtc'
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {dict.spells.modeRtc}
-              </button>
-              <button
-                type="button"
-                aria-pressed={effectiveRotationMode === 'fixed'}
-                onClick={() => setRotationMode('fixed')}
-                className={`min-h-[34px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  effectiveRotationMode === 'fixed'
-                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                }`}
-              >
-                {dict.spells.modeFixed}
-              </button>
-            </div>
-          )}
+              {dict.spells.modeRtc}
+            </button>
+            <button
+              type="button"
+              aria-pressed={effectiveRotationMode === 'fixed'}
+              onClick={() => setRotationMode('fixed')}
+              className={`min-h-[32px] px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                effectiveRotationMode === 'fixed'
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                  : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+              }`}
+            >
+              {dict.spells.modeFixed}
+            </button>
+          </div>
+        )}
 
-          <div className="flex items-center justify-between w-full">
-            {isManualMode ? (
-              <button
-                type="button"
-                onClick={() => setManualRtcState(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--thl-accent)] hover:underline cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{dict.spells.applyBestDps}</span>
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{dict.spells.autoBestDps}</span>
+        {/* Prominent KPI Summary Box (top of simulator card) */}
+        <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-3 tabular-nums">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+              {dict.spells.kpiRealDpsShort}
+            </span>
+            <span className="font-mono text-[26px] leading-none font-semibold text-[var(--thl-accent)]">
+              {formatNumber(activeSimSummary.dpsAoe, 0, locale)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-2.5 mt-2.5 border-t border-[var(--thl-border)] text-xs">
+            <div
+              className="flex flex-col gap-0.5 min-w-0"
+              title={`${formatNumber(activeSimSummary.totalGpPerHour, 0, locale)} ${dict.spells.gpUnit}/h`}
+            >
+              <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
+                {dict.spells.kpiCostPerHourShort}
               </span>
-            )}
+              <span className="font-mono font-semibold text-[var(--thl-text)] truncate">
+                {formatGpCompact(activeSimSummary.totalGpPerHour, locale)}
+              </span>
+            </div>
+            <div
+              className="flex flex-col gap-0.5 min-w-0"
+              title={`${formatNumber(activeSimSummary.manaGpPerHour, 0, locale)} ${dict.spells.gpUnit}/h (${formatNumber(activeSimSummary.manaPerHour, 0, locale)} mana/h)`}
+            >
+              <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
+                {dict.spells.kpiManaPerHourShort}
+              </span>
+              <span className="font-mono font-semibold text-[var(--thl-text)] truncate">
+                {formatGpCompact(activeSimSummary.manaGpPerHour, locale)}
+              </span>
+            </div>
+            <div
+              className="flex flex-col gap-0.5 min-w-0"
+              title={`${formatNumber(activeSimSummary.runeGpPerHour, 0, locale)} ${dict.spells.gpUnit}/h`}
+            >
+              <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
+                {dict.spells.kpiRunesPerHourShort}
+              </span>
+              <span className="font-mono font-semibold text-[var(--thl-text)] truncate">
+                {formatGpCompact(activeSimSummary.runeGpPerHour, locale)}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -1832,11 +1787,11 @@ export function SpellDamageCalculator({
           </div>
         )}
 
-        {/* Editable Rune Prices */}
+        {/* Editable Rune Prices — compact 4-column bar */}
         {stats.vocation !== 'ek' && (
           <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
+              <span className="text-[11px] font-medium text-[var(--thl-text-muted)]">
                 {dict.spells.runePricesTitle}
               </span>
               <button
@@ -1849,7 +1804,7 @@ export function SpellDamageCalculator({
                 {dict.spells.runePricesReset}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
                   { key: 'avalanche', label: 'Ava' },
@@ -1860,9 +1815,9 @@ export function SpellDamageCalculator({
               ).map(({ key, label }) => (
                 <label
                   key={key}
-                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs"
+                  className="flex flex-col gap-0.5 px-2 py-1.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-[10px]"
                 >
-                  <span className="text-[var(--thl-text-muted)]">{label}</span>
+                  <span className="text-[var(--thl-text-muted)] truncate">{label}</span>
                   <NumericInput
                     id={`${idPrefix}-rune-${key}`}
                     min={0}
@@ -1875,7 +1830,7 @@ export function SpellDamageCalculator({
                         [key]: nextVal,
                       })
                     }
-                    className="w-14 text-right bg-transparent border-0 p-0 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] focus:outline-none"
+                    className="w-full text-left bg-transparent border-0 p-0 font-mono text-xs font-semibold tabular-nums text-[var(--thl-text)] focus:outline-none"
                   />
                 </label>
               ))}
@@ -1883,66 +1838,19 @@ export function SpellDamageCalculator({
           </div>
         )}
 
-        {/* Result Panel */}
-        <div className="pt-3 border-t border-[var(--thl-border)] flex flex-col gap-1.5 tabular-nums">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[13px] text-[var(--thl-text-muted)]">
-              {dict.spells.kpiRealDps}
-            </span>
-            <span className="font-mono text-[22px] leading-tight font-semibold text-[var(--thl-accent)]">
-              {formatNumber(activeSimSummary.dpsAoe, 0, locale)}{' '}
-              {dict.spells.dpsUnit}
-            </span>
-          </div>
-
-          <div className="flex justify-between text-[13px]">
-            <span className="text-[var(--thl-text-muted)]">
-              {dict.spells.kpiManaPerHour}
-            </span>
-            <span className="font-mono text-[var(--thl-text)]">
-              {formatNumber(activeSimSummary.manaPerHour, 0, locale)}
-            </span>
-          </div>
-
-          <div className="flex justify-between text-[13px]">
-            <span className="text-[var(--thl-text-muted)]">
-              {dict.spells.kpiManaCostPerHour}
-            </span>
-            <span className="font-mono text-[var(--thl-text)]">
-              {formatNumber(activeSimSummary.manaGpPerHour, 0, locale)}{' '}
-              {dict.spells.gpUnit}
-            </span>
-          </div>
-
-          <div className="flex justify-between text-[13px]">
-            <span className="text-[var(--thl-text-muted)]">
-              {dict.spells.kpiRuneCostPerHour}
-            </span>
-            <span className="font-mono text-[var(--thl-text)]">
-              {formatNumber(activeSimSummary.runeGpPerHour, 0, locale)}{' '}
-              {dict.spells.gpUnit}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-baseline pt-2 mt-1 border-t border-[var(--thl-border)] text-base font-semibold">
-            <span className="text-[var(--thl-text)]">
-              {dict.spells.kpiTotalCostPerHour}
-            </span>
-            <span className="font-mono text-[var(--thl-accent)]">
-              {formatNumber(activeSimSummary.totalGpPerHour, 0, locale)}{' '}
-              {dict.spells.gpUnit}
-            </span>
-          </div>
-        </div>
-
         {/* Collapsible Turn Breakdown & Timeline */}
-        <details className="group pt-2 border-t border-[var(--thl-border)]">
-          <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] py-1">
-            <span>{dict.spells.detailsSummary}</span>
-            <ChevronDown
-              className="w-4 h-4 transition-transform duration-150 group-open:rotate-180"
-              aria-hidden="true"
-            />
+        <details className="group pt-2.5 mt-auto border-t border-[var(--thl-border)]">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer list-none text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] py-1">
+            <span className="truncate">{dict.spells.detailsSummary}</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0">
+              <span className="font-mono tabular-nums text-[11px] text-[var(--thl-accent)]">
+                {formatMsg(dict.spells.turnCountLabel, { count: turnCount })}
+              </span>
+              <ChevronDown
+                className="w-4 h-4 transition-transform duration-150 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </span>
           </summary>
 
           {effectiveRotationMode === 'rtc' ? (
@@ -2467,56 +2375,104 @@ export function SpellDamageCalculator({
               {renderSortSelect('m-spell-sort')}
             </div>
 
-            {computedSpells.map((row) => {
-              const isLocked = row.spell.minLevel > stats.level;
-              return (
-                <article
-                  key={row.spell.id}
-                  className={`p-4 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] flex flex-col gap-1.5 ${
-                    isLocked ? 'opacity-60' : ''
-                  }`}
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--thl-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={spellSearchQuery}
+                onChange={(e) => setSpellSearchQuery(e.target.value)}
+                placeholder={dict.spells.filterSpellsPlaceholder}
+                aria-label={dict.spells.filterSpellsPlaceholder}
+                className="w-full min-h-[42px] pl-9 pr-8 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] placeholder:text-[var(--thl-text-muted)] focus:outline-none focus:border-[var(--thl-accent)]"
+              />
+              {spellSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSpellSearchQuery('')}
+                  aria-label={dict.spells.clearFilterBtn}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold text-[15px] text-[var(--thl-text)] truncate">
-                      {row.spell.name}
-                    </span>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-accent)] whitespace-nowrap shrink-0">
-                      {formatNumber(row.dpsTotal, 0, locale)}{' '}
-                      {dict.spells.colDpsBox}
-                    </span>
-                  </div>
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--thl-text-muted)]">
-                    <span className="truncate">
-                      {row.spell.incantation} · {row.effectiveElementLabel} (
-                      {formatNumber(row.elementSensitivityPct, 0, locale)}%)
-                    </span>
-                    <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-                      {row.spell.manaCost > 0
-                        ? formatMsg(dict.spells.manaCostShort, {
-                            mana: row.spell.manaCost,
-                          })
-                        : formatMsg(dict.spells.runeCostShort, {
-                            cost: formatNumber(row.runeCostGp, 0, locale),
-                          })}
-                    </span>
-                  </div>
+            {filteredComputedSpells.length === 0 ? (
+              <div className="p-6 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] text-center flex flex-col items-center gap-2">
+                <p className="text-xs text-[var(--thl-text-muted)]">
+                  {dict.spells.noSpellsMatchFilter}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSpellSearchQuery('')}
+                  className="text-xs font-medium text-[var(--thl-accent)] hover:underline cursor-pointer"
+                >
+                  {dict.spells.clearFilterBtn}
+                </button>
+              </div>
+            ) : (
+              filteredComputedSpells.map((row) => {
+                const isLocked = row.spell.minLevel > stats.level;
+                const { Icon: ElementIcon, color: elementIconColor } =
+                  getElementIconMeta(row.effectiveElementLabel);
+                return (
+                  <article
+                    key={row.spell.id}
+                    className={`p-4 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] flex flex-col gap-1.5 ${
+                      isLocked ? 'opacity-60' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <ElementIcon
+                          className={`w-4 h-4 shrink-0 ${elementIconColor}`}
+                          aria-hidden="true"
+                        />
+                        <span className="font-semibold text-[15px] text-[var(--thl-text)] truncate">
+                          {row.spell.name}
+                        </span>
+                      </span>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[var(--thl-accent)] whitespace-nowrap shrink-0">
+                        {formatNumber(row.dpsTotal, 0, locale)}{' '}
+                        {dict.spells.colDpsBox}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--thl-text-muted)] pt-1 border-t border-[var(--thl-border)]">
-                    <span>
-                      {formatNumber(row.finalMin, 0, locale)}~
-                      {formatNumber(row.finalMax, 0, locale)} · Crit{' '}
-                      {formatNumber(row.expectedWithCrit, 0, locale)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 shrink-0">
-                      <span>BP {row.spell.basePower ?? '—'}</span>
-                      <span aria-hidden="true">·</span>
-                      {renderSourceAnchor(row.spell.sourceUrl)}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--thl-text-muted)]">
+                      <span className="truncate">
+                        {row.spell.incantation} · {row.effectiveElementLabel} (
+                        {formatNumber(row.elementSensitivityPct, 0, locale)}%)
+                      </span>
+                      <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                        {row.spell.manaCost > 0
+                          ? formatMsg(dict.spells.manaCostShort, {
+                              mana: row.spell.manaCost,
+                            })
+                          : formatMsg(dict.spells.runeCostShort, {
+                              cost: formatNumber(row.runeCostGp, 0, locale),
+                            })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--thl-text-muted)] pt-1 border-t border-[var(--thl-border)]">
+                      <span>
+                        {formatNumber(row.finalMin, 0, locale)}~
+                        {formatNumber(row.finalMax, 0, locale)} · Crit{' '}
+                        {formatNumber(row.expectedWithCrit, 0, locale)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        <span>BP {row.spell.basePower ?? '—'}</span>
+                        <span aria-hidden="true">·</span>
+                        {renderSourceAnchor(row.spell.sourceUrl)}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })
+            )}
           </div>
         )}
 
@@ -2528,220 +2484,239 @@ export function SpellDamageCalculator({
         )}
       </div>
 
-      {/* ==================== DESKTOP VIEW (>= md): 8/4 SPLIT ==================== */}
-      <div className="hidden md:grid md:grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (8 cols): Bloco A + Bloco B */}
-        <div className="lg:col-span-8 flex flex-col gap-6 min-w-0">
-          {/* Bloco A — Personagem & Criatura */}
-          <details
-            open
-            className="group rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-6"
-          >
-            <summary className="flex items-center justify-between cursor-pointer list-none gap-4">
-              <div className="min-w-0">
-                <h1 className="font-display text-lg font-semibold text-[var(--thl-text)] leading-tight">
-                  {dict.spells.blockATitle}
-                </h1>
-                <p className="text-[13px] text-[var(--thl-text-muted)] mt-0.5">
-                  {dict.spells.blockASubtitle}
-                </p>
-              </div>
-              <ChevronDown
-                className="w-5 h-5 text-[var(--thl-text-muted)] shrink-0 transition-transform duration-150 group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-
-            <div className="mt-4 pt-4 border-t border-[var(--thl-border)] flex flex-col gap-5">
-              {renderAttributesFields('d-attr', false)}
-              <div className="pt-4 border-t border-[var(--thl-border)]">
-                {renderElementalMatrix('d-mat', false)}
-              </div>
+      {/* ==================== DESKTOP VIEW (>= md): TOP 8/4 SPLIT + FULL-WIDTH TABLE ==================== */}
+      <div className="hidden md:flex md:flex-col gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left Column (8 cols): Attributes + Elemental Matrix */}
+          <section className="lg:col-span-8 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 xl:p-6 flex flex-col gap-5 min-w-0">
+            {renderAttributesFields('d-attr', false)}
+            <div className="pt-4 border-t border-[var(--thl-border)]">
+              {renderElementalMatrix('d-mat', false)}
             </div>
-          </details>
+          </section>
 
-          {/* Bloco B — Magias e Runas */}
-          <details
-            open
-            className="group rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-6"
-          >
-            <summary className="flex items-center justify-between cursor-pointer list-none gap-4">
-              <div className="min-w-0">
-                <h2 className="font-display text-lg font-semibold text-[var(--thl-text)] leading-tight">
-                  {dict.spells.blockBTitle}
-                </h2>
-                <p className="text-[13px] text-[var(--thl-text-muted)] mt-0.5">
-                  {dict.spells.blockBSubtitle}
-                </p>
-              </div>
-              <ChevronDown
-                className="w-5 h-5 text-[var(--thl-text-muted)] shrink-0 transition-transform duration-150 group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-
-            <div className="mt-4 pt-4 border-t border-[var(--thl-border)] flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-4">
-                <span className="inline-flex items-center gap-2 text-xs text-[var(--thl-text-muted)]">
-                  <span className="relative w-5 h-5 rounded-sm overflow-hidden shrink-0 border border-[var(--thl-border)]">
-                    <Image
-                      src={VOCATION_META[stats.vocation].iconSrc}
-                      alt=""
-                      fill
-                      sizes="20px"
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </span>
-                  <span>
-                    {VOCATION_META[stats.vocation].label} ·{' '}
-                    {dict.spells.levelShortPrefix} {stats.level} ·{' '}
-                    {formatNumber(weightedAvgTargets, pullScenarioMode === 'scenarios' ? 1 : 0, locale)}{' '}
-                    {Math.round(weightedAvgTargets) === 1
-                      ? dict.common.targetSingular
-                      : dict.common.targetPlural}
-                  </span>
-                </span>
-                {renderSortSelect('d-spell-sort')}
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)]">
-                      <th className="py-2.5 pr-3 whitespace-nowrap">
-                        {dict.spells.colSpellRune}
-                      </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colMinMax}
-                      </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colAvgCrit}
-                      </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colDpsBox}
-                      </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colDmgMana}
-                      </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colGp1k}
-                      </th>
-                      <th className="py-2.5 pl-2.5 text-right whitespace-nowrap">
-                        {dict.spells.colBaseSource}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--thl-border)] font-mono text-xs tabular-nums">
-                    {computedSpells.map((row) => {
-                      const isLocked = row.spell.minLevel > stats.level;
-
-                      return (
-                        <tr
-                          key={row.spell.id}
-                          className={`transition-colors hover:bg-[var(--thl-card-high)]/60 ${
-                            isLocked ? 'opacity-50' : ''
-                          }`}
-                        >
-                          <td className="py-2.5 pr-3 font-sans min-w-[210px]">
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[13px] font-medium text-[var(--thl-text)]">
-                                {row.spell.name}
-                              </span>
-                              <span className="text-[11px] text-[var(--thl-text-muted)]">
-                                · {row.spell.incantation}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--thl-text-muted)] mt-0.5">
-                              <span>
-                                {row.effectiveElementLabel} (
-                                {formatNumber(
-                                  row.elementSensitivityPct,
-                                  0,
-                                  locale,
-                                )}
-                                %)
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                {getLocalizedTargetType(row.spell.targetType)}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono">
-                                CD {row.spell.cooldownSec}s
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                {dict.spells.levelShortPrefix}{' '}
-                                {row.spell.minLevel}+
-                              </span>
-                              {isLocked && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-amber-600 dark:text-amber-400">
-                                    {dict.spells.insufficientLevel}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </td>
-
-                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap text-[var(--thl-text)]">
-                            {formatNumber(row.finalMin, 0, locale)}~
-                            {formatNumber(row.finalMax, 0, locale)}
-                          </td>
-
-                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-semibold text-[var(--thl-text)]">
-                            {formatNumber(row.expectedWithCrit, 0, locale)}
-                            {!row.spell.isAoE && (
-                              <span className="block font-sans text-[10px] font-normal text-[var(--thl-text-muted)]">
-                                {dict.spells.singleTargetNote}
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-semibold text-[var(--thl-accent)]">
-                            {formatNumber(row.dpsTotal, 0, locale)}
-                          </td>
-
-                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap text-[var(--thl-text)]">
-                            {row.spell.manaCost > 0
-                              ? formatNumber(row.damagePerMana, 1, locale)
-                              : '—'}
-                          </td>
-
-                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap text-[var(--thl-text)]">
-                            {row.totalCastCostGp > 0
-                              ? `${formatNumber(row.gpPer1kDamage, 0, locale)} ${dict.spells.gpUnit}`
-                              : '—'}
-                          </td>
-
-                          <td className="py-2.5 pl-2.5 text-right whitespace-nowrap text-[var(--thl-text)]">
-                            <span>{row.spell.basePower ?? '—'}</span>{' '}
-                            <span
-                              className="text-[var(--thl-text-muted)]"
-                              aria-hidden="true"
-                            >
-                              ·
-                            </span>{' '}
-                            <span className="font-sans">
-                              {renderSourceAnchor(row.spell.sourceUrl)}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </details>
+          {/* Right Column (4 cols): Simulador de Rotação */}
+          <aside className="lg:col-span-4 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 xl:p-6 flex flex-col min-w-0">
+            {renderRtcPanel('d-rtc', false)}
+          </aside>
         </div>
 
-        {/* Right Column (4 cols, Sticky): Bloco C — RTC Caster 0ms */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-6 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-6">
-          {renderRtcPanel('d-rtc', false)}
-        </aside>
+        {/* Bottom Full-Width Section: Magias e Runas */}
+        <section className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-5 xl:p-6 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <h2 className="font-display text-base font-semibold text-[var(--thl-text)] leading-tight whitespace-nowrap">
+                {dict.spells.blockBTitle}
+              </h2>
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--thl-text-muted)]">
+                <span className="relative w-4 h-4 rounded-sm overflow-hidden shrink-0 border border-[var(--thl-border)]">
+                  <Image
+                    src={VOCATION_META[stats.vocation].iconSrc}
+                    alt=""
+                    fill
+                    sizes="16px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </span>
+                <span className="whitespace-nowrap">
+                  {VOCATION_META[stats.vocation].label} ·{' '}
+                  {dict.spells.levelShortPrefix} {stats.level} ·{' '}
+                  {formatNumber(
+                    weightedAvgTargets,
+                    pullScenarioMode === 'scenarios' ? 1 : 0,
+                    locale,
+                  )}{' '}
+                  {Math.round(weightedAvgTargets) === 1
+                    ? dict.common.targetSingular
+                    : dict.common.targetPlural}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="relative w-52 sm:w-60">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--thl-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={spellSearchQuery}
+                  onChange={(e) => setSpellSearchQuery(e.target.value)}
+                  placeholder={dict.spells.filterSpellsPlaceholder}
+                  aria-label={dict.spells.filterSpellsPlaceholder}
+                  className="w-full h-9 pl-8 pr-7 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] placeholder:text-[var(--thl-text-muted)] focus:outline-none focus:border-[var(--thl-accent)]"
+                />
+                {spellSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSpellSearchQuery('')}
+                    aria-label={dict.spells.clearFilterBtn}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {renderSortSelect('d-spell-sort')}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)]">
+                  <th className="py-2.5 pr-4 whitespace-nowrap">
+                    {dict.spells.colSpellRune}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colMinMax}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colAvgCrit}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colDpsBox}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colDmgMana}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colGp1k}
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    {dict.spells.colBase}
+                  </th>
+                  <th className="py-2.5 pl-3 text-right whitespace-nowrap">
+                    {dict.spells.colSource}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--thl-border)] font-mono text-xs tabular-nums">
+                {filteredComputedSpells.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="py-8 text-center font-sans text-xs text-[var(--thl-text-muted)]"
+                    >
+                      <p>{dict.spells.noSpellsMatchFilter}</p>
+                      <button
+                        type="button"
+                        onClick={() => setSpellSearchQuery('')}
+                        className="mt-1.5 text-xs font-medium text-[var(--thl-accent)] hover:underline cursor-pointer"
+                      >
+                        {dict.spells.clearFilterBtn}
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredComputedSpells.map((row) => {
+                    const isLocked = row.spell.minLevel > stats.level;
+                    const { Icon: ElementIcon, color: elementIconColor } =
+                      getElementIconMeta(row.effectiveElementLabel);
+                    const sensitivityColor = getSensitivityColorClass(
+                      row.elementSensitivityPct,
+                    );
+
+                    return (
+                      <tr
+                        key={row.spell.id}
+                        className={`transition-colors hover:bg-[var(--thl-card-high)]/60 ${
+                          isLocked ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <td className="py-3 pr-4 font-sans">
+                          <div className="flex items-start gap-2.5">
+                            <ElementIcon
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${elementIconColor}`}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-medium text-[var(--thl-text)] leading-tight">
+                                {row.spell.name}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--thl-text-muted)] mt-0.5">
+                                <span>{row.spell.incantation}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {getLocalizedTargetType(row.spell.targetType)}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono">
+                                  CD {row.spell.cooldownSec}s
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {dict.spells.levelShortPrefix}{' '}
+                                  {row.spell.minLevel}+
+                                </span>
+                                {isLocked && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-amber-600 dark:text-amber-400">
+                                      {dict.spells.insufficientLevel}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap text-[var(--thl-text)]">
+                          {formatNumber(row.finalMin, 0, locale)} ~{' '}
+                          {formatNumber(row.finalMax, 0, locale)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap font-semibold text-[var(--thl-text)]">
+                          {formatNumber(row.expectedWithCrit, 0, locale)}
+                          {!row.spell.isAoE && (
+                            <span className="block font-sans text-[10px] font-normal text-[var(--thl-text-muted)]">
+                              {dict.spells.singleTargetNote}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap font-semibold text-[var(--thl-accent)]">
+                          {formatNumber(row.dpsTotal, 0, locale)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap text-[var(--thl-text)]">
+                          {row.spell.manaCost > 0
+                            ? formatNumber(row.damagePerMana, 1, locale)
+                            : '—'}
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap text-[var(--thl-text)]">
+                          {row.totalCastCostGp > 0
+                            ? `${formatNumber(row.gpPer1kDamage, 0, locale)} ${dict.spells.gpUnit}`
+                            : '—'}
+                        </td>
+
+                        <td
+                          className="py-3 px-3 text-right whitespace-nowrap"
+                          title={`Base Power: ${row.spell.basePower ?? '—'} · ${row.effectiveElementLabel}`}
+                        >
+                          <span className={`font-semibold ${sensitivityColor}`}>
+                            {formatNumber(row.elementSensitivityPct, 0, locale)}%
+                          </span>
+                          <span className="block font-sans text-[10px] text-[var(--thl-text-muted)]">
+                            BP {row.spell.basePower ?? '—'}
+                          </span>
+                        </td>
+
+                        <td className="py-3 pl-3 text-right whitespace-nowrap font-sans">
+                          {renderSourceAnchor(row.spell.sourceUrl)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -299,6 +299,50 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ChartPreviewUsage": {
+      "title": "ChartPreviewUsage",
+      "description": "Immutable-delete per-user counter tracking up to 2 previews of each gated chart model per comparison report key.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chartModel": {
+          "type": "string",
+          "enum": [
+            "economy_columns",
+            "economy_line",
+            "supplies_stacked_columns",
+            "supplies_donut",
+            "efficiency_scatter",
+            "efficiency_radar"
+          ]
+        },
+        "reportKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_]{1,40}$"
+        },
+        "usedCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "chartModel", "reportKey", "usedCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -321,6 +365,10 @@
     "/users/{userId}/simulations/{simId}": {
       "schema": { "$ref": "#/entities/SavedSimulation" },
       "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N, reports_1..N) enforced against subscription tier."
+    },
+    "/users/{userId}/chart_previews/{previewId}": {
+      "schema": { "$ref": "#/entities/ChartPreviewUsage" },
+      "description": "Append-only-increment preview counters (max 2 per gated chart model per reportKey); deletes denied."
     },
     "/admin_emails/{emailId}": {
       "schema": { "$ref": "#/entities/AdminEmailRecord" },

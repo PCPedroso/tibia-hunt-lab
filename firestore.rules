@@ -384,6 +384,37 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidChartModelId(modelId) {
+      return modelId in [
+        'economy_columns',
+        'economy_line',
+        'supplies_stacked_columns',
+        'supplies_donut',
+        'efficiency_scatter',
+        'efficiency_radar'
+      ];
+    }
+
+    function isValidChartReportKey(reportKey) {
+      return reportKey is string && reportKey.matches('^[a-z0-9_]{1,40}$');
+    }
+
+    function isValidChartPreviewUsage(data, previewId, userId) {
+      return data.keys().hasAll(['ownerId', 'chartModel', 'reportKey', 'usedCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'chartModel', 'reportKey', 'usedCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidChartModelId(data.chartModel) &&
+        isValidChartReportKey(data.reportKey) &&
+        previewId == (data.chartModel + '__' + data.reportKey) &&
+        data.usedCount is int &&
+        data.usedCount >= 1 &&
+        data.usedCount <= 2 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. User Profile Collection (Strict PII Isolation + Verified Admin Read)
     match /users/{userId} {
       allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -547,6 +578,44 @@ service cloud.firestore {
           isValidSimulationId(simId) &&
           isOwner(userId) &&
           hasValidParentUser(userId);
+      }
+
+      // 8b. Chart Preview Usage Counters (Strictly Incremental 1..2; Cannot Reset or Delete)
+      match /chart_previews/{previewId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(previewId) &&
+          ((isOwner(userId) && hasValidParentUser(userId)) || isAdmin());
+
+        allow list: if isVerifiedUser() &&
+          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(previewId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId) &&
+          isValidChartPreviewUsage(incoming(), previewId, userId) &&
+          incoming().usedCount == 1 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(previewId) &&
+          isOwner(userId) &&
+          hasValidParentUser(userId) &&
+          isValidChartPreviewUsage(incoming(), previewId, userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().chartModel == existing().chartModel &&
+          incoming().reportKey == existing().reportKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().usedCount == existing().usedCount + 1 &&
+          incoming().usedCount <= 2 &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt']);
+
+        allow delete: if false;
       }
     }
 

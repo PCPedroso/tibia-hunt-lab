@@ -180,5 +180,47 @@ describe('SpellDamageCalculator', () => {
     await user.tab();
     expect(mitInput.value).toBe('1.25');
   });
+
+  it('filters spells and runes by query and allows clearing the empty state', async () => {
+    const user = userEvent.setup();
+    const activeChar = characterFromCombatStats(DEFAULT_COMBAT_STATS, 'rubinot', 1, 'RP Main');
+
+    renderWithI18n(
+      <SpellDamageCalculator
+        potions={DEFAULT_POTIONS}
+        stats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp', level: 328 }}
+        serverPreset="rubinot"
+        onChangeStats={vi.fn()}
+        onResetStats={vi.fn()}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        characters={[activeChar]}
+        activeCharacterSlot={activeChar.slotId}
+        currentCharacterPreview={activeChar}
+        onSelectCharacter={vi.fn()}
+        onRequestNewCharacter={vi.fn()}
+        onRequestEditCharacter={vi.fn()}
+        onRequestDeleteCharacter={vi.fn()}
+        onOpenPlans={vi.fn()}
+        simulations={[]}
+        onSaveSimulation={vi.fn().mockResolvedValue(undefined)}
+        onDeleteSimulation={vi.fn().mockResolvedValue(undefined)}
+        onRequireAuth={vi.fn()}
+      />,
+    );
+
+    const searchInputs = screen.getAllByPlaceholderText('Filtrar magia ou runa...');
+    const desktopSearch = searchInputs[searchInputs.length - 1]!;
+    await user.type(desktopSearch, 'Avalanche');
+    expect(screen.getAllByText('Avalanche Rune').length).toBeGreaterThan(0);
+
+    await user.clear(desktopSearch);
+    await user.type(desktopSearch, 'zzzznonexistent');
+    expect(screen.getAllByText('Nenhuma magia ou runa encontrada.').length).toBeGreaterThan(0);
+
+    const clearButtons = screen.getAllByRole('button', { name: 'Limpar filtro' });
+    await user.click(clearButtons[clearButtons.length - 1]!);
+    expect(screen.queryByText('Nenhuma magia ou runa encontrada.')).not.toBeInTheDocument();
+  });
 });
 

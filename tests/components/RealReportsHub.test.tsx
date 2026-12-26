@@ -1807,6 +1807,73 @@ describe('RealReportsHub · character isolation', () => {
     await user.click(screen.getByRole('button', { name: 'Alternar para Raw XP / h' }));
     expect(screen.getByText('Raw XP / h')).toBeInTheDocument();
   });
+
+  it('shows hunt location across comparison panels for date+time-only titles without repeating the ISO date', async () => {
+    const user = userEvent.setup();
+    const base = createDemoRealReport();
+    const repA: RealHuntReport = {
+      ...base,
+      id: 'rep-dt-a',
+      title: '23/12/26 · 08:25 → 08:50',
+      sessionStart: '2026-12-23, 08:25:00',
+      sessionEnd: '2026-12-23, 08:50:00',
+      vocation: 'rp',
+      characterSlotId: 'slot_1',
+      characterName: 'RP Main',
+      killedMonsters: [{ name: 'Behemoth', count: 98 }],
+      durationSeconds: 1503,
+      createdAt: '2026-12-23T08:50:00.000Z',
+    };
+    const repB: RealHuntReport = {
+      ...base,
+      id: 'rep-dt-b',
+      title: '23/12/26 · 16:25 → 16:47',
+      sessionStart: '2026-12-23, 16:25:00',
+      sessionEnd: '2026-12-23, 16:47:00',
+      vocation: 'rp',
+      characterSlotId: 'slot_1',
+      characterName: 'RP Main',
+      killedMonsters: [{ name: 'Elder Wyrm', count: 140 }],
+      durationSeconds: 1331,
+      createdAt: '2026-12-23T16:47:00.000Z',
+    };
+
+    renderWithI18n(
+      <RealReportsHub
+        reports={[repA, repB]}
+        savedReportsCount={2}
+        temporaryReportId={null}
+        temporaryReportExpiresAtMs={null}
+        temporaryReportExpired={false}
+        onDismissExpiredNotice={vi.fn()}
+        potions={DEFAULT_POTIONS}
+        combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
+        serverPreset="rubinot"
+        simulations={[]}
+        isSignedIn={true}
+        plan={PLAN_LIMITS.pro}
+        onRequireAuth={vi.fn()}
+        onOpenPlans={vi.fn()}
+        onCreateReport={vi.fn()}
+        onUpdateReport={vi.fn()}
+        onDeleteReport={vi.fn()}
+        onApplyToHunt={vi.fn()}
+        characters={[rpChar]}
+        activeCharacterSlotId="slot_1"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
+    const chartPanel = screen.getByRole('region', {
+      name: /Relatório Gráfico Comparativo/i,
+    });
+    expect(within(chartPanel).getAllByText(/Behemoth/).length).toBeGreaterThanOrEqual(2);
+    expect(within(chartPanel).getAllByText(/Elder Wyrm/).length).toBeGreaterThanOrEqual(2);
+    expect(within(chartPanel).queryByText(/2026-12-23/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+    await user.click(screen.getByRole('button', { name: 'Comparador Lado a Lado' }));
+    expect(screen.getAllByText(/Behemoth/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Elder Wyrm/).length).toBeGreaterThanOrEqual(2);
+  });
 });
-
-

@@ -1,18 +1,44 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Check,
   ChevronUp,
   Layers,
+  Lock,
+  MapPin,
   Plus,
   Search,
   TrendingUp,
   X,
 } from 'lucide-react';
+import {
+  ChartLockedGate,
+  EconomyColumnsChart,
+  EconomyLineChart,
+  EfficiencyRadarChart,
+  EfficiencyScatterChart,
+  SuppliesDonutChart,
+  SuppliesStackedColumnsChart,
+} from '@/components/ReportsAdvancedCharts';
+import {
+  CHART_MODELS_BY_SECTION,
+  buildChartPreviewDocId,
+  buildChartReportKey,
+  evaluateChartAccess,
+  isGatedChartModel,
+  type ChartAccessDecision,
+  type ChartModelId,
+  type ChartSection,
+} from '@/lib/chartAccess';
+import {
+  consumeChartPreview,
+  loadChartPreviewCounts,
+} from '@/lib/firebase/chartPreviews';
 import { useI18n } from '@/lib/i18n/context';
 import type { LocaleId } from '@/lib/i18n/types';
+import type { PlanTier } from '@/lib/plans';
 import { formatGpCompact, formatNumber, type PotionItem } from '@/lib/potions';
 import {
   formatDurationExact,
@@ -21,6 +47,7 @@ import {
 import {
   buildReportsChartComparison,
   SUPPLY_CATEGORIES,
+  type ReportChartSeriesItem,
   type SupplyCategory,
 } from '@/lib/reportsChart';
 import { VOCATION_META, type CharacterCombatStats } from '@/lib/spells';
@@ -59,6 +86,13 @@ interface ReportsChartComparisonPanelProps {
   baselineId: string;
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
+  huntLocationByReportId?: Record<string, string>;
+  planTier?: PlanTier;
+  isSignedIn?: boolean;
+  isAdmin?: boolean;
+  userId?: string | null;
+  onOpenPlans?: () => void;
+  onRequireAuth?: () => void;
   onChangeSelectedIds: (ids: string[]) => void;
   onChangeBaselineId: (id: string) => void;
   onClose: () => void;
@@ -69,15 +103,31 @@ function getReportScopeKey(report: RealHuntReport): string {
   return `voc:${report.vocation}`;
 }
 
-function getReportSpotLabel(report: RealHuntReport): string | null {
+function titleContainsDate(title: string): boolean {
+  return /\b\d{2}\/\d{2}(?:\/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b/.test(title);
+}
+
+function getReportSpotLabel(
+  report: RealHuntReport,
+  huntLocationByReportId?: Record<string, string>,
+): string | null {
+  const mapped = huntLocationByReportId?.[report.id]?.trim();
+  if (mapped) return mapped;
   const sorted = [...report.killedMonsters].sort((a, b) => b.count - a.count);
   const top = sorted[0]?.name?.trim();
   if (top) return top;
   const fallback = report.title.split('·')[0]?.trim();
-  if (fallback && !/^\d{2}\/\d{2}\/\d{2,4}$/.test(fallback)) {
+  if (fallback && !titleContainsDate(fallback)) {
     return fallback;
   }
   return null;
+}
+
+function shouldShowHuntLocation(
+  title: string,
+  location: string | null,
+): location is string {
+  return Boolean(location && !title.toLowerCase().includes(location.toLowerCase()));
 }
 
 function formatCompactMetricHour(value: number, locale: LocaleId): string {
@@ -106,6 +156,13 @@ export function ReportsChartComparisonPanel({
   baselineId,
   potions,
   combatStats,
+  huntLocationByReportId,
+  planTier = 'free',
+  isSignedIn = false,
+  isAdmin = false,
+  userId = null,
+  onOpenPlans,
+  onRequireAuth,
   onChangeSelectedIds,
   onChangeBaselineId,
   onClose,
@@ -117,6 +174,31 @@ export function ReportsChartComparisonPanel({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [spotFilter, setSpotFilter] = useState<string>('all');
+  const [economyModel, setEconomyModel] = useState<ChartModelId>('economy_bars');
+  const [suppliesModel, setSuppliesModel] = useState<ChartModelId>('supplies_stacked_bars');
+  const [efficiencyModel, setEfficiencyModel] = useState<ChartModelId>('efficiency_bars');
+  const [previewCounts, setPreviewCounts] = useState<Record<string, number>>({});
+  const [sessionUnlockedKeys, setSessionUnlockedKeys] = useState<Record<string, boolean>>({});
+  const [consumingKey, setConsumingKey] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const shouldLoadPreviews = isSignedIn && Boolean(userId) && !isAdmin && planTier !== 'elite';
+  useEffect(() => {
+    if (!shouldLoadPreviews || !userId) return;
+    let cancelled = false;
+    loadChartPreviewCounts(userId)
+      .then((counts) => {
+        if (!cancelled) {
+          setPreviewCounts((prev) => ({ ...counts, ...prev }));
+        }
+      })
+      .catch(() => {
+        // Keep UI usable even if preview history fails to load
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldLoadPreviews, userId]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const rawSelectedReports = useMemo(
@@ -179,10 +261,17 @@ export function ReportsChartComparisonPanel({
     return sample.characterName ? `${voc} · ${sample.characterName}` : voc;
   }, [selectedReports, compatibleReports, reports]);
 
+  const formatReportRef = (report: RealHuntReport): string => {
+    const loc = getReportSpotLabel(report, huntLocationByReportId);
+    return shouldShowHuntLocation(report.title, loc)
+      ? `${report.title} · ${loc}`
+      : report.title;
+  };
+
   const spotChips = useMemo(() => {
     const counts = new Map<string, number>();
     for (const rep of reports) {
-      const spot = getReportSpotLabel(rep);
+      const spot = getReportSpotLabel(rep, huntLocationByReportId);
       if (!spot) continue;
       counts.set(spot, (counts.get(spot) ?? 0) + 1);
     }
@@ -190,12 +279,12 @@ export function ReportsChartComparisonPanel({
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 8)
       .map(([name, count]) => ({ name, count }));
-  }, [reports]);
+  }, [reports, huntLocationByReportId]);
 
   const filteredPickerReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return reports.filter((rep) => {
-      const spot = getReportSpotLabel(rep);
+      const spot = getReportSpotLabel(rep, huntLocationByReportId);
       if (spotFilter !== 'all' && spot !== spotFilter) {
         return false;
       }
@@ -205,7 +294,7 @@ export function ReportsChartComparisonPanel({
       if (rep.sessionStart && rep.sessionStart.toLowerCase().includes(q)) return true;
       return rep.killedMonsters.some((m) => m.name.toLowerCase().includes(q));
     });
-  }, [reports, searchQuery, spotFilter]);
+  }, [reports, searchQuery, spotFilter, huntLocationByReportId]);
 
   const toggleReportSelection = (reportId: string) => {
     const target = reports.find((r) => r.id === reportId);
@@ -251,6 +340,213 @@ export function ReportsChartComparisonPanel({
 
   const colorForIndex = (idx: number) =>
     SERIES_COLORS[idx % SERIES_COLORS.length];
+
+  const reportKey = useMemo(
+    () => buildChartReportKey(selectedReports.map((r) => r.id)),
+    [selectedReports],
+  );
+
+  const getChartModelLabel = (modelId: ChartModelId): string => {
+    switch (modelId) {
+      case 'economy_bars':
+        return dict.reports.chartModelBars;
+      case 'economy_columns':
+        return dict.reports.chartModelColumns;
+      case 'economy_line':
+        return dict.reports.chartModelLine;
+      case 'supplies_stacked_bars':
+        return dict.reports.chartModelStackedBars;
+      case 'supplies_stacked_columns':
+        return dict.reports.chartModelStackedColumns;
+      case 'supplies_donut':
+        return dict.reports.chartModelDonut;
+      case 'efficiency_bars':
+        return dict.reports.chartModelBars;
+      case 'efficiency_scatter':
+        return dict.reports.chartModelScatter;
+      case 'efficiency_radar':
+        return dict.reports.chartModelRadar;
+    }
+  };
+
+  const getChartModelDescription = (modelId: ChartModelId): string => {
+    switch (modelId) {
+      case 'economy_columns':
+        return dict.reports.chartModelDescColumns;
+      case 'economy_line':
+        return dict.reports.chartModelDescLine;
+      case 'supplies_stacked_columns':
+        return dict.reports.chartModelDescStackedColumns;
+      case 'supplies_donut':
+        return dict.reports.chartModelDescDonut;
+      case 'efficiency_scatter':
+        return dict.reports.chartModelDescScatter;
+      case 'efficiency_radar':
+        return dict.reports.chartModelDescRadar;
+      default:
+        return '';
+    }
+  };
+
+  const getAccessDecision = (modelId: ChartModelId): ChartAccessDecision => {
+    const key = isGatedChartModel(modelId)
+      ? buildChartPreviewDocId(modelId, reportKey)
+      : '';
+    return evaluateChartAccess({
+      modelId,
+      tier: planTier,
+      isSignedIn,
+      isAdmin,
+      usedCount: key ? (previewCounts[key] ?? 0) : 0,
+      activeInSession: key ? Boolean(sessionUnlockedKeys[key]) : false,
+    });
+  };
+
+  const handleConsumePreview = async (modelId: ChartModelId) => {
+    if (!isGatedChartModel(modelId)) return;
+    if (!isSignedIn || !userId) {
+      onRequireAuth?.();
+      return;
+    }
+    const key = buildChartPreviewDocId(modelId, reportKey);
+    setPreviewError(null);
+    setConsumingKey(key);
+    try {
+      const nextUsed = await consumeChartPreview(userId, modelId, reportKey);
+      setPreviewCounts((prev) => ({ ...prev, [key]: nextUsed }));
+      setSessionUnlockedKeys((prev) => ({ ...prev, [key]: true }));
+    } catch {
+      setPreviewError(dict.reports.chartGateError);
+    } finally {
+      setConsumingKey(null);
+    }
+  };
+
+  const getSeriesLocationLabel = useCallback(
+    (item: ReportChartSeriesItem): string | null => {
+      const loc = getReportSpotLabel(item.report, huntLocationByReportId);
+      return shouldShowHuntLocation(item.report.title, loc) ? loc : null;
+    },
+    [huntLocationByReportId],
+  );
+
+  const renderModelSwitcher = (
+    section: ChartSection,
+    selectedModel: ChartModelId,
+    onSelect: (modelId: ChartModelId) => void,
+  ) => {
+    const models = CHART_MODELS_BY_SECTION[section];
+    const activeDecision = getAccessDecision(selectedModel);
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label={section}
+          className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]"
+        >
+          {models.map((def) => {
+            const active = selectedModel === def.id;
+            const decision = getAccessDecision(def.id);
+            const showLock =
+              decision.status === 'preview_available' ||
+              decision.status === 'preview_exhausted' ||
+              decision.status === 'signin_required';
+            const tierLabel = def.requiredTier === 'elite' ? 'ELITE' : 'PRO';
+
+            return (
+              <button
+                key={def.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setPreviewError(null);
+                  onSelect(def.id);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[30px] px-2.5 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                    : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                }`}
+              >
+                <span>{getChartModelLabel(def.id)}</span>
+                {showLock && (
+                  <span
+                    className={`inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                      active ? 'text-[var(--thl-on-accent)]/85' : 'text-[var(--thl-accent)]'
+                    }`}
+                  >
+                    <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                    {tierLabel}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeDecision.status === 'preview_active' && (
+          <span className="px-2 py-0.5 rounded-md bg-[var(--thl-accent)]/12 border border-[var(--thl-accent)]/40 font-mono text-[10px] font-semibold text-[var(--thl-accent)] whitespace-nowrap">
+            {formatMsg(dict.reports.chartGatePreviewActiveBadge, {
+              used: activeDecision.usedCount,
+              limit: activeDecision.limit,
+            })}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const renderLockedGate = (modelId: ChartModelId, decision: ChartAccessDecision) => {
+    const key = isGatedChartModel(modelId)
+      ? buildChartPreviewDocId(modelId, reportKey)
+      : '';
+    const nextUse = Math.min(decision.limit, decision.usedCount + 1);
+    const tierName = decision.requiredTier === 'elite' ? 'Elite' : 'Pro';
+
+    return (
+      <div className="flex flex-col gap-2">
+        <ChartLockedGate
+          modelId={modelId}
+          modelLabel={getChartModelLabel(modelId)}
+          description={getChartModelDescription(modelId)}
+          decision={decision}
+          isConsuming={Boolean(key && consumingKey === key)}
+          labels={{
+            planBadge: formatMsg(dict.reports.chartGatePlanBadge, { tier: tierName }),
+            previewAvailableHint: formatMsg(dict.reports.chartGatePreviewAvailable, {
+              remaining: decision.remainingPreviews,
+              limit: decision.limit,
+            }),
+            previewBtn: formatMsg(dict.reports.chartGatePreviewBtn, {
+              next: nextUse,
+              limit: decision.limit,
+            }),
+            exhaustedTitle: dict.reports.chartGateExhaustedTitle,
+            exhaustedBody: formatMsg(dict.reports.chartGateExhaustedBody, {
+              limit: decision.limit,
+            }),
+            signinTitle: dict.reports.chartGateSigninTitle,
+            signinBody: formatMsg(dict.reports.chartGateSigninBody, {
+              limit: decision.limit,
+            }),
+            viewPlansBtn: dict.reports.chartGateViewPlansBtn,
+            signinBtn: dict.reports.chartGateSigninBtn,
+            consumingBtn: dict.reports.chartGateConsumingBtn,
+          }}
+          onUsePreview={() => void handleConsumePreview(modelId)}
+          onOpenPlans={() => onOpenPlans?.()}
+          onRequireAuth={() => onRequireAuth?.()}
+        />
+        {previewError && (
+          <p className="text-center text-[11px] text-rose-400">{previewError}</p>
+        )}
+      </div>
+    );
+  };
+
+  const economyDecision = getAccessDecision(economyModel);
+  const suppliesDecision = getAccessDecision(suppliesModel);
+  const efficiencyDecision = getAccessDecision(efficiencyModel);
 
   const showEconomy = viewFocus === 'all' || viewFocus === 'economy';
   const showSupplies = viewFocus === 'all' || viewFocus === 'supplies';
@@ -379,6 +675,8 @@ export function ReportsChartComparisonPanel({
             const xpHour =
               repMetrics?.xpPerHourReal ??
               (rep.xpGain * 3600) / Math.max(1, rep.durationSeconds);
+            const location = getReportSpotLabel(rep, huntLocationByReportId);
+            const showLocation = shouldShowHuntLocation(rep.title, location);
 
             return (
               <div
@@ -399,6 +697,18 @@ export function ReportsChartComparisonPanel({
                   <div className="text-xs font-semibold tabular-nums text-[var(--thl-text)] whitespace-nowrap">
                     {rep.title}
                   </div>
+                  {showLocation && (
+                    <div
+                      className="flex items-center gap-1 text-[10px] font-medium text-[var(--thl-accent)]/90 truncate max-w-[210px]"
+                      title={location}
+                    >
+                      <MapPin
+                        className="w-2.5 h-2.5 text-amber-400/90 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{location}</span>
+                    </div>
+                  )}
                   <div className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
                     {formatDurationExact(rep.durationSeconds)} · {formatCompactMetricHour(xpHour, locale)}
                   </div>
@@ -536,9 +846,8 @@ export function ReportsChartComparisonPanel({
                     const isBaseline =
                       isSelected && comparison.highlights.baselineReportId === rep.id;
                     const color = isSelected ? colorForIndex(selectedIdx) : null;
-                    const spot = getReportSpotLabel(rep);
-                    const showSpotPrefix =
-                      spot && !rep.title.toLowerCase().includes(spot.toLowerCase());
+                    const spot = getReportSpotLabel(rep, huntLocationByReportId);
+                    const showSpotPrefix = shouldShowHuntLocation(rep.title, spot);
                     const factor = 3600 / Math.max(1, rep.durationSeconds);
                     const xpHour = rep.xpGain * factor;
                     const suppliesHour = rep.supplies * factor;
@@ -595,17 +904,21 @@ export function ReportsChartComparisonPanel({
                                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${color.dot}`}
                               />
                             )}
-                            <span className="text-xs truncate">
+                            <span className="text-xs truncate flex items-center gap-1 min-w-0">
                               {showSpotPrefix && (
                                 <>
-                                  <span className="font-semibold text-[var(--thl-text)]">
+                                  <MapPin
+                                    className="w-3 h-3 text-amber-400/90 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="font-semibold text-[var(--thl-accent)]/90 truncate">
                                     {spot}
                                   </span>
-                                  <span className="text-[var(--thl-text-muted)]"> · </span>
+                                  <span className="text-[var(--thl-text-muted)] shrink-0">·</span>
                                 </>
                               )}
                               <span
-                                className={`tabular-nums ${
+                                className={`tabular-nums shrink-0 ${
                                   showSpotPrefix
                                     ? 'text-[var(--thl-text-muted)]'
                                     : 'font-semibold text-[var(--thl-text)]'
@@ -731,11 +1044,22 @@ export function ReportsChartComparisonPanel({
             </div>
 
             {baselineSeries && (
-              <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
+              <span
+                className="text-[11px] font-mono text-[var(--thl-text-muted)] truncate max-w-full"
+                title={formatReportRef(baselineSeries.report)}
+              >
                 {dict.reports.chartCompareBaselineTag}:{' '}
                 <strong className="text-[var(--thl-text)]">
                   {baselineSeries.report.title}
                 </strong>
+                {shouldShowHuntLocation(
+                  baselineSeries.report.title,
+                  getReportSpotLabel(baselineSeries.report, huntLocationByReportId),
+                ) && (
+                  <span className="font-sans text-[var(--thl-accent)]/90 font-medium">
+                    {' '}({getReportSpotLabel(baselineSeries.report, huntLocationByReportId)})
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -805,8 +1129,11 @@ export function ReportsChartComparisonPanel({
                     )}
                     /h
                   </span>
-                  <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
-                    {bestBalanceSeries.report.title}
+                  <span
+                    className="text-[11px] text-[var(--thl-text-muted)] truncate"
+                    title={formatReportRef(bestBalanceSeries.report)}
+                  >
+                    {formatReportRef(bestBalanceSeries.report)}
                   </span>
                 </>
               ) : (
@@ -827,8 +1154,11 @@ export function ReportsChartComparisonPanel({
                       locale,
                     )}
                   </span>
-                  <span className="text-[11px] text-[var(--thl-text-muted)] truncate">
-                    {lowestCostXpSeries.report.title}
+                  <span
+                    className="text-[11px] text-[var(--thl-text-muted)] truncate"
+                    title={formatReportRef(lowestCostXpSeries.report)}
+                  >
+                    {formatReportRef(lowestCostXpSeries.report)}
                   </span>
                 </>
               ) : (
@@ -853,9 +1183,24 @@ export function ReportsChartComparisonPanel({
                       ? `${tradeoff.xpDeltaPct >= 0 ? '+' : ''}${tradeoff.xpDeltaPct.toFixed(1)}%`
                       : '—'}
                   </span>
-                  <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] truncate">
-                    {tradeoff.fromTitle} → {tradeoff.toTitle}
-                  </span>
+                  {(() => {
+                    const fromRep = comparison.series.find(
+                      (s) => s.report.id === tradeoff.fromReportId,
+                    )?.report;
+                    const toRep = comparison.series.find(
+                      (s) => s.report.id === tradeoff.toReportId,
+                    )?.report;
+                    const fromLabel = fromRep ? formatReportRef(fromRep) : tradeoff.fromTitle;
+                    const toLabel = toRep ? formatReportRef(toRep) : tradeoff.toTitle;
+                    return (
+                      <span
+                        className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] truncate"
+                        title={`${fromLabel} → ${toLabel}`}
+                      >
+                        {fromLabel} → {toLabel}
+                      </span>
+                    );
+                  })()}
                 </>
               ) : (
                 <span className="text-xs text-[var(--thl-text-muted)]">—</span>
@@ -863,10 +1208,10 @@ export function ReportsChartComparisonPanel({
             </div>
           </div>
 
-          {/* Chart 1: Hourly Economics (Grouped Horizontal Bars) */}
+          {/* Chart 1: Hourly Economics */}
           {showEconomy && (
             <div className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-[var(--thl-text)]">
                     {dict.reports.chartCompareEconomyTitle}
@@ -876,22 +1221,56 @@ export function ReportsChartComparisonPanel({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--thl-text-muted)] shrink-0">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-400" aria-hidden="true" />
-                    <span>{dict.reports.chartCompareLootLabel}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" aria-hidden="true" />
-                    <span>{dict.reports.chartCompareSuppliesLabel}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-sky-400" aria-hidden="true" />
-                    <span>{dict.reports.chartCompareBalanceLabel}</span>
-                  </span>
-                </div>
+                {renderModelSwitcher('economy', economyModel, setEconomyModel)}
               </div>
 
+              {!economyDecision.canRender ? (
+                renderLockedGate(economyModel, economyDecision)
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--thl-text-muted)] shrink-0">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-emerald-400" aria-hidden="true" />
+                      <span>{dict.reports.chartCompareLootLabel}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" aria-hidden="true" />
+                      <span>{dict.reports.chartCompareSuppliesLabel}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-sky-400" aria-hidden="true" />
+                      <span>{dict.reports.chartCompareBalanceLabel}</span>
+                    </span>
+                  </div>
+
+                  {economyModel === 'economy_columns' ? (
+                    <EconomyColumnsChart
+                      series={comparison.series}
+                      locale={locale}
+                      getLocationLabel={getSeriesLocationLabel}
+                      hoveredReportId={hoveredReportId}
+                      onHoverReportId={setHoveredReportId}
+                      labels={{
+                        loot: dict.reports.chartCompareLootLabel,
+                        supplies: dict.reports.chartCompareSuppliesLabel,
+                        balance: dict.reports.chartCompareBalanceLabel,
+                      }}
+                    />
+                  ) : economyModel === 'economy_line' ? (
+                    <EconomyLineChart
+                      series={comparison.series}
+                      locale={locale}
+                      getLocationLabel={getSeriesLocationLabel}
+                      hoveredReportId={hoveredReportId}
+                      onHoverReportId={setHoveredReportId}
+                      labels={{
+                        loot: dict.reports.chartCompareLootLabel,
+                        supplies: dict.reports.chartCompareSuppliesLabel,
+                        balance: dict.reports.chartCompareBalanceLabel,
+                      }}
+                    />
+                  ) : (
+                    <>
               {/* Scale Axis Header */}
               <div className="hidden md:grid md:grid-cols-12 gap-3 text-[10px] font-mono tabular-nums text-[var(--thl-text-muted)]">
                 <div className="md:col-span-4" />
@@ -942,6 +1321,16 @@ export function ReportsChartComparisonPanel({
                         )
                       : null;
 
+                  const location = getReportSpotLabel(
+                    item.report,
+                    huntLocationByReportId,
+                  );
+                  const showLocation = shouldShowHuntLocation(
+                    item.report.title,
+                    location,
+                  );
+                  const hasDateInTitle = titleContainsDate(item.report.title);
+
                   return (
                     <div
                       key={item.report.id}
@@ -957,7 +1346,7 @@ export function ReportsChartComparisonPanel({
                             className={`w-2.5 h-2.5 rounded-xs shrink-0 ${seriesColor.bg}`}
                             aria-hidden="true"
                           />
-                          <span className="text-xs font-semibold text-[var(--thl-text)] truncate">
+                          <span className="text-xs font-semibold tabular-nums text-[var(--thl-text)] truncate">
                             {item.report.title}
                           </span>
                           {baselineSeries?.report.id === item.report.id && (
@@ -966,13 +1355,25 @@ export function ReportsChartComparisonPanel({
                             </span>
                           )}
                         </div>
+                        {showLocation && (
+                          <div
+                            className="flex items-center gap-1 text-[11px] font-medium text-[var(--thl-accent)]/90 truncate"
+                            title={location}
+                          >
+                            <MapPin
+                              className="w-3 h-3 text-amber-400/90 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{location}</span>
+                          </div>
+                        )}
                         <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)]">
                           {item.report.vocation
                             ? VOCATION_META[item.report.vocation].short
                             : 'Hunt'}
                           {' · '}
                           {item.metrics.durationFormatted}
-                          {item.report.sessionStart
+                          {!hasDateInTitle && item.report.sessionStart
                             ? ` · ${item.report.sessionStart.split(',')[0]}`
                             : ''}
                         </span>
@@ -1068,13 +1469,17 @@ export function ReportsChartComparisonPanel({
                   );
                 })}
               </div>
+                    </>
+                  )}
+                </>
+              )}
             </div>
           )}
 
-          {/* Chart 2: Stacked Supplies Breakdown + Item-by-Item X-Ray */}
+          {/* Chart 2: Supplies Breakdown + Item-by-Item X-Ray */}
           {showSupplies && (
             <div className="flex flex-col gap-4 pt-4 border-t border-[var(--thl-border)]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-[var(--thl-text)] flex items-center gap-2">
                     <Layers
@@ -1088,46 +1493,79 @@ export function ReportsChartComparisonPanel({
                   </p>
                 </div>
 
-                {/* Scale Toggle: gp/h vs 100% */}
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] shrink-0 self-start">
-                  <button
-                    type="button"
-                    onClick={() => setSupplyScale('gp')}
-                    className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                      supplyScale === 'gp'
-                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                        : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                    }`}
-                  >
-                    {dict.reports.chartCompareScaleGp}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSupplyScale('pct')}
-                    className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                      supplyScale === 'pct'
-                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                        : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-                    }`}
-                  >
-                    {dict.reports.chartCompareScalePct}
-                  </button>
+                <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                  {renderModelSwitcher('supplies', suppliesModel, setSuppliesModel)}
+
+                  {/* Scale Toggle: gp/h vs 100% (shown for bar/column stacked views) */}
+                  {suppliesModel !== 'supplies_donut' && suppliesDecision.canRender && (
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSupplyScale('gp')}
+                        className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          supplyScale === 'gp'
+                            ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                            : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                        }`}
+                      >
+                        {dict.reports.chartCompareScaleGp}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSupplyScale('pct')}
+                        className={`min-h-[30px] px-2.5 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                          supplyScale === 'pct'
+                            ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                            : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                        }`}
+                      >
+                        {dict.reports.chartCompareScalePct}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Category Legend */}
-              <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--thl-text-muted)]">
-                {SUPPLY_CATEGORIES.map((cat) => (
-                  <span key={cat} className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`w-2.5 h-2.5 rounded-xs ${CATEGORY_BAR_CLASS[cat]}`}
-                      aria-hidden="true"
-                    />
-                    <span>{categoryLabels[cat]}</span>
-                  </span>
-                ))}
-              </div>
+              {!suppliesDecision.canRender ? (
+                renderLockedGate(suppliesModel, suppliesDecision)
+              ) : (
+                <>
+                  {/* Category Legend */}
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--thl-text-muted)]">
+                    {SUPPLY_CATEGORIES.map((cat) => (
+                      <span key={cat} className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-xs ${CATEGORY_BAR_CLASS[cat]}`}
+                          aria-hidden="true"
+                        />
+                        <span>{categoryLabels[cat]}</span>
+                      </span>
+                    ))}
+                  </div>
 
+                  {suppliesModel === 'supplies_stacked_columns' ? (
+                    <SuppliesStackedColumnsChart
+                      series={comparison.series}
+                      locale={locale}
+                      getLocationLabel={getSeriesLocationLabel}
+                      hoveredReportId={hoveredReportId}
+                      onHoverReportId={setHoveredReportId}
+                      supplyScale={supplyScale}
+                      categoryLabels={categoryLabels}
+                      noItemizedLabel={dict.reports.chartCompareNoItemizedNote}
+                    />
+                  ) : suppliesModel === 'supplies_donut' ? (
+                    <SuppliesDonutChart
+                      series={comparison.series}
+                      locale={locale}
+                      getLocationLabel={getSeriesLocationLabel}
+                      hoveredReportId={hoveredReportId}
+                      onHoverReportId={setHoveredReportId}
+                      categoryLabels={categoryLabels}
+                      noItemizedLabel={dict.reports.chartCompareNoItemizedNote}
+                    />
+                  ) : (
+                    <>
               {/* Stacked Bars per Selected Report */}
               <div className="flex flex-col divide-y divide-[var(--thl-border)]/70">
                 {comparison.series.map((item, idx) => {
@@ -1162,12 +1600,35 @@ export function ReportsChartComparisonPanel({
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-2 font-semibold text-[var(--thl-text)] min-w-0">
+                        <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
                           <span
                             className={`w-2.5 h-2.5 rounded-xs shrink-0 ${seriesColor.bg}`}
                             aria-hidden="true"
                           />
-                          <span className="truncate">{item.report.title}</span>
+                          <span className="font-semibold tabular-nums text-[var(--thl-text)] truncate">
+                            {item.report.title}
+                          </span>
+                          {(() => {
+                            const loc = getReportSpotLabel(
+                              item.report,
+                              huntLocationByReportId,
+                            );
+                            if (!shouldShowHuntLocation(item.report.title, loc)) {
+                              return null;
+                            }
+                            return (
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--thl-accent)]/90 truncate"
+                                title={loc}
+                              >
+                                <MapPin
+                                  className="w-3 h-3 text-amber-400/90 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{loc}</span>
+                              </span>
+                            );
+                          })()}
                         </span>
                         <span className="font-mono tabular-nums text-[var(--thl-text)]">
                           {formatGpCompact(
@@ -1255,6 +1716,10 @@ export function ReportsChartComparisonPanel({
                   );
                 })}
               </div>
+                    </>
+                  )}
+                </>
+              )}
 
               {/* Item-by-Item Supply Matrix */}
               {comparison.supplyItemsMatrix.length > 0 && (
@@ -1323,9 +1788,31 @@ export function ReportsChartComparisonPanel({
                                     isDimmed ? 'opacity-45' : 'opacity-100'
                                   }`}
                                 >
-                                  <span className="col-span-4 sm:col-span-3 truncate text-[var(--thl-text-muted)]">
-                                    {s.report.title}
-                                  </span>
+                                  {(() => {
+                                    const loc = getReportSpotLabel(
+                                      s.report,
+                                      huntLocationByReportId,
+                                    );
+                                    const showLoc = shouldShowHuntLocation(
+                                      s.report.title,
+                                      loc,
+                                    );
+                                    return (
+                                      <span
+                                        className="col-span-4 sm:col-span-3 min-w-0 flex flex-col leading-tight"
+                                        title={formatReportRef(s.report)}
+                                      >
+                                        <span className="truncate tabular-nums text-[var(--thl-text-muted)]">
+                                          {s.report.title}
+                                        </span>
+                                        {showLoc && (
+                                          <span className="truncate text-[10px] font-medium text-[var(--thl-accent)]/85">
+                                            {loc}
+                                          </span>
+                                        )}
+                                      </span>
+                                    );
+                                  })()}
                                   <div className="col-span-4 sm:col-span-5 h-2 rounded bg-[var(--thl-bg)] overflow-hidden">
                                     {barPct > 0 && (
                                       <div
@@ -1355,19 +1842,57 @@ export function ReportsChartComparisonPanel({
           {/* Chart 3: Efficiency & Return (XP/h, Cost/1kk XP, Real DPS) */}
           {showEfficiency && (
             <div className="flex flex-col gap-3 pt-4 border-t border-[var(--thl-border)]">
-              <div>
-                <h3 className="text-sm font-semibold text-[var(--thl-text)] flex items-center gap-2">
-                  <TrendingUp
-                    className="w-4 h-4 text-[var(--thl-accent)]"
-                    aria-hidden="true"
-                  />
-                  <span>{dict.reports.chartCompareEfficiencyTitle}</span>
-                </h3>
-                <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
-                  {dict.reports.chartCompareEfficiencySub}
-                </p>
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--thl-text)] flex items-center gap-2">
+                    <TrendingUp
+                      className="w-4 h-4 text-[var(--thl-accent)]"
+                      aria-hidden="true"
+                    />
+                    <span>{dict.reports.chartCompareEfficiencyTitle}</span>
+                  </h3>
+                  <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                    {dict.reports.chartCompareEfficiencySub}
+                  </p>
+                </div>
+
+                {renderModelSwitcher('efficiency', efficiencyModel, setEfficiencyModel)}
               </div>
 
+              {!efficiencyDecision.canRender ? (
+                renderLockedGate(efficiencyModel, efficiencyDecision)
+              ) : efficiencyModel === 'efficiency_scatter' ? (
+                <EfficiencyScatterChart
+                  series={comparison.series}
+                  locale={locale}
+                  getLocationLabel={getSeriesLocationLabel}
+                  hoveredReportId={hoveredReportId}
+                  onHoverReportId={setHoveredReportId}
+                  labels={{
+                    suppliesAxis: dict.reports.chartCompareSuppliesLabel,
+                    xpAxis: dict.reports.chartCompareMetricXpHour,
+                    balance: dict.reports.chartCompareBalanceLabel,
+                    costXp: dict.reports.chartCompareMetricCost1kkXp,
+                    bubbleHint: dict.reports.chartScatterBubbleHint,
+                  }}
+                />
+              ) : efficiencyModel === 'efficiency_radar' ? (
+                <EfficiencyRadarChart
+                  series={comparison.series}
+                  locale={locale}
+                  getLocationLabel={getSeriesLocationLabel}
+                  hoveredReportId={hoveredReportId}
+                  onHoverReportId={setHoveredReportId}
+                  labels={{
+                    xp: dict.reports.chartCompareMetricXpHour,
+                    loot: dict.reports.chartCompareLootLabel,
+                    balance: dict.reports.chartCompareBalanceLabel,
+                    dps: dict.reports.chartCompareMetricDpsReal,
+                    costEfficiency: dict.reports.chartRadarCostEfficiency,
+                    normalizedHint: dict.reports.chartRadarNormalizedHint,
+                  }}
+                />
+              ) : (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {(
                   [
@@ -1438,10 +1963,36 @@ export function ReportsChartComparisonPanel({
 
                         return (
                           <div key={s.report.id} className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between gap-2 text-[11px]">
-                              <span className="truncate text-[var(--thl-text-muted)]">
-                                {s.report.title}
-                              </span>
+                            <div className="flex items-start justify-between gap-2 text-[11px]">
+                              {(() => {
+                                const loc = getReportSpotLabel(
+                                  s.report,
+                                  huntLocationByReportId,
+                                );
+                                const showLoc = shouldShowHuntLocation(
+                                  s.report.title,
+                                  loc,
+                                );
+                                return (
+                                  <span
+                                    className="min-w-0 flex flex-col leading-tight"
+                                    title={formatReportRef(s.report)}
+                                  >
+                                    <span className="truncate tabular-nums text-[var(--thl-text-muted)]">
+                                      {s.report.title}
+                                    </span>
+                                    {showLoc && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--thl-accent)]/85 truncate">
+                                        <MapPin
+                                          className="w-2.5 h-2.5 text-amber-400/90 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                        <span className="truncate">{loc}</span>
+                                      </span>
+                                    )}
+                                  </span>
+                                );
+                              })()}
                               <span className="font-mono font-semibold tabular-nums text-[var(--thl-text)] shrink-0">
                                 {metricBlock.formatVal(val)}
                                 {delta && (
@@ -1474,6 +2025,7 @@ export function ReportsChartComparisonPanel({
                   </div>
                 ))}
               </div>
+              )}
             </div>
           )}
         </>
