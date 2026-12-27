@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Calculator,
   Check,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Flame,
   Heart,
   Leaf,
+  List,
   Loader2,
   MapPin,
   Search,
@@ -21,9 +23,20 @@ import {
   Sun,
   Swords,
   Undo2,
+  Upload,
   X,
   Zap,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  Cell,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import {
   EXAMPLE_CREATURE_SENSITIVITIES,
   type ElementSensitivities,
@@ -45,13 +58,21 @@ import {
 } from '@/lib/huntLocalStore';
 import {
   type DerivedHuntMatrixPreset,
+  buildCatalogHuntMatrixPreset,
   buildDerivedHuntMatrixPresets,
   collectUniqueReportMonsterNames,
 } from '@/lib/huntMatrixPresets';
+import {
+  type RubinotHuntRecord,
+  fetchRubinotHuntsCatalog,
+  readCachedRubinotHunts,
+} from '@/lib/firebase/huntCatalogSync';
+import { formatHuntRateRange } from '@/lib/huntFinderImage';
 import { formatGpCompact, formatNumber } from '@/lib/potions';
 import type { RealHuntReport } from '@/lib/realReports';
 import { useI18n } from '@/lib/i18n/context';
 import { NumericInput } from '@/components/NumericInput';
+import { HuntFinderImportModal } from '@/components/HuntFinderImportModal';
 
 const MAX_QUICK_HUNT_BUTTONS = 3;
 const MAX_BREAKDOWN_CREATURES = 5;
@@ -88,6 +109,66 @@ const BESTIARY_ELEMENT_ORDER: Array<{
   { key: 'Ice', label: 'Ice', Icon: Snowflake, iconColor: 'text-sky-600 dark:text-sky-400' },
   { key: 'Healing', label: 'Healing', Icon: Heart, iconColor: 'text-blue-600 dark:text-blue-400' },
 ];
+
+interface WeightHeatPalette {
+  hex: string;
+  barBgClass: string;
+  leftBorderClass: string;
+  pctTextClass: string;
+  hoverBorderClass: string;
+  dotClass: string;
+}
+
+const WEIGHT_HEAT_TIERS: WeightHeatPalette[] = [
+  {
+    hex: '#f43f5e',
+    barBgClass: 'bg-rose-500/20 dark:bg-rose-500/25',
+    leftBorderClass: 'border-l-rose-500',
+    pctTextClass: 'text-rose-700 dark:text-rose-400',
+    hoverBorderClass: 'hover:border-rose-500/60',
+    dotClass: 'bg-rose-500',
+  },
+  {
+    hex: '#f97316',
+    barBgClass: 'bg-orange-500/20 dark:bg-orange-500/25',
+    leftBorderClass: 'border-l-orange-500',
+    pctTextClass: 'text-orange-700 dark:text-orange-400',
+    hoverBorderClass: 'hover:border-orange-500/60',
+    dotClass: 'bg-orange-500',
+  },
+  {
+    hex: '#f59e0b',
+    barBgClass: 'bg-amber-500/20 dark:bg-amber-500/25',
+    leftBorderClass: 'border-l-amber-500',
+    pctTextClass: 'text-amber-700 dark:text-amber-300',
+    hoverBorderClass: 'hover:border-amber-500/60',
+    dotClass: 'bg-amber-500',
+  },
+  {
+    hex: '#84cc16',
+    barBgClass: 'bg-lime-500/20 dark:bg-lime-500/25',
+    leftBorderClass: 'border-l-lime-500',
+    pctTextClass: 'text-lime-700 dark:text-lime-400',
+    hoverBorderClass: 'hover:border-lime-500/60',
+    dotClass: 'bg-lime-500',
+  },
+  {
+    hex: '#10b981',
+    barBgClass: 'bg-emerald-500/22 dark:bg-emerald-500/28',
+    leftBorderClass: 'border-l-emerald-500',
+    pctTextClass: 'text-emerald-700 dark:text-emerald-400',
+    hoverBorderClass: 'hover:border-emerald-500/60',
+    dotClass: 'bg-emerald-500',
+  },
+];
+
+function getWeightHeatPalette(ratio: number): WeightHeatPalette {
+  if (ratio >= 0.78) return WEIGHT_HEAT_TIERS[4]!;
+  if (ratio >= 0.55) return WEIGHT_HEAT_TIERS[3]!;
+  if (ratio >= 0.35) return WEIGHT_HEAT_TIERS[2]!;
+  if (ratio >= 0.18) return WEIGHT_HEAT_TIERS[1]!;
+  return WEIGHT_HEAT_TIERS[0]!;
+}
 
 export interface RotationApplyReceipt {
   huntId: string;
@@ -164,6 +245,11 @@ export function ElementalMatrixPanel({
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [hasSearchedSuggestions, setHasSearchedSuggestions] = useState(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
+  const [catalogRecords, setCatalogRecords] = useState<RubinotHuntRecord[]>(() =>
+    typeof window !== 'undefined' ? readCachedRubinotHunts() : [],
+  );
+  const [isHuntFinderOpen, setIsHuntFinderOpen] = useState(false);
+  const [breakdownView, setBreakdownView] = useState<'list' | 'chart'>('list');
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const creatureSearchRef = useRef<HTMLDivElement | null>(null);
 
@@ -173,10 +259,39 @@ export function ElementalMatrixPanel({
     return () => window.removeEventListener(HUNT_LOCAL_STORE_EVENT, handleStoreChange);
   }, []);
 
-  const uniqueMonsterNames = useMemo(
-    () => collectUniqueReportMonsterNames(reports),
-    [reports],
-  );
+  useEffect(() => {
+    let cancelled = false;
+    void fetchRubinotHuntsCatalog().then((items) => {
+      if (!cancelled && items.length > 0) {
+        setCatalogRecords(items);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const uniqueMonsterNames = useMemo(() => {
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const n of collectUniqueReportMonsterNames(reports)) {
+      const k = normalizeCreatureLookupKey(n);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      names.push(n);
+    }
+    for (const rec of catalogRecords) {
+      for (const n of rec.creatures) {
+        const clean = n.trim();
+        if (!clean) continue;
+        const k = normalizeCreatureLookupKey(clean);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        names.push(clean);
+      }
+    }
+    return names;
+  }, [reports, catalogRecords]);
   const monsterNamesKey = useMemo(
     () => uniqueMonsterNames.map((n) => n.toLowerCase()).sort().join('|'),
     [uniqueMonsterNames],
@@ -347,21 +462,41 @@ export function ElementalMatrixPanel({
     });
   }, [reports, resolvedCreatureMap, userId, storeVersion]);
 
-  const activeDerivedPreset = useMemo(
-    () => derivedPresets.find((p) => p.id === selectedPresetId) ?? null,
-    [derivedPresets, selectedPresetId],
+  const catalogPresets = useMemo(
+    () =>
+      catalogRecords.map((rec) =>
+        buildCatalogHuntMatrixPreset(rec, resolvedCreatureMap),
+      ),
+    [catalogRecords, resolvedCreatureMap],
   );
+
+  const allAvailablePresets = useMemo(
+    () => [...derivedPresets, ...catalogPresets],
+    [derivedPresets, catalogPresets],
+  );
+
+  const activeDerivedPreset = useMemo(
+    () => allAvailablePresets.find((p) => p.id === selectedPresetId) ?? null,
+    [allAvailablePresets, selectedPresetId],
+  );
+
+  const isActiveCatalogPreset = activeDerivedPreset?.sourceKind === 'hunt-finder-catalog';
 
   const quickUserPresets = useMemo(() => {
     if (derivedPresets.length <= MAX_QUICK_HUNT_BUTTONS) return derivedPresets;
     const top = derivedPresets.slice(0, MAX_QUICK_HUNT_BUTTONS);
-    if (activeDerivedPreset && !top.some((p) => p.id === activeDerivedPreset.id)) {
+    if (
+      activeDerivedPreset &&
+      activeDerivedPreset.sourceKind !== 'hunt-finder-catalog' &&
+      !top.some((p) => p.id === activeDerivedPreset.id)
+    ) {
       return [...top.slice(0, MAX_QUICK_HUNT_BUTTONS - 1), activeDerivedPreset];
     }
     return top;
   }, [derivedPresets, activeDerivedPreset]);
 
   const hasUserHunts = derivedPresets.length > 0;
+  const hasAnyHunts = derivedPresets.length > 0 || catalogPresets.length > 0;
   const referencePresets = HUNT_CREATURE_PRESETS.slice(0, 3);
 
   const filteredModalPresets = useMemo(() => {
@@ -373,6 +508,18 @@ export function ElementalMatrixPanel({
         p.topCreatures.some((c) => c.name.toLowerCase().includes(q)),
     );
   }, [derivedPresets, searchQuery]);
+
+  const filteredCatalogPresets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return catalogPresets;
+    return catalogPresets.filter(
+      (p) =>
+        p.displayName.toLowerCase().includes(q) ||
+        (p.catalogMeta?.location ?? '').toLowerCase().includes(q) ||
+        p.topCreatures.some((c) => c.name.toLowerCase().includes(q)) ||
+        p.breakdown.some((b) => b.name.toLowerCase().includes(q)),
+    );
+  }, [catalogPresets, searchQuery]);
 
   const getElementStatus = (val: number) => {
     if (val === 0) {
@@ -549,52 +696,61 @@ export function ElementalMatrixPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Header row with Hunt / Creature mode toggle */}
+      {/* Header row with detached Import Hunt Finder button and Hunt / Creature mode toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+        <div className="flex items-center min-w-0">
           <h2 className="text-[13px] font-semibold text-[var(--thl-text)] leading-tight">
             {dict.spells.matrixTitle}
           </h2>
-          <span className="hidden sm:inline text-[11px] text-[var(--thl-text-muted)]">
-            {dict.spells.matrixHint}
-          </span>
         </div>
 
-        <div
-          role="group"
-          aria-label={dict.spells.matrixTitle}
-          className="inline-flex items-center p-0.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] shrink-0"
-        >
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            aria-pressed={mode === 'hunt'}
-            onClick={() => {
-              setMode('hunt');
-              setPreviousHuntPreset(null);
-              setCreatureNotFoundQuery(null);
-            }}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              mode === 'hunt'
-                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-            }`}
+            onClick={() => setIsHuntFinderOpen(true)}
+            title={dict.spells.huntFinderModalTitle}
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] hover:border-[var(--thl-accent)]/60 text-[11px] font-medium text-[var(--thl-accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>{dict.spells.matrixModeHunt}</span>
+            <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{dict.spells.huntFinderImportBtn}</span>
           </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'creature'}
-            onClick={() => setMode('creature')}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              mode === 'creature'
-                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
-                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
-            }`}
+
+          <div
+            role="group"
+            aria-label={dict.spells.matrixTitle}
+            className="inline-flex items-center p-0.5 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] shrink-0"
           >
-            <Crosshair className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>{dict.spells.matrixModeCreature}</span>
-          </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'hunt'}
+              onClick={() => {
+                setMode('hunt');
+                setPreviousHuntPreset(null);
+                setCreatureNotFoundQuery(null);
+              }}
+              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                mode === 'hunt'
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                  : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+              }`}
+            >
+              <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{dict.spells.matrixModeHunt}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'creature'}
+              onClick={() => setMode('creature')}
+              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                mode === 'creature'
+                  ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                  : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+              }`}
+            >
+              <Crosshair className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{dict.spells.matrixModeCreature}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -843,7 +999,7 @@ export function ElementalMatrixPanel({
             </p>
           )}
         </div>
-      ) : hasUserHunts ? (
+      ) : hasAnyHunts ? (
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto sm:overflow-visible pb-0.5 sm:pb-0">
             {quickUserPresets.map((preset) => {
@@ -872,6 +1028,32 @@ export function ElementalMatrixPanel({
                 </button>
               );
             })}
+            {!hasUserHunts &&
+              catalogPresets.slice(0, MAX_QUICK_HUNT_BUTTONS).map((preset) => {
+                const isActive = selectedPresetId === preset.id;
+                const titleHint = preset.catalogMeta
+                  ? `${dict.spells.matrixCatalogRefBadge} · Lvl ${preset.catalogMeta.minLevel}+ · ${preset.catalogMeta.location}`
+                  : dict.spells.matrixCatalogRefBadge;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={titleHint}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setEditedManually(false);
+                      onSelectDerivedHunt(preset);
+                    }}
+                    className={`h-8 px-3 rounded-lg border border-dashed text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer min-w-0 max-w-[165px] truncate shrink-0 ${
+                      isActive
+                        ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] border-[var(--thl-accent)] border-solid font-semibold'
+                        : 'bg-[var(--thl-bg)] hover:bg-[var(--thl-card-high)] border-[var(--thl-border)] text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                    }`}
+                  >
+                    {preset.displayName}
+                  </button>
+                );
+              })}
           </div>
 
           <div className="relative shrink-0" ref={dropdownRef}>
@@ -887,7 +1069,7 @@ export function ElementalMatrixPanel({
             >
               <span>
                 {formatMsg(dict.spells.matrixMoreLocationsBtn, {
-                  count: derivedPresets.length,
+                  count: allAvailablePresets.length,
                 })}
               </span>
               <ChevronDown
@@ -925,63 +1107,121 @@ export function ElementalMatrixPanel({
                   )}
                 </div>
 
-                <div className="max-h-56 overflow-y-auto flex flex-col gap-1 pr-0.5">
-                  {filteredModalPresets.length === 0 ? (
+                <div className="max-h-64 overflow-y-auto flex flex-col gap-2 pr-0.5">
+                  {filteredModalPresets.length === 0 && filteredCatalogPresets.length === 0 ? (
                     <p className="text-[11px] text-[var(--thl-text-muted)] py-3 text-center">
                       {dict.spells.matrixNoLocationsFound}
                     </p>
                   ) : (
-                    filteredModalPresets.map((preset) => {
-                      const isActive = selectedPresetId === preset.id;
-                      const topEl = preset.bestElements[0];
-                      const bestStr = topEl
-                        ? `${topEl.pct >= 105 ? '↑ ' : ''}${topEl.element} ${topEl.pct}%`
-                        : null;
-                      const avoidStr = preset.avoidElements[0]
-                        ? `↓ ${preset.avoidElements[0].element} ${preset.avoidElements[0].pct}%`
-                        : null;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => {
-                            setEditedManually(false);
-                            onSelectDerivedHunt(preset);
-                            setIsMoreOpen(false);
-                            setSearchQuery('');
-                          }}
-                          className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer flex flex-col gap-0.5 ${
-                            isActive
-                              ? 'bg-[var(--thl-accent)]/15 border-[var(--thl-accent)] text-[var(--thl-text)]'
-                              : 'bg-transparent border-transparent hover:bg-[var(--thl-bg)] hover:border-[var(--thl-border)] text-[var(--thl-text)]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium truncate">
-                              {preset.displayName}
-                            </span>
-                            <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
-                              {formatHuntCount(preset.reportCount)}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[var(--thl-text-muted)] tabular-nums truncate">
-                            {formatMsg(dict.spells.matrixSummaryKills, {
-                              count: formatNumber(preset.totalKills, 0, locale),
-                            })}
-                            {preset.matchedCreatures > 0 && (
-                              <>
-                                {' · '}
-                                {formatMsg(dict.spells.matrixSummaryMit, {
-                                  pct: preset.weightedMitigationPct,
-                                })}
-                              </>
-                            )}
-                            {bestStr && ` · ${bestStr}`}
-                            {avoidStr && ` · ${avoidStr}`}
-                          </div>
-                        </button>
-                      );
-                    })
+                    <>
+                      {filteredModalPresets.length > 0 && (
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)] px-1">
+                            {dict.spells.matrixUserSectionTitle}
+                          </span>
+                          {filteredModalPresets.map((preset) => {
+                            const isActive = selectedPresetId === preset.id;
+                            const topEl = preset.bestElements[0];
+                            const bestStr = topEl
+                              ? `${topEl.pct >= 105 ? '↑ ' : ''}${topEl.element} ${topEl.pct}%`
+                              : null;
+                            const avoidStr = preset.avoidElements[0]
+                              ? `↓ ${preset.avoidElements[0].element} ${preset.avoidElements[0].pct}%`
+                              : null;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setEditedManually(false);
+                                  onSelectDerivedHunt(preset);
+                                  setIsMoreOpen(false);
+                                  setSearchQuery('');
+                                }}
+                                className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer flex flex-col gap-0.5 ${
+                                  isActive
+                                    ? 'bg-[var(--thl-accent)]/15 border-[var(--thl-accent)] text-[var(--thl-text)]'
+                                    : 'bg-transparent border-transparent hover:bg-[var(--thl-bg)] hover:border-[var(--thl-border)] text-[var(--thl-text)]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-medium truncate">
+                                    {preset.displayName}
+                                  </span>
+                                  <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
+                                    {formatHuntCount(preset.reportCount)}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-[var(--thl-text-muted)] tabular-nums truncate">
+                                  {formatMsg(dict.spells.matrixSummaryKills, {
+                                    count: formatNumber(preset.totalKills, 0, locale),
+                                  })}
+                                  {preset.matchedCreatures > 0 && (
+                                    <>
+                                      {' · '}
+                                      {formatMsg(dict.spells.matrixSummaryMit, {
+                                        pct: preset.weightedMitigationPct,
+                                      })}
+                                    </>
+                                  )}
+                                  {bestStr && ` · ${bestStr}`}
+                                  {avoidStr && ` · ${avoidStr}`}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {filteredCatalogPresets.length > 0 && (
+                        <div className="flex flex-col gap-1 border-t border-[var(--thl-border)]/70 pt-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)] px-1">
+                            {dict.spells.matrixCatalogSectionTitle}
+                          </span>
+                          {filteredCatalogPresets.map((preset) => {
+                            const isActive = selectedPresetId === preset.id;
+                            const meta = preset.catalogMeta;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setEditedManually(false);
+                                  onSelectDerivedHunt(preset);
+                                  setIsMoreOpen(false);
+                                  setSearchQuery('');
+                                }}
+                                className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer flex flex-col gap-0.5 ${
+                                  isActive
+                                    ? 'bg-[var(--thl-accent)]/15 border-[var(--thl-accent)] text-[var(--thl-text)]'
+                                    : 'bg-transparent border-transparent hover:bg-[var(--thl-bg)] hover:border-[var(--thl-border)] text-[var(--thl-text)]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-medium truncate">
+                                    {preset.displayName}
+                                  </span>
+                                  {meta && (
+                                    <span className="text-[11px] font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
+                                      Lvl {meta.minLevel}+
+                                    </span>
+                                  )}
+                                </div>
+                                {meta && (
+                                  <div className="text-[11px] text-[var(--thl-text-muted)] tabular-nums truncate">
+                                    {meta.location}
+                                    {' · XP '}
+                                    {formatHuntRateRange(meta.xpPerHourMin, meta.xpPerHourMax)}
+                                    {' · Loot '}
+                                    {formatHuntRateRange(meta.lootPerHourMin, meta.lootPerHourMax)}
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -1214,24 +1454,56 @@ export function ElementalMatrixPanel({
                   <span className="font-semibold text-[var(--thl-text)]">
                     {activeDerivedPreset.displayName}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatHuntCount(activeDerivedPreset.reportCount)}</span>
-                  {activeDerivedPreset.characterCount > 1 && (
+                  {isActiveCatalogPreset && activeDerivedPreset.catalogMeta ? (
                     <>
                       <span aria-hidden="true">·</span>
+                      <span className="text-[var(--thl-accent)] font-medium">
+                        {dict.spells.matrixCatalogRefBadge}
+                      </span>
+                      <span aria-hidden="true">·</span>
                       <span>
-                        {formatMsg(dict.spells.matrixSummaryCharsPlural, {
-                          count: activeDerivedPreset.characterCount,
+                        Lvl {activeDerivedPreset.catalogMeta.minLevel}+ ·{' '}
+                        {activeDerivedPreset.catalogMeta.location}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        XP/h{' '}
+                        {formatHuntRateRange(
+                          activeDerivedPreset.catalogMeta.xpPerHourMin,
+                          activeDerivedPreset.catalogMeta.xpPerHourMax,
+                        )}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Loot/h{' '}
+                        {formatHuntRateRange(
+                          activeDerivedPreset.catalogMeta.lootPerHourMin,
+                          activeDerivedPreset.catalogMeta.lootPerHourMax,
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatHuntCount(activeDerivedPreset.reportCount)}</span>
+                      {activeDerivedPreset.characterCount > 1 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {formatMsg(dict.spells.matrixSummaryCharsPlural, {
+                              count: activeDerivedPreset.characterCount,
+                            })}
+                          </span>
+                        </>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {formatMsg(dict.spells.matrixSummaryKills, {
+                          count: formatNumber(activeDerivedPreset.totalKills, 0, locale),
                         })}
                       </span>
                     </>
                   )}
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {formatMsg(dict.spells.matrixSummaryKills, {
-                      count: formatNumber(activeDerivedPreset.totalKills, 0, locale),
-                    })}
-                  </span>
                   {activeDerivedPreset.matchedCreatures > 0 ? (
                     <>
                       <span aria-hidden="true">·</span>
@@ -1515,14 +1787,20 @@ export function ElementalMatrixPanel({
               </AnimatePresence>
 
               <p className="text-[11px] text-[var(--thl-text-muted)] leading-relaxed">
-                {dict.spells.matrixAnalysisBody}
+                {isActiveCatalogPreset
+                  ? dict.spells.matrixCatalogAnalysisBody
+                  : dict.spells.matrixAnalysisBody}
               </p>
 
               <div className="rounded-md bg-[var(--thl-card)] border border-[var(--thl-border)]/70 px-2.5 py-2 font-mono text-[10px] sm:text-[11px] text-[var(--thl-text)] flex flex-col gap-1 overflow-x-auto tabular-nums">
                 <span className="text-[10px] uppercase tracking-wider font-sans font-semibold text-[var(--thl-text-muted)]">
                   {dict.spells.matrixAnalysisFormulaLabel}
                 </span>
-                <code className="whitespace-nowrap">{dict.spells.matrixAnalysisFormula}</code>
+                <code className="whitespace-nowrap">
+                  {isActiveCatalogPreset
+                    ? dict.spells.matrixCatalogFormula
+                    : dict.spells.matrixAnalysisFormula}
+                </code>
                 <code className="whitespace-nowrap text-[var(--thl-text-muted)]">
                   {dict.spells.matrixAnalysisFormulaMit}
                 </code>
@@ -1532,78 +1810,310 @@ export function ElementalMatrixPanel({
                 <p className="text-[11px] text-[var(--thl-text-muted)]">
                   {dict.spells.matrixAnalysisNoMatch}
                 </p>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--thl-text-muted)] px-1">
-                    <span>{dict.spells.matrixModeCreature}</span>
-                    <span>{dict.spells.matrixAnalysisWeightCol}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    {breakdownRows.visible.map((row) => {
-                      const pctLabel =
-                        row.weightPct >= 10
-                          ? `${row.weightPct.toFixed(0)}%`
-                          : `${row.weightPct.toFixed(1)}%`;
-                      const barW = row.matched
-                        ? Math.max(2, Math.min(100, row.weightPct))
-                        : 0;
-                      const detail = row.matched && row.hp != null
+              ) : (() => {
+                const matchedWeights = breakdownRows.visible
+                  .filter((r) => r.matched)
+                  .map((r) => r.weightPct);
+                const maxWeightPct = matchedWeights.length > 0 ? Math.max(...matchedWeights) : 0;
+
+                const chartData = [
+                  ...breakdownRows.visible.map((row) => {
+                    const ratio =
+                      row.matched && maxWeightPct > 0 ? row.weightPct / maxWeightPct : 0;
+                    const palette = getWeightHeatPalette(ratio);
+                    const pctLabel =
+                      row.weightPct >= 10
+                        ? `${row.weightPct.toFixed(0)}%`
+                        : `${row.weightPct.toFixed(1)}%`;
+                    const detail = isActiveCatalogPreset
+                      ? row.matched && row.hp != null
+                        ? `HP ${formatNumber(row.hp, 0, locale)}`
+                        : '—'
+                      : row.matched && row.hp != null
                         ? `${formatNumber(row.count, 0, locale)} × ${formatNumber(row.hp, 0, locale)} HP`
                         : formatMsg(dict.spells.matrixSummaryKills, {
                             count: formatNumber(row.count, 0, locale),
                           });
 
-                      return (
-                        <button
-                          key={normalizeCreatureLookupKey(row.name)}
-                          type="button"
-                          disabled={!row.matched}
-                          onClick={() => {
-                            if (!row.matched) return;
-                            setCreatureQuery(row.name);
-                            void handleLookupCreature(row.name, activeDerivedPreset);
-                          }}
-                          className={`group relative w-full text-left rounded-md border px-2.5 py-1.5 overflow-hidden transition-colors flex items-center justify-between gap-2 ${
-                            row.matched
-                              ? 'border-[var(--thl-border)]/70 bg-[var(--thl-card)]/60 hover:border-[var(--thl-accent)]/60 cursor-pointer'
-                              : 'border-dashed border-[var(--thl-border)]/60 bg-transparent opacity-60 cursor-default'
-                          }`}
-                        >
-                          {row.matched && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute inset-y-0 left-0 bg-[var(--thl-accent)]/12 transition-[width] duration-200"
-                              style={{ width: `${barW}%` }}
-                            />
-                          )}
-                          <div className="relative z-10 flex items-baseline gap-2 min-w-0">
-                            <span className="text-[11px] font-medium text-[var(--thl-text)] truncate group-hover:text-[var(--thl-accent)] transition-colors">
-                              {row.name}
-                            </span>
-                            <span className="text-[10px] font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
-                              {detail}
-                            </span>
-                          </div>
-                          <span className="relative z-10 text-[11px] font-mono font-semibold tabular-nums text-[var(--thl-text)] shrink-0">
-                            {row.matched ? pctLabel : '—'}
+                    return {
+                      key: normalizeCreatureLookupKey(row.name),
+                      name: row.name,
+                      weightPct: Number(row.weightPct.toFixed(1)),
+                      pctLabel: row.matched ? pctLabel : '—',
+                      detail,
+                      fill: row.matched ? palette.hex : '#64748b',
+                      matched: row.matched,
+                      isOthers: false,
+                    };
+                  }),
+                  ...(breakdownRows.extraCount > 0
+                    ? [
+                        {
+                          key: '__others__',
+                          name: formatMsg(dict.spells.matrixBreakdownOthersLabel, {
+                            count: breakdownRows.extraCount,
+                          }),
+                          weightPct: Number(breakdownRows.extraWeightPct.toFixed(1)),
+                          pctLabel: `${breakdownRows.extraWeightPct.toFixed(1)}%`,
+                          detail: formatMsg(dict.spells.matrixAnalysisOthers, {
+                            count: breakdownRows.extraCount,
+                            pct: breakdownRows.extraWeightPct.toFixed(1),
+                          }),
+                          fill: '#64748b',
+                          matched: false,
+                          isOthers: true,
+                        },
+                      ]
+                    : []),
+                ];
+
+                const chartHeight = Math.max(168, chartData.length * 34 + 20);
+
+                return (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-[var(--thl-text-muted)] font-semibold">
+                          {dict.spells.matrixModeCreature}
+                        </span>
+                        <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[var(--thl-text-muted)]">
+                          <span>{dict.spells.matrixBreakdownScaleLow}</span>
+                          <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                            {WEIGHT_HEAT_TIERS.map((tier) => (
+                              <span
+                                key={tier.hex}
+                                className={`w-2 h-2 rounded-full ${tier.dotClass}`}
+                              />
+                            ))}
                           </span>
-                        </button>
-                      );
-                    })}
+                          <span>{dict.spells.matrixBreakdownScaleHigh}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {breakdownView === 'list' && (
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--thl-text-muted)] font-semibold">
+                            {dict.spells.matrixAnalysisWeightCol}
+                          </span>
+                        )}
+                        <div
+                          role="group"
+                          aria-label={dict.spells.matrixAnalysisWeightCol}
+                          className="inline-flex items-center p-0.5 rounded-md bg-[var(--thl-card)] border border-[var(--thl-border)]"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={breakdownView === 'list'}
+                            onClick={() => setBreakdownView('list')}
+                            className={`inline-flex items-center gap-1 h-6 px-2 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                              breakdownView === 'list'
+                                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                            }`}
+                          >
+                            <List className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{dict.spells.matrixBreakdownViewList}</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={breakdownView === 'chart'}
+                            onClick={() => setBreakdownView('chart')}
+                            className={`inline-flex items-center gap-1 h-6 px-2 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                              breakdownView === 'chart'
+                                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)] font-semibold'
+                                : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                            }`}
+                          >
+                            <BarChart3 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{dict.spells.matrixBreakdownViewChart}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {breakdownView === 'list' ? (
+                      <div className="flex flex-col gap-1.5">
+                        {breakdownRows.visible.map((row) => {
+                          const pctLabel =
+                            row.weightPct >= 10
+                              ? `${row.weightPct.toFixed(0)}%`
+                              : `${row.weightPct.toFixed(1)}%`;
+                          const ratio =
+                            row.matched && maxWeightPct > 0
+                              ? row.weightPct / maxWeightPct
+                              : 0;
+                          const palette = getWeightHeatPalette(ratio);
+                          const barW = row.matched
+                            ? Math.max(4, Math.min(100, ratio * 100))
+                            : 0;
+                          const detail = isActiveCatalogPreset
+                            ? row.matched && row.hp != null
+                              ? `HP ${formatNumber(row.hp, 0, locale)}`
+                              : '—'
+                            : row.matched && row.hp != null
+                              ? `${formatNumber(row.count, 0, locale)} × ${formatNumber(row.hp, 0, locale)} HP`
+                              : formatMsg(dict.spells.matrixSummaryKills, {
+                                  count: formatNumber(row.count, 0, locale),
+                                });
+
+                          return (
+                            <button
+                              key={normalizeCreatureLookupKey(row.name)}
+                              type="button"
+                              disabled={!row.matched}
+                              onClick={() => {
+                                if (!row.matched) return;
+                                setCreatureQuery(row.name);
+                                void handleLookupCreature(row.name, activeDerivedPreset);
+                              }}
+                              className={`group relative w-full text-left rounded-md border border-l-[3px] px-2.5 py-1.5 overflow-hidden transition-colors flex items-center justify-between gap-2 ${
+                                row.matched
+                                  ? `border-[var(--thl-border)]/80 ${palette.leftBorderClass} ${palette.hoverBorderClass} bg-[var(--thl-card)]/70 cursor-pointer`
+                                  : 'border-dashed border-[var(--thl-border)]/60 border-l-[var(--thl-border)] bg-transparent opacity-60 cursor-default'
+                              }`}
+                            >
+                              {row.matched && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute inset-y-0 left-0 ${palette.barBgClass} transition-[width] duration-300`}
+                                  style={{ width: `${barW}%` }}
+                                />
+                              )}
+                              <div className="relative z-10 flex items-baseline gap-2 min-w-0">
+                                <span className="text-[11px] font-semibold text-[var(--thl-text)] truncate group-hover:underline underline-offset-2">
+                                  {row.name}
+                                </span>
+                                <span className="text-[10px] font-mono tabular-nums text-[var(--thl-text-muted)] shrink-0">
+                                  {detail}
+                                </span>
+                              </div>
+                              <span
+                                className={`relative z-10 text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                                  row.matched ? palette.pctTextClass : 'text-[var(--thl-text-muted)]'
+                                }`}
+                              >
+                                {row.matched ? pctLabel : '—'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {breakdownRows.extraCount > 0 && (
+                          <span className="text-[10px] text-[var(--thl-text-muted)] px-1 tabular-nums">
+                            {formatMsg(dict.spells.matrixAnalysisOthers, {
+                              count: breakdownRows.extraCount,
+                              pct: breakdownRows.extraWeightPct.toFixed(1),
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        data-testid="matrix-breakdown-chart"
+                        className="rounded-md bg-[var(--thl-card)]/80 border border-[var(--thl-border)]/70 px-2 pt-2.5 pb-1.5"
+                      >
+                        <div style={{ width: '100%', height: chartHeight }}>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              data={chartData}
+                              layout="vertical"
+                              margin={{ top: 2, right: 44, left: 4, bottom: 2 }}
+                              barCategoryGap="24%"
+                            >
+                              <XAxis
+                                type="number"
+                                domain={[0, Math.max(10, Math.ceil(Math.max(...chartData.map((d) => d.weightPct)) * 1.15))]}
+                                hide
+                              />
+                              <YAxis
+                                type="category"
+                                dataKey="name"
+                                width={118}
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fill: 'var(--thl-text)', fontSize: 11, fontWeight: 500 }}
+                              />
+                              <Tooltip
+                                cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                                content={({ active, payload }) => {
+                                  if (!active || !payload || payload.length === 0) return null;
+                                  const entry = payload[0]?.payload as (typeof chartData)[number] | undefined;
+                                  if (!entry) return null;
+                                  return (
+                                    <div className="rounded-md border border-[var(--thl-border)] bg-[var(--thl-card)] px-2.5 py-1.5 shadow-lg text-[11px] tabular-nums">
+                                      <div className="font-semibold text-[var(--thl-text)] flex items-center gap-1.5">
+                                        <span
+                                          className="w-2 h-2 rounded-full shrink-0"
+                                          style={{ backgroundColor: entry.fill }}
+                                        />
+                                        <span>{entry.name}</span>
+                                      </div>
+                                      <div className="text-[10px] font-mono text-[var(--thl-text-muted)] mt-0.5">
+                                        {entry.detail} · <strong className="text-[var(--thl-text)]">{entry.pctLabel}</strong>
+                                      </div>
+                                    </div>
+                                  );
+                                }}
+                              />
+                              <Bar
+                                dataKey="weightPct"
+                                radius={[0, 6, 6, 0]}
+                                onClick={(barPayload) => {
+                                  const entry = barPayload?.payload as
+                                    | (typeof chartData)[number]
+                                    | undefined;
+                                  if (!entry || !entry.matched || entry.isOthers) return;
+                                  setCreatureQuery(entry.name);
+                                  void handleLookupCreature(entry.name, activeDerivedPreset);
+                                }}
+                                style={{ cursor: 'pointer' }}
+                              >
+                                {chartData.map((entry) => (
+                                  <Cell
+                                    key={entry.key}
+                                    fill={entry.fill}
+                                    fillOpacity={entry.isOthers ? 0.45 : 0.88}
+                                  />
+                                ))}
+                                <LabelList
+                                  dataKey="pctLabel"
+                                  position="right"
+                                  style={{
+                                    fill: 'var(--thl-text)',
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    fontFamily: 'var(--font-mono)',
+                                  }}
+                                />
+                              </Bar>
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  {breakdownRows.extraCount > 0 && (
-                    <span className="text-[10px] text-[var(--thl-text-muted)] px-1 tabular-nums">
-                      {formatMsg(dict.spells.matrixAnalysisOthers, {
-                        count: breakdownRows.extraCount,
-                        pct: breakdownRows.extraWeightPct.toFixed(1),
-                      })}
-                    </span>
-                  )}
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
         </>
+      )}
+
+      {isHuntFinderOpen && (
+        <HuntFinderImportModal
+          isOpen={isHuntFinderOpen}
+          onClose={() => setIsHuntFinderOpen(false)}
+          onPublished={(record) => {
+            setCatalogRecords((prev) => {
+              const filtered = prev.filter((item) => item.id !== record.id);
+              return [...filtered, record].sort(
+                (a, b) => a.minLevel - b.minLevel || a.name.localeCompare(b.name),
+              );
+            });
+            const preset = buildCatalogHuntMatrixPreset(record, resolvedCreatureMap);
+            setEditedManually(false);
+            onSelectDerivedHunt(preset);
+          }}
+        />
       )}
     </div>
   );
