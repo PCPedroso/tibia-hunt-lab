@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { MotionConfig, motion } from 'motion/react';
 import {
   BarChart3,
@@ -59,21 +60,65 @@ import {
   subscribeUserPlan,
   syncUserSubscriptionFromGrants,
 } from '@/lib/firebase/adminService';
-import { LoginView } from '@/components/LoginView';
 import {
   DEFAULT_POTIONS,
   type PotionItem,
   formatNumber,
 } from '@/lib/potions';
-import { SuppliesLab } from '@/components/SuppliesLab';
 import { AddCustomPotionModal } from '@/components/AddCustomPotionModal';
-import { SpellDamageCalculator } from '@/components/SpellDamageCalculator';
-import { EquipmentBuilder } from '@/components/EquipmentBuilder';
-import { HuntEvaluator } from '@/components/HuntEvaluator';
-import { RealReportsHub } from '@/components/RealReportsHub';
-import { CalculationSources } from '@/components/CalculationSources';
-import { SettingsView } from '@/components/SettingsView';
-import { AdminPanel } from '@/components/AdminPanel';
+
+const SectionLoadingFallback = () => (
+  <div
+    aria-label="Loading section"
+    className="flex min-h-[240px] items-center justify-center rounded-xl border border-[var(--thl-border)] bg-[var(--thl-surface)]/40"
+  >
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--thl-border)] border-t-[var(--thl-accent)]" />
+  </div>
+);
+
+const LoginView = dynamic(
+  () => import('@/components/LoginView').then((mod) => mod.LoginView),
+  { loading: SectionLoadingFallback },
+);
+const SuppliesLab = dynamic(
+  () => import('@/components/SuppliesLab').then((mod) => mod.SuppliesLab),
+  { loading: SectionLoadingFallback },
+);
+const SpellDamageCalculator = dynamic(
+  () =>
+    import('@/components/SpellDamageCalculator').then(
+      (mod) => mod.SpellDamageCalculator,
+    ),
+  { loading: SectionLoadingFallback },
+);
+const EquipmentBuilder = dynamic(
+  () =>
+    import('@/components/EquipmentBuilder').then((mod) => mod.EquipmentBuilder),
+  { loading: SectionLoadingFallback },
+);
+const HuntEvaluator = dynamic(
+  () => import('@/components/HuntEvaluator').then((mod) => mod.HuntEvaluator),
+  { loading: SectionLoadingFallback },
+);
+const RealReportsHub = dynamic(
+  () => import('@/components/RealReportsHub').then((mod) => mod.RealReportsHub),
+  { loading: SectionLoadingFallback },
+);
+const CalculationSources = dynamic(
+  () =>
+    import('@/components/CalculationSources').then(
+      (mod) => mod.CalculationSources,
+    ),
+  { loading: SectionLoadingFallback },
+);
+const SettingsView = dynamic(
+  () => import('@/components/SettingsView').then((mod) => mod.SettingsView),
+  { loading: SectionLoadingFallback },
+);
+const AdminPanel = dynamic(
+  () => import('@/components/AdminPanel').then((mod) => mod.AdminPanel),
+  { loading: SectionLoadingFallback },
+);
 import {
   COMBAT_ROTATION_DRAFT_EVENT,
   COMBAT_ROTATION_DRAFT_KEY,

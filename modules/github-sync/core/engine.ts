@@ -720,7 +720,10 @@ async function computeInternalDiff(params: {
           return;
         }
 
-        const merged = mergeThreeWayText(baseText, localText, remoteText);
+        const isIndentSensitive = /\.(?:ya?ml|py|mk)$|(?:^|\/)Makefile$/i.test(entry.path);
+        const merged = mergeThreeWayText(baseText, localText, remoteText, undefined, {
+          ignoreIndentation: !isIndentSensitive,
+        });
         if (merged.tooComplex) {
           entry.relation = 'conflict';
           entry.conflictReason = 'too-large';
@@ -892,11 +895,23 @@ async function computeInternalDiff(params: {
         }
       }
 
+      let remoteMatchesAncestor: LocalAncestorMatch | null = null;
+      if (entry.remoteSha1) {
+        for (const anc of ancestorTrees) {
+          const ancBlob = anc.blobs.get(entry.path);
+          if (ancBlob && ancBlob.sha.toLowerCase() === entry.remoteSha1.toLowerCase()) {
+            remoteMatchesAncestor = anc.match;
+            break;
+          }
+        }
+      }
+
       entry.recommendedResolution = adviseConflictResolution({
         entry,
         localText: cachedTexts?.localText,
         remoteText: cachedTexts?.remoteText,
         localMatchesAncestor,
+        remoteMatchesAncestor,
       });
     }
 

@@ -37,6 +37,21 @@ export function isEolOnlyDiffBuffers(localBuf: Buffer, remoteBuf: Buffer): boole
   return localNorm === remoteNorm;
 }
 
+/**
+ * Returns true when two text versions differ strictly by line indentation
+ * or leading/trailing horizontal whitespace (and/or CRLF vs LF).
+ */
+export function isIndentOnlyDiff(localText: string, remoteText: string): boolean {
+  if (localText === remoteText) return false;
+  const localLines = splitLines(localText).lines;
+  const remoteLines = splitLines(remoteText).lines;
+  if (localLines.length !== remoteLines.length) return false;
+  for (let i = 0; i < localLines.length; i += 1) {
+    if (localLines[i].trim() !== remoteLines[i].trim()) return false;
+  }
+  return true;
+}
+
 function detectEol(text: string): '\r\n' | '\n' {
   const crlf = (text.match(/\r\n/g) ?? []).length;
   const totalLf = (text.match(/\n/g) ?? []).length;
@@ -248,7 +263,7 @@ function arraysEqual(a: string[], b: string[]): boolean {
  * in order (insertions only) without reintroducing any base line index deleted by `subsetSlice`.
  * Used to avoid false conflicts when a stale base anchor overlaps edits already present locally.
  */
-function strictlyIncorporatesSlice(
+function strictlyIncorporatesLines(
   baseSlice: string[],
   subsetSlice: string[],
   supersetSlice: string[],
@@ -291,6 +306,23 @@ function strictlyIncorporatesSlice(
   return true;
 }
 
+function strictlyIncorporatesSlice(
+  baseSlice: string[],
+  subsetSlice: string[],
+  supersetSlice: string[],
+  ignoreIndentation = true,
+): boolean {
+  if (strictlyIncorporatesLines(baseSlice, subsetSlice, supersetSlice)) {
+    return true;
+  }
+  if (!ignoreIndentation) return false;
+  return strictlyIncorporatesLines(
+    baseSlice.map((line) => line.trim()),
+    subsetSlice.map((line) => line.trim()),
+    supersetSlice.map((line) => line.trim()),
+  );
+}
+
 export interface ThreeWayMergeResult {
   ok: boolean;
   tooComplex?: boolean;
@@ -310,7 +342,9 @@ export function mergeThreeWayText(
   localText: string,
   remoteText: string,
   labels: { local?: string; remote?: string } = {},
+  options: { ignoreIndentation?: boolean } = {},
 ): ThreeWayMergeResult {
+  const ignoreIndentation = options.ignoreIndentation ?? true;
   const eol = detectEol(localText || remoteText || baseText);
   const base = splitLines(baseText);
   const local = splitLines(localText);
@@ -436,10 +470,23 @@ export function mergeThreeWayText(
     if (arraysEqual(localSlice, remoteSlice)) {
       out.push(...localSlice);
       localHunks += clusterL.length;
-    } else if (strictlyIncorporatesSlice(baseSlice, remoteSlice, localSlice)) {
+    } else if (
+      ignoreIndentation &&
+      arraysEqual(
+        localSlice.map((line) => line.trim()),
+        remoteSlice.map((line) => line.trim()),
+      )
+    ) {
       out.push(...localSlice);
       localHunks += clusterL.length;
-    } else if (strictlyIncorporatesSlice(baseSlice, localSlice, remoteSlice)) {
+    } else if (
+      strictlyIncorporatesSlice(baseSlice, remoteSlice, localSlice, ignoreIndentation)
+    ) {
+      out.push(...localSlice);
+      localHunks += clusterL.length;
+    } else if (
+      strictlyIncorporatesSlice(baseSlice, localSlice, remoteSlice, ignoreIndentation)
+    ) {
       out.push(...remoteSlice);
       remoteHunks += clusterR.length;
     } else {

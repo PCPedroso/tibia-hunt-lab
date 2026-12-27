@@ -1,4 +1,5 @@
 import type { DiffEntry, RecommendedConflictResolution } from '../types';
+import { isIndentOnlyDiff } from './diff3';
 
 const TEST_PATH_RE = /(?:^|\/)(?:__tests__\/|.*\.(?:test|spec)\.[cm]?[jt]sx?$)/i;
 const TEST_CASE_RE = /\b(?:it|test)\s*(?:\.(?:only|skip|todo|each))?\s*\(/g;
@@ -86,13 +87,27 @@ export function adviseConflictResolution(params: {
   localText?: string;
   remoteText?: string;
   localMatchesAncestor?: LocalAncestorMatch | null;
+  remoteMatchesAncestor?: LocalAncestorMatch | null;
 }): RecommendedConflictResolution {
-  const { entry, localText, remoteText, localMatchesAncestor } = params;
+  const { entry, localText, remoteText, localMatchesAncestor, remoteMatchesAncestor } = params;
 
   if (entry.eolOnlyDiff) {
     return {
       resolution: 'keep-local',
       reason: 'Apenas diferença de quebra de linha (CRLF/LF).',
+      confidence: 'high',
+    };
+  }
+
+  if (
+    localText !== undefined &&
+    remoteText !== undefined &&
+    !/\.(?:ya?ml|py|mk)$|(?:^|\/)Makefile$/i.test(entry.path) &&
+    isIndentOnlyDiff(localText, remoteText)
+  ) {
+    return {
+      resolution: 'keep-local',
+      reason: 'Apenas diferença de indentação ou espaços em branco — sem alteração de código.',
       confidence: 'high',
     };
   }
@@ -142,6 +157,14 @@ export function adviseConflictResolution(params: {
     return {
       resolution: 'accept-remote',
       reason: `Local idêntico ao commit anterior (${localMatchesAncestor.label}); o remoto traz atualização mais recente.`,
+      confidence: 'high',
+    };
+  }
+
+  if (remoteMatchesAncestor && !localMatchesAncestor) {
+    return {
+      resolution: 'keep-local',
+      reason: `Remoto idêntico ao commit anterior (${remoteMatchesAncestor.label}); o local contém uma versão mais recente.`,
       confidence: 'high',
     };
   }

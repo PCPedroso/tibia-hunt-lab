@@ -143,4 +143,36 @@ describe('conflictAdvisor', () => {
       }).resolution,
     ).toBe('skip-for-pr');
   });
+
+  it('recommends keep-local on indentation-only diffs for code files, skips YAML/Python, and detects stale remote ancestors', () => {
+    const indentRec = adviseConflictResolution({
+      entry: makeEntry({ path: 'components/ElementalMatrixPanel.tsx' }),
+      localText: '<div>\n    <span>OK</span>\n</div>\n',
+      remoteText: '<div>\n  <span>OK</span>\n</div>\n',
+    });
+    expect(indentRec.resolution).toBe('keep-local');
+    expect(indentRec.confidence).toBe('high');
+    expect(indentRec.reason).toMatch(/indentação/i);
+
+    // Indentation-sensitive files must still require manual review
+    const yamlRec = adviseConflictResolution({
+      entry: makeEntry({ path: '.github/workflows/ci.yml' }),
+      localText: 'jobs:\n    build: {}\n',
+      remoteText: 'jobs:\n  build: {}\n',
+    });
+    expect(yamlRec.resolution).toBe('skip-for-pr');
+
+    // Symmetric ancestor match: remote equals an older commit while local moved ahead
+    const staleRemoteRec = adviseConflictResolution({
+      entry: makeEntry({ path: 'components/ElementalMatrixPanel.tsx' }),
+      remoteMatchesAncestor: {
+        sha: '5d5e2ce0a712f9de9718c15d98f246c3b201de7f',
+        shortSha: '5d5e2ce',
+        label: 'PR #31 (5d5e2ce)',
+      },
+    });
+    expect(staleRemoteRec.resolution).toBe('keep-local');
+    expect(staleRemoteRec.confidence).toBe('high');
+    expect(staleRemoteRec.reason).toContain('PR #31 (5d5e2ce)');
+  });
 });
