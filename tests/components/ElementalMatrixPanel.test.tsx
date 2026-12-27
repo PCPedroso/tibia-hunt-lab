@@ -157,8 +157,23 @@ describe('ElementalMatrixPanel', () => {
       </I18nProvider>,
     );
 
+    expect(screen.queryByText(/<100% resistência/i)).not.toBeInTheDocument();
+    const modeGroup = screen.getByRole('group', { name: /Matriz Elemental da Criatura/i });
+    const importBtn = screen.getByRole('button', { name: /Importar Hunt Finder/i });
+    expect(modeGroup.contains(importBtn)).toBe(false);
+
     expect(screen.getByText(/400 abates/i)).toBeInTheDocument();
     expect(screen.getByText(/Mitig\. 14%/i)).toBeInTheDocument();
+
+    const listToggle = screen.getByRole('button', { name: /^Lista$/i });
+    const chartToggle = screen.getByRole('button', { name: /^Gráfico$/i });
+    expect(listToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(chartToggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(chartToggle);
+    expect(chartToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('matrix-breakdown-chart')).toBeInTheDocument();
+    await user.click(listToggle);
+    expect(listToggle).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: /Aplicar melhor rotação/i }));
     expect(onApplyBestHuntRotation).toHaveBeenCalledTimes(1);

@@ -415,6 +415,45 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidRubinotHuntSlug(slug) {
+      return slug is string &&
+        slug.size() >= 2 &&
+        slug.size() <= 80 &&
+        slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidRubinotHuntDoc(data, huntSlug) {
+      return data.keys().hasAll([
+          'id', 'name', 'location', 'minLevel',
+          'xpPerHourMin', 'xpPerHourMax', 'lootPerHourMin', 'lootPerHourMax',
+          'creatures', 'source', 'submittedBy', 'verifiedPng',
+          'captureTimestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'location', 'minLevel',
+          'xpPerHourMin', 'xpPerHourMax', 'lootPerHourMin', 'lootPerHourMax',
+          'creatures', 'source', 'submittedBy', 'verifiedPng',
+          'captureTimestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRubinotHuntSlug(data.id) &&
+        data.id == huntSlug &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 80 &&
+        data.minLevel is int && data.minLevel >= 0 && data.minLevel <= 5000 &&
+        data.xpPerHourMin is int && data.xpPerHourMin >= 0 && data.xpPerHourMin <= 500000000 &&
+        data.xpPerHourMax is int && data.xpPerHourMax >= data.xpPerHourMin && data.xpPerHourMax <= 500000000 &&
+        data.lootPerHourMin is int && data.lootPerHourMin >= 0 && data.lootPerHourMin <= 500000000 &&
+        data.lootPerHourMax is int && data.lootPerHourMax >= data.lootPerHourMin && data.lootPerHourMax <= 500000000 &&
+        data.creatures is list && data.creatures.size() >= 1 && data.creatures.size() <= 30 &&
+        data.creatures[0] is string &&
+        data.source == 'rubinot-hunt-finder' &&
+        isValidId(data.submittedBy) &&
+        data.verifiedPng == true &&
+        data.captureTimestamp is string && data.captureTimestamp.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. User Profile Collection (Strict PII Isolation + Verified Admin Read)
     match /users/{userId} {
       allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -688,6 +727,32 @@ service cloud.firestore {
         isValidAdminAuditLog(incoming()) &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // 12. Shared Verified RubinOT Hunt Finder Catalog
+    match /rubinot_hunts/{huntSlug} {
+      allow get: if isValidRubinotHuntSlug(huntSlug) && resource.data.verifiedPng == true;
+      allow list: if resource.data.verifiedPng == true;
+      allow create: if isVerifiedUser() &&
+        isValidRubinotHuntSlug(huntSlug) &&
+        isValidRubinotHuntDoc(incoming(), huntSlug) &&
+        incoming().submittedBy == request.auth.uid &&
+        incoming().verifiedPng == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidRubinotHuntSlug(huntSlug) &&
+        (existing().submittedBy == request.auth.uid || isAdmin()) &&
+        isValidRubinotHuntDoc(incoming(), huntSlug) &&
+        incoming().submittedBy == existing().submittedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'location', 'minLevel',
+          'xpPerHourMin', 'xpPerHourMax', 'lootPerHourMin', 'lootPerHourMax',
+          'creatures', 'verifiedPng', 'captureTimestamp', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidRubinotHuntSlug(huntSlug);
     }
   }
 }

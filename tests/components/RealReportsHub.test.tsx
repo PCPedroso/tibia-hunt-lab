@@ -474,7 +474,7 @@ describe('RealReportsHub · overflow confirmation (quota full, signed in)', () =
 });
 
 describe('RealReportsHub · side-by-side comparator order', () => {
-  it('shows the most recent SESSION on the left (A), regardless of import order', async () => {
+  it('defaults to penultimate session in A and most recent session in B, and formats negative GP deltas with sign', async () => {
     const user = userEvent.setup();
     // The newer session (12:19) was imported FIRST; the older one (01:32) was imported last.
     const newerSession = {
@@ -483,6 +483,12 @@ describe('RealReportsHub · side-by-side comparator order', () => {
       title: 'Sessao Nova 12:19',
       sessionStart: '2026-12-12, 12:19:00',
       sessionEnd: '2026-12-12, 12:30:13',
+      durationSeconds: 3600,
+      xpGain: 1_500_000,
+      rawXpGain: 1_000_000,
+      loot: 400_000,
+      supplies: 500_000,
+      balance: -100_000,
       createdAtMs: 1000,
     };
     const olderSession = {
@@ -491,6 +497,12 @@ describe('RealReportsHub · side-by-side comparator order', () => {
       title: 'Sessao Antiga 01:32',
       sessionStart: '2026-12-12, 01:21:35',
       sessionEnd: '2026-12-12, 01:32:09',
+      durationSeconds: 3600,
+      xpGain: 1_200_000,
+      rawXpGain: 800_000,
+      loot: 600_000,
+      supplies: 450_000,
+      balance: 150_000,
       createdAtMs: 2000,
     };
 
@@ -519,8 +531,12 @@ describe('RealReportsHub · side-by-side comparator order', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Comparador Lado a Lado' })[0]);
 
-    expect(screen.getByLabelText('Relatório A (Base)')).toHaveValue('newer-session');
-    expect(screen.getByLabelText('Relatório B (Comparado)')).toHaveValue('older-session');
+    expect(screen.getByLabelText('Relatório A (Base)')).toHaveValue('older-session');
+    expect(screen.getByLabelText('Relatório B (Comparado)')).toHaveValue('newer-session');
+    // Negative loot/balance/cost-per-1kk deltas and negative balance cell must not clamp to 0 gp
+    expect(screen.getByText('-200,0k/h (-33.3%)')).toBeInTheDocument();
+    expect(screen.getByText('-250,0k/h (-166.7%)')).toBeInTheDocument();
+    expect(screen.getByText('-100,0k/h')).toBeInTheDocument();
   });
 });
 

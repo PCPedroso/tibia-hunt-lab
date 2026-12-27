@@ -1764,10 +1764,17 @@ export function inspectPngFingerprint(bytes: Uint8Array): PngFingerprintResult {
     if (type === 'IHDR' && len === 13 && dataStart + 13 <= bytes.length) {
       ihdrOk = bytes[dataStart + 8] === 8 && bytes[dataStart + 9] === 6;
     }
-    if (type === 'PLTE' && len === 24 && dataStart + 24 <= bytes.length) {
+    if (type === 'PLTE' && len >= 24 && len <= 768 && len % 3 === 0 && dataStart + len <= bytes.length) {
+      const entryCount = len / 3;
       plteOk = true;
-      for (let i = 0; i < 8; i++) {
-        for (let k = 0; k < 3; k++) if (bytes[dataStart + i * 3 + k] !== i) plteOk = false;
+      for (let i = 0; i < entryCount; i++) {
+        for (let k = 0; k < 3; k++) {
+          if (bytes[dataStart + i * 3 + k] !== i) {
+            plteOk = false;
+            break;
+          }
+        }
+        if (!plteOk) break;
       }
     }
     pos = dataStart + len + 4;
