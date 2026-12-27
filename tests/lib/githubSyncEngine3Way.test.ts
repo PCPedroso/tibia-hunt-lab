@@ -155,6 +155,65 @@ describe('diff3, unified diff, and JSON preservation policies', () => {
     expect(realConflict.conflictCount).toBe(1);
   });
 
+  it('ignores indentation-only shifts when incorporating remote JSX blocks while respecting ignoreIndentation: false and real code conflicts', () => {
+    const base = [
+      '<header>',
+      '  <span>Title</span>',
+      '</header>',
+      '',
+    ].join('\n');
+    const remote = [
+      '<header>',
+      '  <button>',
+      '    <span>Hunt</span>',
+      '  </button>',
+      '</header>',
+      '',
+    ].join('\n');
+    const local = [
+      '<header>',
+      '  <div className="flex gap-2">',
+      '    <button>',
+      '      <span>Hunt</span>',
+      '    </button>',
+      '  </div>',
+      '</header>',
+      '',
+    ].join('\n');
+
+    // Local wraps remote's block with +2 spaces indentation -> no false conflict
+    const wrapped = mergeThreeWayText(base, local, remote);
+    expect(wrapped.ok).toBe(true);
+    expect(wrapped.conflictCount).toBe(0);
+    expect(wrapped.mergedText).toBe(local);
+
+    // Indentation-sensitive opt-out still reports conflict
+    const strict = mergeThreeWayText(base, local, remote, undefined, {
+      ignoreIndentation: false,
+    });
+    expect(strict.ok).toBe(false);
+    expect(strict.conflictCount).toBe(1);
+
+    // Real differing code line still conflicts even with indentation tolerance
+    const realDiff = mergeThreeWayText(
+      base,
+      '<header>\n  <div className="flex">\n    <button>\n      <span>Local</span>\n    </button>\n  </div>\n</header>\n',
+      remote,
+    );
+    expect(realDiff.ok).toBe(false);
+    expect(realDiff.conflictCount).toBe(1);
+
+    // Identical concurrent edit differing only in indentation keeps local formatting cleanly
+    const sameTrimmed = mergeThreeWayText(
+      base,
+      '<header>\n    <button>OK</button>\n</header>\n',
+      '<header>\n  <button>OK</button>\n</header>\n',
+    );
+    expect(sameTrimmed.ok).toBe(true);
+    expect(sameTrimmed.conflictCount).toBe(0);
+    expect(sameTrimmed.mergedText).toBe('<header>\n    <button>OK</button>\n</header>\n');
+  });
+
   it('detects binary buffers and builds unified diff hunks with dual line numbers', () => {
     expect(isProbablyBinaryBuffer(Buffer.from('hello world\n', 'utf8'))).toBe(false);
     expect(isProbablyBinaryBuffer(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]))).toBe(true);
