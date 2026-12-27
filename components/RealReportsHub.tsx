@@ -581,6 +581,20 @@ export function RealReportsHub({
       const exact = reportsByRecency.find((r) => r.id === compareReportAId);
       if (exact) return exact;
     }
+    const grouped = new Map<string, RealHuntReport[]>();
+    for (const rep of reportsByRecency) {
+      const scope = getReportComparisonScope(rep);
+      const list = grouped.get(scope);
+      if (list) {
+        if (list.length === 1) {
+          // Default Base (A) to the penultimate hunt in the newest comparable scope
+          return rep;
+        }
+        list.push(rep);
+      } else {
+        grouped.set(scope, [rep]);
+      }
+    }
     return reportsByRecency[0];
   }, [reportsByRecency, compareReportAId]);
 
@@ -598,7 +612,7 @@ export function RealReportsHub({
     }
     return (
       comparableReportsB.find((r) => r.id !== resolvedCompareReportA?.id) ??
-      comparableReportsB[1] ??
+      comparableReportsB[0] ??
       null
     );
   }, [comparableReportsB, compareReportBId, resolvedCompareReportA]);
@@ -4138,9 +4152,10 @@ function ReportsSideBySidePanel({
 
   const renderDeltaPct = (valA: number, valB: number, higherIsBetter: boolean, suffix = '') => {
     const diff = valB - valA;
+    const absDiff = Math.abs(diff);
     const pct = valA !== 0 ? (diff / Math.abs(valA)) * 100 : null;
     const isGood = higherIsBetter ? diff >= 0 : diff <= 0;
-    const sign = diff >= 0 ? '+' : '';
+    const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
     return (
       <span
         className={`font-mono tabular-nums font-semibold ${
@@ -4153,12 +4168,12 @@ function ReportsSideBySidePanel({
       >
         {sign}
         {suffix === 'gp'
-          ? `${formatGpCompact(diff, locale)}/h`
+          ? `${formatGpCompact(absDiff, locale)}/h`
           : suffix === 'gpFlat'
-            ? formatGpCompact(diff, locale)
+            ? formatGpCompact(absDiff, locale)
             : suffix === 'kk'
-              ? `${(diff / 1_000_000).toFixed(2)}kk`
-              : formatNumber(Math.round(diff), 0, locale)}
+              ? `${(absDiff / 1_000_000).toFixed(2)}kk`
+              : formatNumber(Math.round(absDiff), 0, locale)}
         {pct !== null && Number.isFinite(pct)
           ? ` (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`
           : ''}
@@ -4358,16 +4373,16 @@ function ReportsSideBySidePanel({
                   normA.balancePerHourReal >= 0 ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                {normA.balancePerHourReal >= 0 ? '+' : ''}
-                {formatGpCompact(normA.balancePerHourReal, locale)}/h
+                {normA.balancePerHourReal >= 0 ? '+' : '-'}
+                {formatGpCompact(Math.abs(normA.balancePerHourReal), locale)}/h
               </td>
               <td
                 className={`py-2 px-3 text-right font-mono tabular-nums font-semibold ${
                   normB.balancePerHourReal >= 0 ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                {normB.balancePerHourReal >= 0 ? '+' : ''}
-                {formatGpCompact(normB.balancePerHourReal, locale)}/h
+                {normB.balancePerHourReal >= 0 ? '+' : '-'}
+                {formatGpCompact(Math.abs(normB.balancePerHourReal), locale)}/h
               </td>
               <td className="py-2 pl-3 text-right">
                 {renderDeltaPct(normA.balancePerHourReal, normB.balancePerHourReal, true, 'gp')}

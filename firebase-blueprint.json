@@ -343,6 +343,101 @@
         }
       },
       "required": ["ownerId", "chartModel", "reportKey", "usedCount", "createdAt", "updatedAt"]
+    },
+    "RubinotHunt": {
+      "title": "RubinotHunt",
+      "description": "Shared reference hunt entry added from a client-verified native RubinOT Hunt Finder detail PNG screenshot.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "minLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "xpPerHourMin": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000000
+        },
+        "xpPerHourMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000000
+        },
+        "lootPerHourMin": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000000
+        },
+        "lootPerHourMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000000
+        },
+        "creatures": {
+          "type": "array",
+          "description": "Bounded list (1 to 30 items) of creature names extracted from the Hunt Finder Creatures tab."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["rubinot-hunt-finder"]
+        },
+        "submittedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifiedPng": {
+          "type": "boolean"
+        },
+        "captureTimestamp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location",
+        "minLevel",
+        "xpPerHourMin",
+        "xpPerHourMax",
+        "lootPerHourMin",
+        "lootPerHourMax",
+        "creatures",
+        "source",
+        "submittedBy",
+        "verifiedPng",
+        "captureTimestamp",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -381,6 +476,10 @@
     "/admin_audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AdminAuditLog" },
       "description": "Immutable administrative action log readable and appendable exclusively by admins."
+    },
+    "/rubinot_hunts/{huntSlug}": {
+      "schema": { "$ref": "#/entities/RubinotHunt" },
+      "description": "Publicly readable catalog of verified RubinOT Hunt Finder reference hunts; any verified signed-in user can publish new entries."
     }
   }
 }

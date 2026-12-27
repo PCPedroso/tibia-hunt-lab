@@ -950,6 +950,30 @@ export function EquipmentBuilder({
 
                   return (
                     <div key={def.id} style={rect} className="absolute">
+                      {item && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 z-0 rounded-[3px] overflow-hidden"
+                        >
+                          <Image
+                            src="/equipment/slots/slot-bg.jpg"
+                            alt=""
+                            fill
+                            sizes="96px"
+                            referrerPolicy="no-referrer"
+                            className="object-cover"
+                          />
+                          <div className="relative w-full h-full">
+                            <EquipmentSpriteImage
+                              key={item.id}
+                              item={item}
+                              slot={def.id}
+                              sizes="96px"
+                              className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
+                            />
+                          </div>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleSlotClick(def.id)}
@@ -961,7 +985,7 @@ export function EquipmentBuilder({
                               : eq.slotEmptyLabel
                         }`}
                         aria-pressed={isSelected}
-                        className={`group relative w-full h-full rounded-[3px] overflow-hidden cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)] ${
+                        className={`group relative z-[1] block w-full h-full rounded-[3px] overflow-hidden cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--thl-accent)] ${
                           isSelected
                             ? 'ring-2 ring-[var(--thl-accent)] shadow-[0_0_14px_-2px_var(--thl-accent)]'
                             : isAmmoWarn
@@ -969,26 +993,6 @@ export function EquipmentBuilder({
                               : 'hover:ring-1 hover:ring-amber-300/65'
                         }`}
                       >
-                        {item && (
-                          <>
-                            <Image
-                              src="/equipment/slots/slot-bg.jpg"
-                              alt=""
-                              fill
-                              sizes="96px"
-                              referrerPolicy="no-referrer"
-                              className="object-cover"
-                            />
-                            <div className="absolute inset-0 flex items-center justify-center">
-                              <EquipmentSpriteImage
-                                item={item}
-                                slot={def.id}
-                                sizes="96px"
-                                className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
-                              />
-                            </div>
-                          </>
-                        )}
 
                         {isShieldBlocked && (
                           <span className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-0.5 text-zinc-300">
@@ -1145,6 +1149,7 @@ export function EquipmentBuilder({
                 <div className="flex items-start gap-3 p-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)]">
                   <div className="relative w-14 h-14 rounded-lg bg-[#161a1f] border border-[#2c333b] shrink-0 p-1">
                     <EquipmentSpriteImage
+                      key={selectedItem.id}
                       item={selectedItem}
                       slot={selectedSlot}
                       sizes="56px"

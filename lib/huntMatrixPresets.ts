@@ -11,8 +11,20 @@ import {
 } from '@/lib/huntRecognizer';
 import type { RealHuntReport, ReportMonsterEntry } from '@/lib/realReports';
 import type { ElementSensitivities } from '@/lib/spells';
+import type { RubinotHuntRecord } from '@/lib/firebase/huntCatalogSync';
 
 export const HUNT_MATRIX_PRESET_PREFIX = 'hunt:';
+export const HUNT_FINDER_CATALOG_PREFIX = 'catalog:';
+
+export interface CatalogHuntMeta {
+  location: string;
+  minLevel: number;
+  xpPerHourMin: number;
+  xpPerHourMax: number;
+  lootPerHourMin: number;
+  lootPerHourMax: number;
+  captureTimestamp?: string;
+}
 
 export interface DerivedHuntCreatureBreakdown {
   name: string;
@@ -40,6 +52,9 @@ export interface DerivedHuntMatrixPreset {
   topCreatures: Array<{ name: string; count: number }>;
   breakdown: DerivedHuntCreatureBreakdown[];
   latestReportAtMs: number;
+  /** Distinguishes real JSON report hunts from Hunt Finder catalog reference entries. */
+  sourceKind?: 'real-reports' | 'hunt-finder-catalog';
+  catalogMeta?: CatalogHuntMeta;
 }
 
 export interface BuildHuntMatrixPresetsInput {
@@ -50,7 +65,79 @@ export interface BuildHuntMatrixPresetsInput {
 }
 
 export function isDerivedHuntPresetId(presetId: string): boolean {
-  return presetId.startsWith(HUNT_MATRIX_PRESET_PREFIX);
+  return (
+    presetId.startsWith(HUNT_MATRIX_PRESET_PREFIX) ||
+    presetId.startsWith(HUNT_FINDER_CATALOG_PREFIX)
+  );
+}
+
+export function isCatalogHuntPresetId(presetId: string): boolean {
+  return presetId.startsWith(HUNT_FINDER_CATALOG_PREFIX);
+}
+
+/**
+ * Converts a verified Hunt Finder catalog entry into an HP-weighted matrix preset
+ * (count = 1 per listed creature, clearly marked as reference/prep — not real session kills).
+ */
+export function buildCatalogHuntMatrixPreset(
+  record: RubinotHuntRecord,
+  creatureMap: Record<string, CreatureBestiaryInfo>,
+): DerivedHuntMatrixPreset {
+  const monsters: ReportMonsterEntry[] = record.creatures.map((name) => ({
+    name,
+    count: 1,
+  }));
+
+  const summary = computeHuntBestiarySummary(monsters, creatureMap, 1, 0, 0);
+
+  const totalWeight = summary.rows.reduce(
+    (acc, r) => acc + (r.bestiary ? Math.max(1, r.totalHp) : 0),
+    0,
+  );
+
+  const sortedRows = [...summary.rows].sort((a, b) => b.totalHp - a.totalHp);
+  const topCreatures = sortedRows.slice(0, 3).map((r) => ({ name: r.name, count: 1 }));
+
+  const breakdown: DerivedHuntCreatureBreakdown[] = sortedRows.map((r) => ({
+    name: r.bestiary?.canonicalName || r.name,
+    count: 1,
+    hp: r.bestiary?.hp ?? null,
+    totalHp: r.totalHp,
+    weightPct:
+      r.bestiary && totalWeight > 0
+        ? (Math.max(1, r.totalHp) / totalWeight) * 100
+        : 0,
+    matched: Boolean(r.bestiary),
+  }));
+
+  return {
+    id: `${HUNT_FINDER_CATALOG_PREFIX}${record.id}`,
+    huntKey: record.id,
+    displayName: record.name,
+    nameSource: 'auto-catalog',
+    reportCount: 0,
+    characterCount: 0,
+    totalKills: record.creatures.length,
+    matchedCreatures: summary.matchedCount,
+    totalCreatures: summary.totalCreatures,
+    weightedElements: summary.weightedElements,
+    weightedMitigationPct: summary.weightedMitigationPct,
+    bestElements: summary.bestElements,
+    avoidElements: summary.avoidElements,
+    topCreatures,
+    breakdown,
+    latestReportAtMs: record.updatedAtMs ?? record.createdAtMs ?? 0,
+    sourceKind: 'hunt-finder-catalog',
+    catalogMeta: {
+      location: record.location,
+      minLevel: record.minLevel,
+      xpPerHourMin: record.xpPerHourMin,
+      xpPerHourMax: record.xpPerHourMax,
+      lootPerHourMin: record.lootPerHourMin,
+      lootPerHourMax: record.lootPerHourMax,
+      captureTimestamp: record.captureTimestamp,
+    },
+  };
 }
 
 export function collectUniqueReportMonsterNames(
@@ -318,6 +405,7 @@ export function buildDerivedHuntMatrixPresets(
       topCreatures,
       breakdown,
       latestReportAtMs: group.latestReportAtMs,
+      sourceKind: 'real-reports',
     });
   }
 
