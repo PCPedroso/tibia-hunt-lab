@@ -29,7 +29,6 @@ export default function createNextConfig(phase: string): NextConfig {
       ],
     },
     productionBrowserSourceMaps: false,
-    output: 'standalone',
     outputFileTracingExcludes: {
       '*': [
         'public/assets/**',
@@ -45,11 +44,11 @@ export default function createNextConfig(phase: string): NextConfig {
     },
     experimental: {
       webpackMemoryOptimizations: true,
-      webpackBuildWorker: true,
+      webpackBuildWorker: false,
       preloadEntriesOnStart: false,
       serverSourceMaps: false,
       cpus: 1,
-      staticGenerationMaxConcurrency: 2,
+      staticGenerationMaxConcurrency: 1,
     },
     transpilePackages: ['motion'],
     webpack: (config, {dev}) => {
