@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import type { User } from 'firebase/auth';
+import { GitHubPromoteCard } from '@/components/GitHubPromoteCard';
 import { GitHubSyncPanel } from '@/modules/github-sync/react';
 
 interface GitHubSyncTabProps {
@@ -16,6 +17,7 @@ export function GitHubSyncTab({ currentUser }: GitHubSyncTabProps) {
 
   return (
     <div className="thl-github-sync-host">
+      <GitHubPromoteCard currentUser={currentUser} />
       <GitHubSyncPanel
         apiBaseUrl="/api/github-sync"
         getAuthHeaders={getAuthHeaders}

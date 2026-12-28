@@ -38,6 +38,13 @@
     ".next-dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "tests",
+    "scripts",
+    "coverage",
+    ".next-dev",
+    "vitest.config.ts",
+    "vitest.setup.ts",
+    "firestore.rules.test.ts"
   ]
 }

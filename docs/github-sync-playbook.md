@@ -93,3 +93,22 @@ Copie e cole quando abrir uma nova conversa e quiser sincronizar:
 ```text
 Antes de fazer qualquer Pull, Push ou ajuste de sincronização com o GitHub, leia /docs/github-sync-playbook.md e siga exatamente o fluxo documentado lá (nunca use o Pull do painel para sobrescrever arquivos existentes; aplique via ferramentas do agente e atualize /.github-sync-anchor.json).
 ```
+
+---
+
+## 6. Fluxo de branches `develop` → `main` (Promoção para Produção)
+
+1. **Configuração das variáveis no servidor:**
+   - `GITHUB_BASE_BRANCH="develop"` (branch diária de trabalho)
+   - `GITHUB_PROD_BRANCH="main"` (branch estável de produção)
+2. **Trabalho diário:**
+   - Todo push/PR no painel **GitHub & Sync** vai para `develop`.
+   - O CI (`.github/workflows/ci.yml`) valida `tsc`, `eslint`, `vitest` e `next build` em `develop` e `main`.
+3. **Promoção para produção sem sair do painel:**
+   - No card **Promoção para Produção** (topo da aba **GitHub & Sync**):
+     - Se `develop` ainda não existir, clique em **Criar branch develop**.
+     - Quando houver commits prontos em `develop`, clique em **Abrir PR (develop → main)**.
+     - Com o CI verde e revisado, escolha **Merge commit** ou **Squash merge** e clique em **Fazer merge na main** (com confirmação inline).
+   - Se a `main` estiver conectada ao Cloud Run / Vercel, o merge aciona automaticamente o deploy de produção.
+   - *(Regras `firestore.rules` continuam tendo deploy separado quando alteradas.)*
+
