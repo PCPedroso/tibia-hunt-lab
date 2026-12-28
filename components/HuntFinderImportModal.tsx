@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import {
   useCallback,
   useEffect,
@@ -14,6 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Coins,
+  HelpCircle,
   Loader2,
   Lock,
   MapPin,
@@ -74,6 +76,7 @@ export function HuntFinderImportModal({
   const [publishError, setPublishError] = useState<string | null>(null);
   const [bestiaryMap, setBestiaryMap] = useState<Record<string, CreatureBestiaryInfo>>({});
   const [isCheckingBestiary, setIsCheckingBestiary] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const resetState = useCallback(() => {
     setStatus({ kind: 'idle' });
@@ -85,14 +88,26 @@ export function HuntFinderImportModal({
     setBestiaryMap({});
   }, []);
 
+  const handleClose = useCallback(() => {
+    setIsHelpOpen(false);
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (isHelpOpen) {
+          e.stopPropagation();
+          setIsHelpOpen(false);
+          return;
+        }
+        handleClose();
+      }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
+  }, [isOpen, isHelpOpen, handleClose]);
 
   const draftCreaturesList = useMemo(
     () =>
@@ -261,7 +276,7 @@ export function HuntFinderImportModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={onClose}
+            onClick={handleClose}
             className="absolute inset-0 bg-black/65 backdrop-blur-xs"
           />
           <motion.div
@@ -286,14 +301,29 @@ export function HuntFinderImportModal({
                   {dict.spells.huntFinderModalSubtitle}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={dict.spells.huntFinderCloseBtn}
-                className="p-1.5 rounded-lg text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsHelpOpen(true)}
+                  aria-label={dict.spells.huntFinderHelpBtn}
+                  title={dict.spells.huntFinderHelpBtn}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--thl-border)] bg-[var(--thl-bg)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <HelpCircle
+                    className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{dict.spells.huntFinderHelpBtnCompact}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label={dict.spells.huntFinderCloseBtn}
+                  className="p-1.5 rounded-lg text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             {!user && (
@@ -368,13 +398,21 @@ export function HuntFinderImportModal({
                     className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 flex items-start gap-2.5"
                   >
                     <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="min-w-0 flex flex-col gap-0.5">
+                    <div className="min-w-0 flex flex-col gap-1">
                       <span className="text-xs font-semibold text-rose-600 dark:text-rose-300">
                         {dict.spells.huntFinderRejectTitle}
                       </span>
                       <p className="text-[11px] text-rose-700/90 dark:text-rose-200/90 leading-relaxed">
                         {getRejectMessage(status.code)}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsHelpOpen(true)}
+                        className="self-start mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 dark:text-rose-200 underline underline-offset-2 hover:opacity-80 cursor-pointer"
+                      >
+                        <HelpCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{dict.spells.huntFinderHelpBtn}</span>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -559,7 +597,7 @@ export function HuntFinderImportModal({
                   type="button"
                   onClick={() => {
                     resetState();
-                    onClose();
+                    handleClose();
                   }}
                   className="h-8 px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 cursor-pointer"
                 >
@@ -568,6 +606,150 @@ export function HuntFinderImportModal({
               </div>
             )}
           </motion.div>
+
+          {isHelpOpen && (
+            <div
+              className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="hunt-finder-help-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setIsHelpOpen(false);
+              }}
+            >
+              <div className="w-full max-w-2xl rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] shadow-2xl flex flex-col max-h-[90vh]">
+                <div className="px-5 py-4 border-b border-[var(--thl-border)] flex items-start justify-between gap-3 shrink-0">
+                  <div className="min-w-0">
+                    <h3
+                      id="hunt-finder-help-title"
+                      className="font-display text-base md:text-lg font-bold text-[var(--thl-text)] flex items-center gap-2"
+                    >
+                      <HelpCircle
+                        className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{dict.spells.huntFinderHelpTitle}</span>
+                    </h3>
+                    <p className="text-xs text-[var(--thl-text-muted)] mt-0.5">
+                      {dict.spells.huntFinderHelpSubtitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsHelpOpen(false)}
+                    aria-label={dict.common.close}
+                    className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] hover:bg-[var(--thl-bg)] cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto flex flex-col gap-4">
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5">
+                    <AlertTriangle
+                      className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <span className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                        {dict.spells.huntFinderHelpWarningTitle}
+                      </span>
+                      <p className="text-xs text-amber-900/90 dark:text-amber-100/90 leading-relaxed">
+                        {dict.spells.huntFinderHelpWarningBody}
+                      </p>
+                    </div>
+                  </div>
+
+                  <figure className="flex flex-col gap-2">
+                    <div className="overflow-hidden rounded-xl border border-[var(--thl-border)] bg-[var(--thl-bg)]">
+                      <Image
+                        src="/assets/aistudio/Osordep_Pala_353_2026-12-27_22-12-44_37325649.png"
+                        alt={dict.spells.huntFinderHelpImgAlt}
+                        width={927}
+                        height={591}
+                        sizes="(max-width: 768px) 100vw, 640px"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-auto block"
+                      />
+                    </div>
+                    <figcaption className="text-[11px] text-[var(--thl-text-muted)] leading-snug">
+                      {dict.spells.huntFinderHelpImgCaption}
+                    </figcaption>
+                  </figure>
+
+                  <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
+                    <h4 className="text-xs font-semibold text-[var(--thl-text)] uppercase tracking-wide">
+                      {dict.spells.huntFinderHelpChecklistTitle}
+                    </h4>
+
+                    <div className="flex flex-col gap-2.5 text-xs">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-semibold text-[var(--thl-text)]">
+                          {dict.spells.huntFinderHelpRule1Title}
+                        </span>
+                        <p className="text-[var(--thl-text-muted)] leading-relaxed">
+                          {dict.spells.huntFinderHelpRule1Body}
+                        </p>
+                        <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="text-[var(--thl-text-muted)]">
+                            {dict.spells.huntFinderHelpFilenameLabel}:
+                          </span>
+                          <code className="font-mono text-[var(--thl-accent)] break-all">
+                            {dict.spells.huntFinderHelpFilenamePattern}
+                          </code>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-[var(--thl-border)]/70 flex flex-col gap-0.5">
+                        <span className="font-semibold text-[var(--thl-text)]">
+                          {dict.spells.huntFinderHelpRule2Title}
+                        </span>
+                        <p className="text-[var(--thl-text-muted)] leading-relaxed">
+                          {dict.spells.huntFinderHelpRule2Body}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-[var(--thl-border)]/70 flex flex-col gap-0.5">
+                        <span className="font-semibold text-[var(--thl-text)]">
+                          {dict.spells.huntFinderHelpRule3Title}
+                        </span>
+                        <p className="text-[var(--thl-text-muted)] leading-relaxed">
+                          {dict.spells.huntFinderHelpRule3Body}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-[var(--thl-border)]/70 flex flex-col gap-0.5">
+                        <span className="font-semibold text-[var(--thl-text)]">
+                          {dict.spells.huntFinderHelpRule4Title}
+                        </span>
+                        <p className="text-[var(--thl-text-muted)] leading-relaxed">
+                          {dict.spells.huntFinderHelpRule4Body}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-[var(--thl-text-muted)] flex items-start gap-1.5 leading-relaxed">
+                    <ShieldCheck
+                      className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>{dict.spells.huntFinderHelpPrivacyNote}</span>
+                  </p>
+                </div>
+
+                <div className="px-5 py-3.5 border-t border-[var(--thl-border)] flex items-center justify-end shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsHelpOpen(false)}
+                    className="min-h-[38px] px-5 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    {dict.spells.huntFinderHelpCloseBtn}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AnimatePresence>
