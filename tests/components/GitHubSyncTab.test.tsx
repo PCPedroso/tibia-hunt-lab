@@ -1430,6 +1430,28 @@ describe('GitHubSyncTab', () => {
           { status: 200 },
         );
       }
+      if (url === '/api/github-sync/promote') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            availableInThisEnv: true,
+            tokenConfigured: true,
+            repoFullName: 'PCPedroso/tibia-hunt-lab',
+            sourceBranch: 'develop',
+            targetBranch: 'main',
+            sourceExists: true,
+            targetSha: HEAD_SHA,
+            sourceSha: HEAD_SHA,
+            aheadBy: 0,
+            behindBy: 0,
+            changedFilesCount: 0,
+            commits: [],
+            openPr: null,
+            configError: null,
+          }),
+          { status: 200 },
+        );
+      }
       return new Response('{}', { status: 404 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -2059,6 +2081,28 @@ describe('GitHubSyncTab', () => {
               revertedPaths: [],
               expectedShaByPath: { 'components/Example.tsx': EXPECTED_SHA },
             },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/github-sync/promote') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            availableInThisEnv: true,
+            tokenConfigured: true,
+            repoFullName: 'PCPedroso/tibia-hunt-lab',
+            sourceBranch: 'develop',
+            targetBranch: 'main',
+            sourceExists: true,
+            targetSha: HEAD_SHA,
+            sourceSha: HEAD_SHA,
+            aheadBy: 0,
+            behindBy: 0,
+            changedFilesCount: 0,
+            commits: [],
+            openPr: null,
+            configError: null,
           }),
           { status: 200 },
         );

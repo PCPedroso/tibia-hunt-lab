@@ -760,7 +760,9 @@ describe('RealReportsHub · graphical report comparison', () => {
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
 
     expect(
-      screen.getByRole('region', { name: 'Relatório Gráfico Comparativo de Hunts' }),
+      await screen.findByRole('region', {
+        name: 'Relatório Gráfico Comparativo de Hunts',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('3 selecionado(s)')).toBeInTheDocument();
     expect(screen.getByText('3 / 6')).toBeInTheDocument();
@@ -1588,7 +1590,9 @@ describe('RealReportsHub · character isolation', () => {
     expect(screen.getByText('+1 em outros')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
-    await user.click(screen.getByRole('button', { name: /Selecionar hunts/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Selecionar hunts/i }),
+    );
     expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 2' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Stonerefiner · EM 1' })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'Glooth Bandit · RP' })).not.toBeInTheDocument();
@@ -1679,7 +1683,9 @@ describe('RealReportsHub · character isolation', () => {
 
     // Graphical comparator distinguishes legacy unassigned reports from other characters
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
-    await user.click(screen.getByRole('button', { name: /Selecionar hunts/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Selecionar hunts/i }),
+    );
     expect(screen.getAllByText(/Sem personagem/).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/Outro personagem/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
@@ -1880,7 +1886,7 @@ describe('RealReportsHub · character isolation', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Relatório Gráfico' }));
-    const chartPanel = screen.getByRole('region', {
+    const chartPanel = await screen.findByRole('region', {
       name: /Relatório Gráfico Comparativo/i,
     });
     expect(within(chartPanel).getAllByText(/Behemoth/).length).toBeGreaterThanOrEqual(2);

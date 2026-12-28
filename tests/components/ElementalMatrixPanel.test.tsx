@@ -6,6 +6,12 @@ import { I18nProvider } from '@/lib/i18n/context';
 import { NEUTRAL_ELEMENT_SENSITIVITIES } from '@/lib/spells';
 import type { RealHuntReport } from '@/lib/realReports';
 
+vi.mock('@/lib/firebase/huntCatalogSync', () => ({
+  fetchRubinotHuntsCatalog: vi.fn().mockResolvedValue([]),
+  readCachedRubinotHunts: vi.fn(() => []),
+  publishRubinotHunt: vi.fn(),
+}));
+
 function makeReport(
   id: string,
   monsters: Array<{ name: string; count: number }>,

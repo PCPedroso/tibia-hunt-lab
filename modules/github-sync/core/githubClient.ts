@@ -147,7 +147,7 @@ export async function runWithConcurrency<T, R>(
 export async function githubApiRequest<T>(
   apiPath: string,
   options: {
-    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     token?: string;
     body?: unknown;
     fetchImpl?: typeof fetch;
@@ -237,9 +237,11 @@ export async function githubApiRequest<T>(
     );
   }
   if (res.status === 404) {
+    const cleanPath = apiPath.split('?')[0] ?? apiPath;
+    const detail = ghMessage ? ` — ${ghMessage}` : '';
     throw new SyncHttpError(
       404,
-      'Repositório ou branch não encontrado no GitHub (repositórios privados exigem GITHUB_TOKEN configurado).',
+      `Repositório ou recurso não encontrado no GitHub (${method} ${cleanPath}${detail}). Se o token tiver leitura mas falhar ao gravar, verifique se ele inclui Workflows (para .github/workflows/*) além de Contents e Pull requests.`,
       'GITHUB_NOT_FOUND',
     );
   }

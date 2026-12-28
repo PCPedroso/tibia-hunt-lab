@@ -49,7 +49,7 @@ import {
   markImportTourSeen,
   type ImportTourStep,
 } from '@/components/ImportReportTour';
-import { ReportsChartComparisonPanel } from '@/components/ReportsChartComparisonPanel';
+import dynamic from 'next/dynamic';
 import { ReportCharacterPickerModal } from '@/components/ReportCharacterPickerModal';
 import { SupplyItemCombobox } from '@/components/SupplyItemCombobox';
 import type { SkillsCapture } from '@/lib/analyserImage';
@@ -127,6 +127,19 @@ import {
   upsertHuntAlias,
   upsertLocalRtcHuntProfile,
 } from '@/lib/huntLocalStore';
+
+const ReportsChartComparisonPanel = dynamic(
+  () =>
+    import('@/components/ReportsChartComparisonPanel').then(
+      (m) => m.ReportsChartComparisonPanel,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="min-h-[260px] w-full animate-pulse rounded-xl border border-[var(--thl-border)] bg-[var(--thl-card)]/60 p-6" />
+    ),
+  },
+);
 
 interface RealReportsHubProps {
   reports: RealHuntReport[];
