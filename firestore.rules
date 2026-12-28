@@ -731,7 +731,7 @@ service cloud.firestore {
 
     // 12. Shared Verified RubinOT Hunt Finder Catalog
     match /rubinot_hunts/{huntSlug} {
-      allow get: if isValidRubinotHuntSlug(huntSlug) && resource.data.verifiedPng == true;
+      allow get: if isValidRubinotHuntSlug(huntSlug) && (resource == null || resource.data.verifiedPng == true);
       allow list: if resource.data.verifiedPng == true;
       allow create: if isVerifiedUser() &&
         isValidRubinotHuntSlug(huntSlug) &&
