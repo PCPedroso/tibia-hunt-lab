@@ -1,9 +1,15 @@
 export type PlanTier = 'visitor' | 'free' | 'pro' | 'elite';
 
+export type PlanSource = 'admin' | 'promo_code' | 'mercadopago_pix';
+
 export interface SubscriptionPlan {
   tier: PlanTier;
   maxCharacters: number;
   maxSimsPerTool: number;
+  expiresAtMs?: number | null;
+  expired?: boolean;
+  source?: PlanSource;
+  promoCode?: string | null;
 }
 
 export const PLAN_TIER_ORDER: PlanTier[] = ['visitor', 'free', 'pro', 'elite'];

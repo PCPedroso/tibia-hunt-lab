@@ -6,7 +6,6 @@ import {
   ArrowRight,
   FlaskConical,
   Map as MapIcon,
-  Sparkles,
   Swords,
   Zap,
 } from 'lucide-react';
@@ -45,8 +44,6 @@ interface DecisionHubProps {
   potions: PotionItem[];
   combatStats: CharacterCombatStats;
   serverPreset: ServerPresetId;
-  animatedCover: boolean;
-  onToggleAnimatedCover: () => void;
   onSelectVocation: (voc: VocationId) => void;
   onSelectServer: (server: ServerPresetId) => void;
   onNavigate: (section: WorkspaceSection) => void;
@@ -64,8 +61,6 @@ export function DecisionHub({
   potions,
   combatStats,
   serverPreset,
-  animatedCover,
-  onToggleAnimatedCover,
   onSelectVocation,
   onSelectServer,
   onNavigate,
@@ -175,17 +170,15 @@ export function DecisionHub({
 
   return (
     <div className="flex flex-col gap-4 md:gap-8">
-      {/* Compact Hero with Optional Animated Cover Background */}
+      {/* Compact Hero */}
       <section
         aria-label={dict.hub.ariaSummary}
-        className={`relative overflow-hidden rounded-xl md:rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 md:p-8 ${
-          animatedCover ? 'arcane-cover-active' : ''
-        }`}
+        className="relative overflow-hidden rounded-xl md:rounded-2xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 md:p-8"
       >
         <div className="arcane-mist absolute inset-0" aria-hidden="true" />
 
         <div className="relative z-10 flex flex-col gap-4 md:gap-6">
-          {/* Top Kicker + Animated Cover Switch */}
+          {/* Top Kicker */}
           <div className="flex items-center justify-between gap-3">
             <span className="md:hidden text-xs font-medium text-[var(--thl-accent)]">
               {dict.hub.kickerMobile}
@@ -193,49 +186,6 @@ export function DecisionHub({
             <span className="hidden md:inline text-xs font-medium text-[var(--thl-accent)]">
               {dict.hub.kickerDesktop}
             </span>
-
-            {/* Mobile compact toggle */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={animatedCover}
-              aria-label={dict.hub.coverToggleAria}
-              onClick={onToggleAnimatedCover}
-              className="md:hidden inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-full bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] cursor-pointer transition-colors duration-100"
-            >
-              <Sparkles
-                className="w-3.5 h-3.5 text-[var(--thl-accent)]"
-                aria-hidden="true"
-              />
-              <span>{dict.hub.coverToggleMobile}</span>
-            </button>
-
-            {/* Desktop switch */}
-            <div className="hidden md:inline-flex items-center gap-2.5">
-              <span className="text-xs font-medium text-[var(--thl-text-muted)]">
-                {dict.hub.coverToggleDesktop}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={animatedCover}
-                aria-label={dict.hub.coverToggleAria}
-                onClick={onToggleAnimatedCover}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-100 cursor-pointer ${
-                  animatedCover
-                    ? 'bg-[var(--thl-accent)]'
-                    : 'bg-[var(--thl-card-high)] border border-[var(--thl-border)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full transition-transform duration-100 ${
-                    animatedCover
-                      ? 'translate-x-6 bg-[var(--thl-on-accent)]'
-                      : 'translate-x-1 bg-[var(--thl-text-muted)]'
-                  }`}
-                />
-              </button>
-            </div>
           </div>
 
           {/* Hero Split: Headline + Illustrated Vocation Selector Cards */}

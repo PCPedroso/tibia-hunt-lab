@@ -20,6 +20,12 @@ export class AdminAuthError extends Error {
   }
 }
 
+export interface VerifiedUserActor {
+  uid: string;
+  email: string;
+  idToken: string;
+}
+
 export interface VerifiedAdminActor {
   uid: string;
   email: string;
@@ -38,10 +44,10 @@ interface IdentityLookupResponse {
   };
 }
 
-export async function verifyAdminRequest(
+export async function verifyUserRequest(
   req: NextRequest,
   fetchImpl: typeof fetch = fetch,
-): Promise<VerifiedAdminActor> {
+): Promise<VerifiedUserActor> {
   const authHeader = req.headers.get('authorization') ?? '';
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   const idToken = match ? match[1].trim() : '';
@@ -49,7 +55,7 @@ export async function verifyAdminRequest(
   if (!idToken || idToken.length > 8192) {
     throw new AdminAuthError(
       401,
-      'Autenticação necessária. Faça login novamente como administrador.',
+      'Autenticação necessária. Faça login novamente para continuar.',
     );
   }
 
@@ -85,16 +91,24 @@ export async function verifyAdminRequest(
   if (!user.emailVerified || !isValidEmailAddress(email)) {
     throw new AdminAuthError(
       403,
-      'É necessário possuir um e-mail verificado para acessar recursos administrativos.',
+      'É necessário possuir um e-mail verificado para acessar este recurso.',
     );
   }
 
-  if (isRootAdminEmail(email)) {
-    return {
-      uid: String(user.localId ?? ''),
-      email,
-      isRoot: true,
-    };
+  const uid = String(user.localId ?? '').trim();
+  if (!uid) {
+    throw new AdminAuthError(401, 'Conta Firebase inválida.');
+  }
+
+  return { uid, email, idToken };
+}
+
+export async function isAdminActor(
+  actor: VerifiedUserActor,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ isAdmin: boolean; isRoot: boolean }> {
+  if (isRootAdminEmail(actor.email)) {
+    return { isAdmin: true, isRoot: true };
   }
 
   const projectId = firebaseConfig.projectId;
@@ -103,17 +117,27 @@ export async function verifyAdminRequest(
     projectId,
   )}/databases/${encodeURIComponent(
     databaseId,
-  )}/documents/admin_emails/${encodeURIComponent(email)}`;
+  )}/documents/admin_emails/${encodeURIComponent(actor.email)}`;
 
   const adminDocRes = await fetchImpl(docUrl, {
     method: 'GET',
     headers: {
-      Authorization: `Bearer ${idToken}`,
+      Authorization: `Bearer ${actor.idToken}`,
     },
     signal: AbortSignal.timeout(10000),
   });
 
-  if (!adminDocRes.ok) {
+  return { isAdmin: adminDocRes.ok, isRoot: false };
+}
+
+export async function verifyAdminRequest(
+  req: NextRequest,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VerifiedAdminActor> {
+  const actor = await verifyUserRequest(req, fetchImpl);
+  const role = await isAdminActor(actor, fetchImpl);
+
+  if (!role.isAdmin) {
     throw new AdminAuthError(
       403,
       'Acesso restrito a administradores autorizados.',
@@ -121,8 +145,8 @@ export async function verifyAdminRequest(
   }
 
   return {
-    uid: String(user.localId ?? ''),
-    email,
-    isRoot: false,
+    uid: actor.uid,
+    email: actor.email,
+    isRoot: role.isRoot,
   };
 }

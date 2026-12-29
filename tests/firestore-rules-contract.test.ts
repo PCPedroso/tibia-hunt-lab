@@ -130,6 +130,24 @@ describe('firestore.rules structural & payload contract', () => {
     expect(rulesText).toMatch(/match \/admin_audit_logs\/\{logId\}[\s\S]*?allow update, delete: if false;/);
   });
 
+  it('enforces server-time plan expiration and atomic Discord promo code redemptions', () => {
+    expect(rulesText).toContain('data.expiresAt > request.time');
+    expect(rulesText).toContain('function activeTierFromPlanData(data)');
+    expect(rulesText).toContain('function isValidPromoSubscriptionWrite(userId, data)');
+    expect(rulesText).toMatch(/match \/promo_codes\/\{code\}[\s\S]*?allow list: if isAdmin\(\);/);
+    expect(rulesText).toMatch(/match \/promo_redemptions\/\{redemptionId\}[\s\S]*?allow update, delete: if false;/);
+    expect(rulesText).toContain("duration.value(incoming().durationDays, 'd')");
+  });
+
+  it('scopes the payment bot strictly to Pix fulfillment and excludes it from admin privileges', () => {
+    expect(rulesText).toContain("request.auth.uid == 'nLCCfISOnQcCbxYdsFB1h4gQPAD2'");
+    expect(rulesText).not.toMatch(/function isAdmin\(\)\s*\{[^}]*isPaymentBot/);
+    expect(rulesText).toMatch(/match \/pix_orders\/\{orderId\}[\s\S]*?existing\(\)\.activatedAt == null/);
+    expect(rulesText).toContain("incoming().activatedBy == 'bot:mercadopago_pix'");
+    expect(rulesText).toContain("incoming().updatedBy == 'bot:mercadopago_pix'");
+    expect(rulesText).toContain("incoming().source == 'mercadopago_pix'");
+  });
+
   it('supports all 4 simulation tools including reports and enforces plan-gated slot IDs', () => {
     expect(rulesText).toContain('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$');
     expect(rulesText).toContain('^(supplies|combat|hunt|reports)_1$');
