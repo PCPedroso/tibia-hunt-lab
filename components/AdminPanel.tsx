@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Crown,
   FolderGit2,
+  Gift,
   History,
   Lock,
+  QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -19,6 +21,9 @@ import {
   Users,
 } from 'lucide-react';
 import { GitHubSyncTab } from '@/components/GitHubSyncTab';
+import { AdminPromoCodesTab } from '@/components/AdminPromoCodesTab';
+import { AdminPixOrdersTab } from '@/components/AdminPixOrdersTab';
+import { formatExpirationDate } from '@/lib/billing';
 import { useI18n } from '@/lib/i18n/context';
 import {
   PLAN_LIMITS,
@@ -48,7 +53,7 @@ interface AdminPanelProps {
   onOwnPlanUpdated?: (plan: SubscriptionPlan) => void;
 }
 
-type AdminTab = 'users' | 'admins' | 'audit' | 'github';
+type AdminTab = 'users' | 'pix' | 'promos' | 'admins' | 'audit' | 'github';
 
 export function AdminPanel({
   currentUser,
@@ -72,6 +77,7 @@ export function AdminPanel({
   // Set Plan by Email Form
   const [planEmailInput, setPlanEmailInput] = useState('');
   const [planTierInput, setPlanTierInput] = useState<PlanTier>('pro');
+  const [planDurationInput, setPlanDurationInput] = useState<string>('30');
   const [planNoteInput, setPlanNoteInput] = useState('');
 
   // Registered Users Filter
@@ -183,6 +189,8 @@ export function AdminPanel({
     }
 
     const matchedUser = (data?.users ?? []).find((u) => u.email === email);
+    const parsedDuration =
+      planDurationInput === 'lifetime' ? null : Number(planDurationInput) || null;
     setBusyKey('form-set-plan');
     try {
       await setUserPlanByEmail(
@@ -191,6 +199,7 @@ export function AdminPanel({
         planTierInput,
         matchedUser?.uid,
         planNoteInput,
+        parsedDuration,
       );
       if (email === actorEmail) {
         onOwnPlanUpdated?.(PLAN_LIMITS[planTierInput]);
@@ -327,6 +336,9 @@ export function AdminPanel({
     if (action === 'add_admin') return dict.admin.actionAddAdmin;
     if (action === 'remove_admin') return dict.admin.actionRemoveAdmin;
     if (action === 'revoke_plan_grant') return dict.admin.actionRevokeGrant;
+    if (action === 'create_promo_code') return 'Criar promo';
+    if (action === 'update_promo_code') return 'Atualizar promo';
+    if (action === 'delete_promo_code') return 'Excluir promo';
     return dict.admin.actionSetPlan;
   };
 
@@ -437,6 +449,8 @@ export function AdminPanel({
         {(
           [
             { id: 'users' as const, label: dict.admin.tabUsers, Icon: Users },
+            { id: 'pix' as const, label: 'Pagamentos Pix', Icon: QrCode },
+            { id: 'promos' as const, label: 'Promoções', Icon: Gift },
             { id: 'admins' as const, label: dict.admin.tabAdmins, Icon: ShieldCheck },
             { id: 'audit' as const, label: dict.admin.tabAudit, Icon: History },
             { id: 'github' as const, label: dict.admin.tabGithub, Icon: FolderGit2 },
@@ -523,7 +537,28 @@ export function AdminPanel({
                 </select>
               </div>
 
-              <div className="md:col-span-4">
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="admin-plan-duration-select"
+                  className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
+                >
+                  Duração
+                </label>
+                <select
+                  id="admin-plan-duration-select"
+                  value={planDurationInput}
+                  onChange={(e) => setPlanDurationInput(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-sm text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] cursor-pointer"
+                >
+                  <option value="lifetime">Sem vencimento</option>
+                  <option value="7">7 dias</option>
+                  <option value="30">30 dias</option>
+                  <option value="90">90 dias</option>
+                  <option value="365">365 dias</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
                 <label
                   htmlFor="admin-plan-note-input"
                   className="block text-xs font-medium text-[var(--thl-text-muted)] mb-1.5"
@@ -685,6 +720,11 @@ export function AdminPanel({
                                   {dict.admin.selfOnlyLockHint}
                                 </span>
                               )}
+                              {u.expiresAtMs && (
+                                <span className="font-mono text-[10px] text-[var(--thl-text-muted)]">
+                                  {formatExpirationDate(u.expiresAtMs, locale)}
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3 pl-3 text-right whitespace-nowrap">
@@ -746,6 +786,11 @@ export function AdminPanel({
                         <span className="px-2 py-0.5 rounded bg-[var(--thl-accent-soft)] text-[var(--thl-accent)] font-semibold">
                           {tierLabel(g.tier)}
                         </span>
+                        {g.expiresAtMs && (
+                          <span className="font-mono text-[11px] text-[var(--thl-text-muted)]">
+                            até {formatExpirationDate(g.expiresAtMs, locale)}
+                          </span>
+                        )}
                         {g.note && (
                           <span className="text-[var(--thl-text-muted)]">
                             · {g.note}
@@ -778,6 +823,44 @@ export function AdminPanel({
             )}
           </section>
         </div>
+      ) : activeTab === 'pix' ? (
+        <AdminPixOrdersTab
+          currentUser={currentUser}
+          onPlanActivated={loadDashboard}
+          onToast={(msg) => {
+            setErrorMsg(null);
+            setToastMsg(msg);
+          }}
+          onError={(msg) => {
+            setToastMsg(null);
+            setErrorMsg(msg);
+          }}
+          onPrefillGrant={({ email, tier, durationDays, orderId }) => {
+            if (email) setPlanEmailInput(email);
+            setPlanTierInput(tier);
+            setPlanDurationInput(String(durationDays));
+            setPlanNoteInput(`Pix MP ${orderId}`);
+            setActiveTab('users');
+            setErrorMsg(null);
+            setToastMsg(
+              `Formulário preenchido com ${tier.toUpperCase()} (${durationDays}d) · ${orderId}. Confira o e-mail e clique para salvar.`,
+            );
+          }}
+        />
+      ) : activeTab === 'promos' ? (
+        <AdminPromoCodesTab
+          currentUser={currentUser}
+          promoCodes={data?.promoCodes ?? []}
+          onRefresh={loadDashboard}
+          onToast={(msg) => {
+            setErrorMsg(null);
+            setToastMsg(msg);
+          }}
+          onError={(msg) => {
+            setToastMsg(null);
+            setErrorMsg(msg);
+          }}
+        />
       ) : activeTab === 'admins' ? (
         <div className="flex flex-col gap-6">
           {/* Add Admin Form */}

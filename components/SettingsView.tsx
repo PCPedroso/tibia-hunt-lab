@@ -482,25 +482,8 @@ export function SettingsView({
             <span className="text-xs text-[var(--thl-text-muted)]">{s.languageHint}</span>
           </div>
 
-          {/* Hub Animated Cover & Sidebar Toggles */}
+          {/* Sidebar Preference Toggle */}
           <div className="flex flex-col gap-2.5 justify-center">
-            <label className="flex items-center justify-between gap-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-2.5 cursor-pointer">
-              <div className="min-w-0">
-                <span className="text-xs font-medium text-[var(--thl-text)] block">
-                  {s.animatedCoverLabel}
-                </span>
-                <span className="text-[11px] text-[var(--thl-text-muted)] block">
-                  {s.animatedCoverHint}
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={uiPrefs.animatedCover}
-                onChange={(e) => onUpdateUiPrefs({ animatedCover: e.target.checked })}
-                className="w-4 h-4 accent-[var(--thl-accent)] cursor-pointer shrink-0"
-              />
-            </label>
-
             <label className="flex items-center justify-between gap-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] px-3.5 py-2.5 cursor-pointer">
               <div className="min-w-0">
                 <span className="text-xs font-medium text-[var(--thl-text)] block">

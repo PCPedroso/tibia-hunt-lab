@@ -289,7 +289,6 @@ export function GitHubPromoteCard({ currentUser }: GitHubPromoteCardProps) {
               servidor para criar branches, abrir PRs ou fazer merge.
             </p>
           )}
-
           {status.baseBranchNeedsUpdate && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

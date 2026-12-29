@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { MotionConfig, motion } from 'motion/react';
 import {
   BarChart3,
@@ -16,19 +17,23 @@ import {
   ChevronDown,
   Cloud,
   Crown,
+  Eclipse,
   ExternalLink,
   FlaskConical,
+  Gem,
   Globe,
   Home,
   LineChart,
   LogIn,
   LogOut,
   Map as MapIcon,
+  Moon,
   Palette,
   PanelLeft,
   Settings as SettingsIcon,
   Shield,
   ShieldCheck,
+  Sun,
   Swords,
   User as UserIcon,
 } from 'lucide-react';
@@ -59,13 +64,65 @@ import {
   subscribeUserPlan,
   syncUserSubscriptionFromGrants,
 } from '@/lib/firebase/adminService';
-import dynamic from 'next/dynamic';
 import {
   DEFAULT_POTIONS,
   type PotionItem,
   formatNumber,
 } from '@/lib/potions';
 import { AddCustomPotionModal } from '@/components/AddCustomPotionModal';
+
+const SectionLoadingFallback = () => (
+  <div
+    aria-label="Loading section"
+    className="flex min-h-[240px] items-center justify-center rounded-xl border border-[var(--thl-border)] bg-[var(--thl-surface)]/40"
+  >
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--thl-border)] border-t-[var(--thl-accent)]" />
+  </div>
+);
+
+const LoginView = dynamic(
+  () => import('@/components/LoginView').then((mod) => mod.LoginView),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const SuppliesLab = dynamic(
+  () => import('@/components/SuppliesLab').then((mod) => mod.SuppliesLab),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const SpellDamageCalculator = dynamic(
+  () =>
+    import('@/components/SpellDamageCalculator').then(
+      (mod) => mod.SpellDamageCalculator,
+    ),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const EquipmentBuilder = dynamic(
+  () =>
+    import('@/components/EquipmentBuilder').then((mod) => mod.EquipmentBuilder),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const HuntEvaluator = dynamic(
+  () => import('@/components/HuntEvaluator').then((mod) => mod.HuntEvaluator),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const RealReportsHub = dynamic(
+  () => import('@/components/RealReportsHub').then((mod) => mod.RealReportsHub),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const CalculationSources = dynamic(
+  () =>
+    import('@/components/CalculationSources').then(
+      (mod) => mod.CalculationSources,
+    ),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const SettingsView = dynamic(
+  () => import('@/components/SettingsView').then((mod) => mod.SettingsView),
+  { ssr: false, loading: SectionLoadingFallback },
+);
+const AdminPanel = dynamic(
+  () => import('@/components/AdminPanel').then((mod) => mod.AdminPanel),
+  { ssr: false, loading: SectionLoadingFallback },
+);
 import {
   COMBAT_ROTATION_DRAFT_EVENT,
   COMBAT_ROTATION_DRAFT_KEY,
@@ -115,51 +172,6 @@ import {
   THEME_OPTIONS,
   type ThemeId,
 } from '@/lib/theme';
-
-const WorkspaceSectionLoader = () => (
-  <div className="min-h-[240px] w-full animate-pulse rounded-xl border border-[var(--thl-border)] bg-[var(--thl-card)]/60 p-6" />
-);
-
-const LoginView = dynamic(
-  () => import('@/components/LoginView').then((m) => m.LoginView),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const SuppliesLab = dynamic(
-  () => import('@/components/SuppliesLab').then((m) => m.SuppliesLab),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const SpellDamageCalculator = dynamic(
-  () =>
-    import('@/components/SpellDamageCalculator').then(
-      (m) => m.SpellDamageCalculator,
-    ),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const EquipmentBuilder = dynamic(
-  () => import('@/components/EquipmentBuilder').then((m) => m.EquipmentBuilder),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const HuntEvaluator = dynamic(
-  () => import('@/components/HuntEvaluator').then((m) => m.HuntEvaluator),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const RealReportsHub = dynamic(
-  () => import('@/components/RealReportsHub').then((m) => m.RealReportsHub),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const CalculationSources = dynamic(
-  () =>
-    import('@/components/CalculationSources').then((m) => m.CalculationSources),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const SettingsView = dynamic(
-  () => import('@/components/SettingsView').then((m) => m.SettingsView),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
-const AdminPanel = dynamic(
-  () => import('@/components/AdminPanel').then((m) => m.AdminPanel),
-  { ssr: false, loading: WorkspaceSectionLoader },
-);
 
 const STORAGE_KEY = 'rubinot-potion-lab-v1';
 const STORAGE_EVENT = 'rubinot-potion-lab-storage';
@@ -510,6 +522,29 @@ export function PotionLabWorkspace() {
 
   const [isVisitorPromptOpen, setIsVisitorPromptOpen] = useState(false);
   const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
+  const [initialPromoCode, setInitialPromoCode] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rawPromo = params.get('promo');
+    if (!rawPromo) return;
+    const cleaned = rawPromo.trim().toUpperCase().slice(0, 32);
+    if (!/^[A-Z0-9_-]{4,32}$/.test(cleaned)) return;
+    params.delete('promo');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', nextUrl);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setInitialPromoCode(cleaned);
+      setIsPlansModalOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [charEditorState, setCharEditorState] = useState<{
     isOpen: boolean;
     mode: 'create' | 'edit';
@@ -607,16 +642,12 @@ export function PotionLabWorkspace() {
     'local' | 'syncing' | 'synced' | 'error'
   >('local');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isDesktopThemeOpen, setIsDesktopThemeOpen] = useState(false);
-  const [isMobileThemeOpen, setIsMobileThemeOpen] = useState(false);
-  const [isDesktopLangOpen, setIsDesktopLangOpen] = useState(false);
-  const [isMobileLangOpen, setIsMobileLangOpen] = useState(false);
+  const [isDesktopPrefsOpen, setIsDesktopPrefsOpen] = useState(false);
+  const [isMobilePrefsOpen, setIsMobilePrefsOpen] = useState(false);
   const [isMobileAccountOpen, setIsMobileAccountOpen] = useState(false);
 
-  const desktopThemeRef = useRef<HTMLDivElement>(null);
-  const mobileThemeRef = useRef<HTMLDivElement>(null);
-  const desktopLangRef = useRef<HTMLDivElement>(null);
-  const mobileLangRef = useRef<HTMLDivElement>(null);
+  const desktopPrefsRef = useRef<HTMLDivElement>(null);
+  const mobilePrefsRef = useRef<HTMLDivElement>(null);
   const mobileAccountRef = useRef<HTMLDivElement>(null);
 
   const currentTheme = useMemo(
@@ -643,32 +674,20 @@ export function PotionLabWorkspace() {
     }
   }, [currentTheme]);
 
-  // Close theme, language, and account dropdowns on outside click or Escape
+  // Close preferences and account dropdowns on outside click or Escape
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
       if (
-        desktopThemeRef.current &&
-        !desktopThemeRef.current.contains(e.target as Node)
+        desktopPrefsRef.current &&
+        !desktopPrefsRef.current.contains(e.target as Node)
       ) {
-        setIsDesktopThemeOpen(false);
+        setIsDesktopPrefsOpen(false);
       }
       if (
-        mobileThemeRef.current &&
-        !mobileThemeRef.current.contains(e.target as Node)
+        mobilePrefsRef.current &&
+        !mobilePrefsRef.current.contains(e.target as Node)
       ) {
-        setIsMobileThemeOpen(false);
-      }
-      if (
-        desktopLangRef.current &&
-        !desktopLangRef.current.contains(e.target as Node)
-      ) {
-        setIsDesktopLangOpen(false);
-      }
-      if (
-        mobileLangRef.current &&
-        !mobileLangRef.current.contains(e.target as Node)
-      ) {
-        setIsMobileLangOpen(false);
+        setIsMobilePrefsOpen(false);
       }
       if (
         mobileAccountRef.current &&
@@ -679,10 +698,8 @@ export function PotionLabWorkspace() {
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsDesktopThemeOpen(false);
-        setIsMobileThemeOpen(false);
-        setIsDesktopLangOpen(false);
-        setIsMobileLangOpen(false);
+        setIsDesktopPrefsOpen(false);
+        setIsMobilePrefsOpen(false);
         setIsMobileAccountOpen(false);
       }
     };
@@ -1772,6 +1789,42 @@ export function PotionLabWorkspace() {
     opt.id === 'obsidian-gold'
       ? `${opt.label} ${dict.shell.themeDefaultSuffix}`
       : opt.label;
+  const renderThemeIcon = (themeId: ThemeId, className = 'w-4 h-4 shrink-0') => {
+    switch (themeId) {
+      case 'obsidian-gold':
+        return (
+          <Gem
+            className={className}
+            style={{ color: '#D4A24C' }}
+            aria-hidden="true"
+          />
+        );
+      case 'midnight-slate':
+        return (
+          <Moon
+            className={className}
+            style={{ color: '#38BDF8' }}
+            aria-hidden="true"
+          />
+        );
+      case 'amoled-black':
+        return (
+          <Eclipse
+            className={className}
+            style={{ color: currentTheme.isDark ? '#E2E8F0' : '#0F172A' }}
+            aria-hidden="true"
+          />
+        );
+      case 'clean-daylight':
+        return (
+          <Sun
+            className={className}
+            style={{ color: '#F59E0B' }}
+            aria-hidden="true"
+          />
+        );
+    }
+  };
   const serverDisplayLabel =
     uiPrefs.serverPreset === 'custom' && combatStats.serverMultiplierPct !== 100
       ? `${dict.shell.serverCustom} ${formatNumber(combatStats.serverMultiplierPct, 0, locale)}%`
@@ -2151,101 +2204,100 @@ export function PotionLabWorkspace() {
             </button>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Mobile Language Selector */}
-              <div className="relative" ref={mobileLangRef}>
+              {/* Mobile Unified Language & Theme Selector */}
+              <div className="relative" ref={mobilePrefsRef}>
                 <button
                   type="button"
-                  aria-label={dict.shell.changeLanguage}
-                  aria-expanded={isMobileLangOpen}
+                  aria-label={`${dict.shell.changeLanguage} · ${dict.shell.changeTheme}`}
+                  title={`${currentLocaleOption.label} · ${currentTheme.label}`}
+                  aria-expanded={isMobilePrefsOpen}
                   onClick={() => {
-                    setIsMobileLangOpen((v) => !v);
-                    setIsMobileThemeOpen(false);
+                    setIsMobilePrefsOpen((v) => !v);
                     setIsMobileAccountOpen(false);
                   }}
-                  className="inline-flex items-center justify-center gap-1 min-w-[44px] h-[44px] px-2 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-text)] cursor-pointer"
+                  className={`inline-flex items-center justify-center gap-1.5 min-w-[44px] h-[44px] px-2.5 rounded-lg border text-[var(--thl-text)] cursor-pointer transition-colors ${
+                    isMobilePrefsOpen
+                      ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]'
+                      : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                  }`}
                 >
                   <Globe
-                    className="w-4 h-4 text-[var(--thl-accent)]"
+                    className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
                     aria-hidden="true"
                   />
                   <span className="font-mono text-[11px] font-semibold">
                     {currentLocaleOption.shortLabel}
                   </span>
+                  {renderThemeIcon(currentTheme.id, 'w-4 h-4 shrink-0')}
                 </button>
 
-                {isMobileLangOpen && (
-                  <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-1.5 z-40 shadow-lg">
-                    {LOCALE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          handleChangeLocale(opt.id);
-                          setIsMobileLangOpen(false);
-                        }}
-                        className={`w-full min-h-[44px] flex items-center justify-between px-3 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
-                          locale === opt.id
-                            ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
-                            : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
-                        }`}
-                      >
-                        <span>{opt.label}</span>
-                        {locale === opt.id && (
-                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                {isMobilePrefsOpen && (
+                  <div className="absolute right-0 mt-1.5 w-60 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-2 z-40 shadow-xl">
+                    <div className="px-1.5 pb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)]">
+                        <Globe className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                        {dict.settings.languageLabel}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {LOCALE_OPTIONS.map((opt) => {
+                        const active = locale === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            title={opt.label}
+                            onClick={() => handleChangeLocale(opt.id)}
+                            className={`min-h-[40px] px-2 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                                : 'bg-[var(--thl-bg)] text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)]'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="px-1.5 pt-1 text-[11px] text-[var(--thl-text-muted)] truncate">
+                      {currentLocaleOption.label}
+                    </p>
 
-              {/* Mobile Theme Selector */}
-              <div className="relative" ref={mobileThemeRef}>
-                <button
-                  type="button"
-                  aria-label={dict.shell.changeTheme}
-                  aria-expanded={isMobileThemeOpen}
-                  onClick={() => {
-                    setIsMobileThemeOpen((v) => !v);
-                    setIsMobileLangOpen(false);
-                    setIsMobileAccountOpen(false);
-                  }}
-                  className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-text)] cursor-pointer"
-                >
-                  <Palette
-                    className="w-5 h-5 text-[var(--thl-accent)]"
-                    aria-hidden="true"
-                  />
-                </button>
+                    <div className="my-2 border-t border-[var(--thl-border)]" />
 
-                {isMobileThemeOpen && (
-                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-1.5 z-40 shadow-lg">
-                    {THEME_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          updateUiPrefs({ theme: opt.id });
-                          setIsMobileThemeOpen(false);
-                        }}
-                        className={`w-full min-h-[44px] flex items-center justify-between px-3 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
-                          currentTheme.id === opt.id
-                            ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
-                            : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
-                        }`}
-                      >
-                        <span>{getThemeDropdownLabel(opt)}</span>
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: opt.swatchColor,
-                            border: opt.swatchBorder
-                              ? `1px solid ${opt.swatchBorder}`
-                              : undefined,
-                          }}
-                        />
-                      </button>
-                    ))}
+                    <div className="px-1.5 pb-1.5 flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5 text-[var(--thl-accent)]" aria-hidden="true" />
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)]">
+                        {dict.settings.themeLabel}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {THEME_OPTIONS.map((opt) => {
+                        const active = currentTheme.id === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateUiPrefs({ theme: opt.id })}
+                            className={`w-full min-h-[42px] flex items-center justify-between gap-2 px-2.5 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
+                                : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                              {renderThemeIcon(opt.id, 'w-4 h-4 shrink-0')}
+                              <span className="truncate">{getThemeDropdownLabel(opt)}</span>
+                            </span>
+                            {active && (
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -2256,8 +2308,7 @@ export function PotionLabWorkspace() {
                 aria-label={dict.shell.navSettings}
                 aria-current={safeActiveSection === 'settings' ? 'page' : undefined}
                 onClick={() => {
-                  setIsMobileLangOpen(false);
-                  setIsMobileThemeOpen(false);
+                  setIsMobilePrefsOpen(false);
                   setIsMobileAccountOpen(false);
                   handleNavigate('settings');
                 }}
@@ -2278,8 +2329,7 @@ export function PotionLabWorkspace() {
                   aria-expanded={isMobileAccountOpen}
                   onClick={() => {
                     setIsMobileAccountOpen((v) => !v);
-                    setIsMobileLangOpen(false);
-                    setIsMobileThemeOpen(false);
+                    setIsMobilePrefsOpen(false);
                   }}
                   className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-text)] cursor-pointer"
                 >
@@ -2510,6 +2560,32 @@ export function PotionLabWorkspace() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              {/* Persistent Plans & Limits Icon Button (Visible on all screens) */}
+              <button
+                type="button"
+                onClick={() => setIsPlansModalOpen(true)}
+                aria-label={
+                  user && (plan.tier === 'pro' || plan.tier === 'elite')
+                    ? `${plan.tier === 'elite' ? dict.plans.badgeElite : dict.plans.badgePro} · ${dict.plans.managePlansBtn}`
+                    : dict.plans.managePlansBtn
+                }
+                title={
+                  user && (plan.tier === 'pro' || plan.tier === 'elite')
+                    ? `${plan.tier === 'elite' ? dict.plans.badgeElite : dict.plans.badgePro} · ${dict.plans.managePlansBtn}`
+                    : dict.plans.managePlansBtn
+                }
+                className={`group inline-flex items-center justify-center w-10 h-10 rounded-lg border transition-all duration-150 cursor-pointer shrink-0 ${
+                  user && (plan.tier === 'pro' || plan.tier === 'elite')
+                    ? 'bg-[var(--thl-card)] border-[var(--thl-accent)]/50 hover:border-[var(--thl-accent)] hover:bg-[var(--thl-card-high)]'
+                    : 'bg-gradient-to-br from-[var(--thl-accent)]/25 via-[var(--thl-accent)]/12 to-[var(--thl-card)] border-[var(--thl-accent)]/60 hover:border-[var(--thl-accent)] hover:from-[var(--thl-accent)]/35 hover:via-[var(--thl-accent)]/20 shadow-[0_0_16px_-4px_var(--thl-accent)]'
+                }`}
+              >
+                <Crown
+                  className="w-[18px] h-[18px] text-[var(--thl-accent)] transition-transform duration-150 group-hover:scale-110 shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+
               {/* Server Quick Selector */}
               <div
                 className="flex items-center gap-1 bg-[var(--thl-card)] border border-[var(--thl-border)] rounded-lg p-1"
@@ -2536,104 +2612,118 @@ export function PotionLabWorkspace() {
                 })}
               </div>
 
-              {/* Compact Language Control (PT / EN / ES) */}
-              <div className="relative" ref={desktopLangRef}>
+              {/* Unified Language & Theme Control */}
+              <div className="relative" ref={desktopPrefsRef}>
                 <button
                   type="button"
-                  aria-label={dict.shell.changeLanguage}
-                  aria-expanded={isDesktopLangOpen}
-                  onClick={() => {
-                    setIsDesktopLangOpen((v) => !v);
-                    setIsDesktopThemeOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-text)] hover:border-[var(--thl-accent)] transition-colors duration-100 cursor-pointer whitespace-nowrap shrink-0"
+                  aria-label={`${dict.shell.changeLanguage} · ${dict.shell.changeTheme}`}
+                  title={`${currentLocaleOption.label} · ${currentTheme.label}`}
+                  aria-expanded={isDesktopPrefsOpen}
+                  onClick={() => setIsDesktopPrefsOpen((v) => !v)}
+                  className={`inline-flex items-center gap-2 min-h-[40px] px-3 rounded-lg border text-[var(--thl-text)] transition-colors duration-100 cursor-pointer whitespace-nowrap shrink-0 ${
+                    isDesktopPrefsOpen
+                      ? 'bg-[var(--thl-card-high)] border-[var(--thl-accent)]'
+                      : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)]'
+                  }`}
                 >
                   <Globe
-                    className="w-4 h-4 text-[var(--thl-accent)]"
+                    className="w-4 h-4 text-[var(--thl-accent)] shrink-0"
                     aria-hidden="true"
                   />
                   <span className="text-xs font-medium font-mono">
                     {currentLocaleOption.shortLabel}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-
-                {isDesktopLangOpen && (
-                  <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-1.5 z-40 shadow-lg">
-                    {LOCALE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          handleChangeLocale(opt.id);
-                          setIsDesktopLangOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
-                          locale === opt.id
-                            ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
-                            : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
-                        }`}
-                      >
-                        <span>{opt.label}</span>
-                        {locale === opt.id && (
-                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Compact Appearance Control (4 Themes) */}
-              <div className="relative" ref={desktopThemeRef}>
-                <button
-                  type="button"
-                  aria-label={dict.shell.changeTheme}
-                  aria-expanded={isDesktopThemeOpen}
-                  onClick={() => {
-                    setIsDesktopThemeOpen((v) => !v);
-                    setIsDesktopLangOpen(false);
-                  }}
-                  className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-[var(--thl-text)] hover:border-[var(--thl-accent)] transition-colors duration-100 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Palette
-                    className="w-4 h-4 text-[var(--thl-accent)]"
+                  <span
+                    className="h-3.5 w-px bg-[var(--thl-border)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="text-xs font-medium">
-                    {currentTheme.label}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  {renderThemeIcon(currentTheme.id, 'w-4 h-4 shrink-0')}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[var(--thl-text-muted)] transition-transform duration-150 shrink-0 ${
+                      isDesktopPrefsOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
 
-                {isDesktopThemeOpen && (
-                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-1.5 z-40 shadow-lg">
-                    {THEME_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          updateUiPrefs({ theme: opt.id });
-                          setIsDesktopThemeOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
-                          currentTheme.id === opt.id
-                            ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
-                            : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
-                        }`}
-                      >
-                        <span>{getThemeDropdownLabel(opt)}</span>
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: opt.swatchColor,
-                            border: opt.swatchBorder
-                              ? `1px solid ${opt.swatchBorder}`
-                              : undefined,
-                          }}
-                        />
-                      </button>
-                    ))}
+                {isDesktopPrefsOpen && (
+                  <div className="absolute right-0 mt-1.5 w-60 rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-2 z-40 shadow-xl">
+                    <div className="px-1.5 pb-1.5 flex items-center gap-1.5">
+                      <Globe
+                        className="w-3.5 h-3.5 text-[var(--thl-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)]">
+                        {dict.settings.languageLabel}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {LOCALE_OPTIONS.map((opt) => {
+                        const active = locale === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            title={opt.label}
+                            onClick={() => handleChangeLocale(opt.id)}
+                            className={`min-h-[34px] px-2 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                                : 'bg-[var(--thl-bg)] text-[var(--thl-text)] hover:bg-[var(--thl-card-high)] border border-[var(--thl-border)]'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="px-1.5 pt-1 text-[11px] text-[var(--thl-text-muted)] truncate">
+                      {currentLocaleOption.label}
+                    </p>
+
+                    <div className="my-2 border-t border-[var(--thl-border)]" />
+
+                    <div className="px-1.5 pb-1.5 flex items-center gap-1.5">
+                      <Palette
+                        className="w-3.5 h-3.5 text-[var(--thl-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--thl-text-muted)]">
+                        {dict.settings.themeLabel}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {THEME_OPTIONS.map((opt) => {
+                        const active = currentTheme.id === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateUiPrefs({ theme: opt.id })}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--thl-card-high)] text-[var(--thl-accent)] font-semibold'
+                                : 'text-[var(--thl-text)] hover:bg-[var(--thl-card-high)]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                              {renderThemeIcon(opt.id, 'w-4 h-4 shrink-0')}
+                              <span className="truncate">
+                                {getThemeDropdownLabel(opt)}
+                              </span>
+                            </span>
+                            {active && (
+                              <Check
+                                className="w-3.5 h-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -2653,10 +2743,6 @@ export function PotionLabWorkspace() {
                   potions={potions}
                   combatStats={combatStats}
                   serverPreset={uiPrefs.serverPreset}
-                  animatedCover={uiPrefs.animatedCover}
-                  onToggleAnimatedCover={() =>
-                    updateUiPrefs({ animatedCover: !uiPrefs.animatedCover })
-                  }
                   onSelectVocation={handleSelectVocation}
                   onSelectServer={handleSelectServer}
                   onNavigate={handleNavigate}
@@ -2872,6 +2958,7 @@ export function PotionLabWorkspace() {
           charactersCount={characters.length}
           simulationsCount={simulations.length}
           onRequestSignIn={() => setShowLoginView(true)}
+          initialPromoCode={initialPromoCode}
         />
 
         {charEditorState.character && (

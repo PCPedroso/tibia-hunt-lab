@@ -77,6 +77,7 @@ export function HuntFinderImportModal({
   const [bestiaryMap, setBestiaryMap] = useState<Record<string, CreatureBestiaryInfo>>({});
   const [isCheckingBestiary, setIsCheckingBestiary] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [helpImgError, setHelpImgError] = useState(false);
 
   const resetState = useCallback(() => {
     setStatus({ kind: 'idle' });
@@ -660,22 +661,25 @@ export function HuntFinderImportModal({
                     </div>
                   </div>
 
-                  <figure className="flex flex-col gap-2">
-                    <div className="overflow-hidden rounded-xl border border-[var(--thl-border)] bg-[var(--thl-bg)]">
-                      <Image
-                        src="/assets/aistudio/Osordep_Pala_353_2026-12-27_22-12-44_37325649.png"
-                        alt={dict.spells.huntFinderHelpImgAlt}
-                        width={927}
-                        height={591}
-                        sizes="(max-width: 768px) 100vw, 640px"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-auto block"
-                      />
-                    </div>
-                    <figcaption className="text-[11px] text-[var(--thl-text-muted)] leading-snug">
-                      {dict.spells.huntFinderHelpImgCaption}
-                    </figcaption>
-                  </figure>
+                  {!helpImgError && (
+                    <figure className="flex flex-col gap-2">
+                      <div className="overflow-hidden rounded-xl border border-[var(--thl-border)] bg-[var(--thl-bg)]">
+                        <Image
+                          src="/images/hunt-finder-example.png"
+                          alt={dict.spells.huntFinderHelpImgAlt}
+                          width={900}
+                          height={573}
+                          sizes="(max-width: 768px) 100vw, 640px"
+                          referrerPolicy="no-referrer"
+                          onError={() => setHelpImgError(true)}
+                          className="w-full h-auto block"
+                        />
+                      </div>
+                      <figcaption className="text-[11px] text-[var(--thl-text-muted)] leading-snug">
+                        {dict.spells.huntFinderHelpImgCaption}
+                      </figcaption>
+                    </figure>
+                  )}
 
                   <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] p-4 flex flex-col gap-3">
                     <h4 className="text-xs font-semibold text-[var(--thl-text)] uppercase tracking-wide">
