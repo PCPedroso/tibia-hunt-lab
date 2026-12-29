@@ -58,6 +58,12 @@ service cloud.firestore {
       );
     }
 
+    // Dedicated non-human payment bot (Firebase Auth Email/Password UID).
+    // Strictly excluded from isAdmin(); can only fulfill verified Mercado Pago Pix orders.
+    function isPaymentBot() {
+      return isSignedIn() && request.auth.uid == 'nLCCfISOnQcCbxYdsFB1h4gQPAD2';
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
@@ -76,10 +82,20 @@ service cloud.firestore {
       return simId is string && simId.matches('^(supplies|combat|hunt|reports)_([1-9]|[1-9][0-9]|100)$');
     }
 
-    // Retorna o tier do plano ('visitor', 'pro', 'elite') ou 'free' se o documento nao existir.
+    function isValidPromoCodeId(code) {
+      return code is string && code.matches('^[A-Z0-9_\\-]{4,32}$');
+    }
+
+    function activeTierFromPlanData(data) {
+      return (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt > request.time)
+        ? data.tier
+        : 'free';
+    }
+
+    // Returns the active tier ('visitor', 'pro', 'elite') or 'free' when missing or expired.
     function planTier(userId) {
       return exists(/databases/$(database)/documents/users/$(userId)/subscription/plan)
-        ? get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data.tier
+        ? activeTierFromPlanData(get(/databases/$(database)/documents/users/$(userId)/subscription/plan).data)
         : 'free';
     }
 
@@ -104,10 +120,38 @@ service cloud.firestore {
         !isRootAdminEmail(get(/databases/$(database)/documents/users/$(userId)).data.email.lower());
     }
 
-    function canSyncOwnPlanGrant(tier) {
-      return (exists(/databases/$(database)/documents/plan_grants/$(authEmail())) &&
-        get(/databases/$(database)/documents/plan_grants/$(authEmail())).data.tier == tier) ||
-        (!exists(/databases/$(database)/documents/plan_grants/$(authEmail())) && tier == 'free');
+    function canSyncOwnPlanGrant(data) {
+      let grantPath = /databases/$(database)/documents/plan_grants/$(authEmail());
+      let hasGrant = exists(grantPath);
+      return (!hasGrant && data.tier == 'free' && (!('expiresAt' in data) || data.expiresAt == null)) || (
+        hasGrant &&
+        get(grantPath).data.tier == data.tier &&
+        (!('expiresAt' in get(grantPath).data) ||
+          get(grantPath).data.expiresAt == null ||
+          (get(grantPath).data.expiresAt > request.time &&
+            ('expiresAt' in data) &&
+            data.expiresAt == get(grantPath).data.expiresAt))
+      );
+    }
+
+    function isValidPromoSubscriptionWrite(userId, data) {
+      let redemptionPath = /databases/$(database)/documents/promo_redemptions/$(userId + '_' + data.promoCode);
+      return ('source' in data) &&
+        data.source == 'promo_code' &&
+        ('promoCode' in data) &&
+        isValidPromoCodeId(data.promoCode) &&
+        ('expiresAt' in data) &&
+        data.expiresAt is timestamp &&
+        data.expiresAt > request.time &&
+        ('durationDays' in data) &&
+        data.durationDays is int &&
+        !exists(redemptionPath) &&
+        existsAfter(redemptionPath) &&
+        getAfter(redemptionPath).data.ownerId == userId &&
+        getAfter(redemptionPath).data.code == data.promoCode &&
+        getAfter(redemptionPath).data.tier == data.tier &&
+        getAfter(redemptionPath).data.durationDays == data.durationDays &&
+        getAfter(redemptionPath).data.expiresAt == data.expiresAt;
     }
 
     // 3. Entity Validation Blueprints (Anti-Update-Gap, no existing()/diff() inside)
@@ -129,7 +173,10 @@ service cloud.firestore {
 
     function isValidSubscriptionPlan(data, userId) {
       return data.keys().hasAll(['ownerId', 'tier', 'maxCharacters', 'maxSimsPerTool', 'updatedAt']) &&
-        data.keys().hasOnly(['ownerId', 'tier', 'maxCharacters', 'maxSimsPerTool', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'tier', 'maxCharacters', 'maxSimsPerTool',
+          'expiresAt', 'durationDays', 'source', 'promoCode', 'updatedAt'
+        ]) &&
         isValidId(data.ownerId) &&
         data.ownerId == userId &&
         (
@@ -138,6 +185,10 @@ service cloud.firestore {
           (data.tier == 'pro' && data.maxCharacters == 5 && data.maxSimsPerTool == 25) ||
           (data.tier == 'elite' && data.maxCharacters == 15 && data.maxSimsPerTool == 100)
         ) &&
+        (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
+        (!('durationDays' in data) || data.durationDays == null || (data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650)) &&
+        (!('source' in data) || data.source in ['admin', 'promo_code', 'mercadopago_pix']) &&
+        (!('promoCode' in data) || data.promoCode == null || isValidPromoCodeId(data.promoCode)) &&
         data.updatedAt is timestamp;
     }
 
@@ -156,7 +207,7 @@ service cloud.firestore {
 
     function isValidPlanGrantDoc(data, emailId) {
       return data.keys().hasAll(['email', 'tier', 'updatedBy', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['email', 'tier', 'note', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'tier', 'note', 'expiresAt', 'updatedBy', 'createdAt', 'updatedAt']) &&
         isValidEmailDocId(emailId) &&
         data.email is string &&
         data.email == emailId &&
@@ -164,6 +215,7 @@ service cloud.firestore {
         data.updatedBy is string &&
         data.updatedBy.size() >= 3 && data.updatedBy.size() <= 254 &&
         (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+        (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -173,12 +225,76 @@ service cloud.firestore {
         data.keys().hasOnly(['actorEmail', 'action', 'targetEmail', 'details', 'createdAt']) &&
         data.actorEmail is string &&
         data.actorEmail == authEmail() &&
-        data.action in ['add_admin', 'remove_admin', 'set_plan', 'revoke_plan_grant'] &&
+        data.action in [
+          'add_admin', 'remove_admin', 'set_plan', 'revoke_plan_grant',
+          'create_promo_code', 'update_promo_code', 'delete_promo_code'
+        ] &&
         data.targetEmail is string &&
         data.targetEmail.size() >= 3 && data.targetEmail.size() <= 254 &&
         data.details is string &&
         data.details.size() <= 240 &&
         data.createdAt is timestamp;
+    }
+
+    function isValidPromoCodeDoc(data, code) {
+      return data.keys().hasAll([
+          'code', 'tier', 'durationDays', 'maxRedemptions', 'redeemedCount',
+          'active', 'validUntil', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'tier', 'durationDays', 'maxRedemptions', 'redeemedCount',
+          'active', 'validUntil', 'note', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidPromoCodeId(code) &&
+        data.code == code &&
+        data.tier in ['pro', 'elite'] &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 365 &&
+        data.maxRedemptions is int && data.maxRedemptions >= 1 && data.maxRedemptions <= 10000 &&
+        data.redeemedCount is int && data.redeemedCount >= 0 && data.redeemedCount <= data.maxRedemptions &&
+        data.active is bool &&
+        data.validUntil is timestamp &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+        data.createdBy is string && data.createdBy.size() >= 3 && data.createdBy.size() <= 254 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoRedemptionDoc(data, redemptionId) {
+      return data.keys().hasAll(['ownerId', 'code', 'tier', 'durationDays', 'expiresAt', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'code', 'tier', 'durationDays', 'expiresAt', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidPromoCodeId(data.code) &&
+        redemptionId == (request.auth.uid + '_' + data.code) &&
+        data.tier in ['pro', 'elite'] &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 365 &&
+        data.expiresAt is timestamp &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPixOrderId(orderId) {
+      return orderId is string && orderId.matches('^[A-Za-z0-9_\\-]{4,80}$');
+    }
+
+    function isValidPixOrderDoc(data, orderId) {
+      return data.keys().hasAll(['orderId', 'ownerId', 'payerEmail', 'tier', 'durationDays', 'amountBrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'orderId', 'ownerId', 'payerEmail', 'tier', 'durationDays',
+          'amountBrl', 'externalReference', 'activatedAt', 'activatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidPixOrderId(orderId) &&
+        data.orderId == orderId &&
+        isValidId(data.ownerId) &&
+        data.payerEmail is string && data.payerEmail.size() >= 3 && data.payerEmail.size() <= 254 &&
+        data.tier in ['pro', 'elite'] &&
+        data.durationDays is int && data.durationDays in [30, 90, 365] &&
+        data.amountBrl is number && data.amountBrl > 0 && data.amountBrl <= 10000 &&
+        (!('externalReference' in data) || (data.externalReference is string && data.externalReference.size() <= 80)) &&
+        (!('activatedAt' in data) || data.activatedAt == null || data.activatedAt is timestamp) &&
+        (!('activatedBy' in data) || data.activatedBy == null || (data.activatedBy is string && data.activatedBy.size() >= 3 && data.activatedBy.size() <= 254)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     function isValidPotionEntry(item) {
@@ -456,7 +572,10 @@ service cloud.firestore {
 
     // 4. User Profile Collection (Strict PII Isolation + Verified Admin Read)
     match /users/{userId} {
-      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (
+        (isVerifiedUser() && (isOwner(userId) || isAdmin())) ||
+        isPaymentBot()
+      );
       allow list: if isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
@@ -476,18 +595,30 @@ service cloud.firestore {
 
       // 5. Subscription Tier Subcollection (Admin-Managed + Root Self-Modification Lock + Plan Grant Claim)
       match /subscription/{planId} {
-        allow get: if isVerifiedUser() &&
-          isValidId(userId) &&
-          planId == 'plan' &&
-          (isOwner(userId) || isAdmin());
+        allow get: if isValidId(userId) && planId == 'plan' && (
+          (isVerifiedUser() && (isOwner(userId) || isAdmin())) ||
+          isPaymentBot()
+        );
         allow list: if false;
-        allow create, update: if isVerifiedEmail() &&
-          isValidId(userId) &&
+        allow create, update: if isValidId(userId) &&
           planId == 'plan' &&
           isValidSubscriptionPlan(incoming(), userId) &&
           incoming().updatedAt == request.time && (
-            (isOwner(userId) && (isAdmin() || canSyncOwnPlanGrant(incoming().tier))) ||
-            (isAdmin() && !isOwner(userId) && targetUserExistsAndNonRoot(userId))
+            (isVerifiedEmail() && (
+              (isOwner(userId) && (
+                isAdmin() ||
+                canSyncOwnPlanGrant(incoming()) ||
+                isValidPromoSubscriptionWrite(userId, incoming())
+              )) ||
+              (isAdmin() && !isOwner(userId) && targetUserExistsAndNonRoot(userId))
+            )) ||
+            (isPaymentBot() &&
+              incoming().tier in ['pro', 'elite'] &&
+              incoming().source == 'mercadopago_pix' &&
+              ('expiresAt' in incoming()) &&
+              incoming().expiresAt is timestamp &&
+              incoming().expiresAt > request.time
+            )
           );
         allow delete: if false;
       }
@@ -689,29 +820,50 @@ service cloud.firestore {
 
     // 10. Email-Keyed Plan Grants (Root Admins Self-Modify Only)
     match /plan_grants/{emailId} {
-      allow get: if isVerifiedEmail() &&
-        isValidEmailDocId(emailId) &&
-        (emailId == authEmail() || isAdmin());
+      allow get: if isValidEmailDocId(emailId) && (
+        (isVerifiedEmail() && (emailId == authEmail() || isAdmin())) ||
+        isPaymentBot()
+      );
 
       allow list: if isAdmin();
 
-      allow create: if isAdmin() &&
-        isValidEmailDocId(emailId) &&
-        (!isRootAdminEmail(emailId) || authEmail() == emailId) &&
+      allow create: if isValidEmailDocId(emailId) &&
         isValidPlanGrantDoc(incoming(), emailId) &&
-        incoming().updatedBy == authEmail() &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            (!isRootAdminEmail(emailId) || authEmail() == emailId) &&
+            incoming().updatedBy == authEmail()
+          ) ||
+          (isPaymentBot() &&
+            !isRootAdminEmail(emailId) &&
+            incoming().tier in ['pro', 'elite'] &&
+            ('expiresAt' in incoming()) &&
+            incoming().expiresAt is timestamp &&
+            incoming().expiresAt > request.time &&
+            incoming().updatedBy == 'bot:mercadopago_pix'
+          )
+        );
 
-      allow update: if isAdmin() &&
-        isValidEmailDocId(emailId) &&
-        (!isRootAdminEmail(emailId) || authEmail() == emailId) &&
+      allow update: if isValidEmailDocId(emailId) &&
         isValidPlanGrantDoc(incoming(), emailId) &&
         incoming().email == existing().email &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedBy == authEmail() &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'note', 'updatedBy', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'note', 'expiresAt', 'updatedBy', 'updatedAt']) && (
+          (isAdmin() &&
+            (!isRootAdminEmail(emailId) || authEmail() == emailId) &&
+            incoming().updatedBy == authEmail()
+          ) ||
+          (isPaymentBot() &&
+            !isRootAdminEmail(emailId) &&
+            incoming().tier in ['pro', 'elite'] &&
+            ('expiresAt' in incoming()) &&
+            incoming().expiresAt is timestamp &&
+            incoming().expiresAt > request.time &&
+            incoming().updatedBy == 'bot:mercadopago_pix'
+          )
+        );
 
       allow delete: if isAdmin() &&
         isValidEmailDocId(emailId) &&
@@ -753,6 +905,124 @@ service cloud.firestore {
           'creatures', 'verifiedPng', 'captureTimestamp', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidRubinotHuntSlug(huntSlug);
+    }
+
+    // 13. Discord / Campaign Promo Codes (Admin-Managed; Atomic Redemption Without Admin SDK)
+    match /promo_codes/{code} {
+      allow get: if isVerifiedUser() && isValidPromoCodeId(code);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidPromoCodeId(code) &&
+        isValidPromoCodeDoc(incoming(), code) &&
+        incoming().redeemedCount == 0 &&
+        incoming().createdBy == authEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidPromoCodeId(code) &&
+        isValidPromoCodeDoc(incoming(), code) &&
+        incoming().code == existing().code &&
+        incoming().tier == existing().tier &&
+        incoming().durationDays == existing().durationDays &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'maxRedemptions', 'validUntil', 'note', 'updatedAt'])
+          ) ||
+          (isVerifiedUser() &&
+            existing().active == true &&
+            existing().validUntil > request.time &&
+            existing().redeemedCount < existing().maxRedemptions &&
+            incoming().redeemedCount == existing().redeemedCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['redeemedCount', 'updatedAt']) &&
+            !exists(/databases/$(database)/documents/promo_redemptions/$(request.auth.uid + '_' + code)) &&
+            existsAfter(/databases/$(database)/documents/promo_redemptions/$(request.auth.uid + '_' + code)) &&
+            getAfter(/databases/$(database)/documents/promo_redemptions/$(request.auth.uid + '_' + code)).data.code == code
+          )
+        );
+
+      allow delete: if isAdmin() && isValidPromoCodeId(code);
+    }
+
+    // 14. Immutable Promo Redemption Receipts (One Per User Per Code)
+    match /promo_redemptions/{redemptionId} {
+      allow get: if isVerifiedUser() && (
+        isAdmin() ||
+        redemptionId.matches('^' + request.auth.uid + '_[A-Z0-9_\\-]{4,32}$')
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidPromoRedemptionDoc(incoming(), redemptionId) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/promo_codes/$(incoming().code)) &&
+        get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.active == true &&
+        get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.validUntil > request.time &&
+        get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.redeemedCount <
+          get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.maxRedemptions &&
+        getAfter(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.redeemedCount ==
+          get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.redeemedCount + 1 &&
+        incoming().tier == get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.tier &&
+        incoming().durationDays == get(/databases/$(database)/documents/promo_codes/$(incoming().code)).data.durationDays &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt >= request.time + duration.value(incoming().durationDays, 'd') - duration.value(15, 'm') &&
+        incoming().expiresAt <= request.time + duration.value(incoming().durationDays, 'd') + duration.value(5, 'm') &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/subscription/plan) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/subscription/plan).data.source == 'promo_code' &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/subscription/plan).data.promoCode == incoming().code &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/subscription/plan).data.tier == incoming().tier &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/subscription/plan).data.expiresAt == incoming().expiresAt;
+
+      allow update, delete: if false;
+    }
+
+    // 15. Pix Order Metadata (Links Mercado Pago orderId to verified user email; never grants plans directly)
+    match /pix_orders/{orderId} {
+      allow get: if isValidPixOrderId(orderId) && (
+        (isVerifiedUser() && (
+          isAdmin() ||
+          (resource != null && resource.data.ownerId == request.auth.uid)
+        )) ||
+        isPaymentBot()
+      );
+      allow list: if isAdmin();
+
+      allow create: if isValidPixOrderDoc(incoming(), orderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() &&
+            incoming().ownerId == request.auth.uid &&
+            incoming().payerEmail == authEmail() &&
+            (!('activatedAt' in incoming()) || incoming().activatedAt == null) &&
+            (!('activatedBy' in incoming()) || incoming().activatedBy == null)
+          ) ||
+          (isPaymentBot() &&
+            incoming().activatedAt == request.time &&
+            incoming().activatedBy == 'bot:mercadopago_pix'
+          )
+        );
+
+      allow update: if isValidPixOrderDoc(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().payerEmail == existing().payerEmail &&
+        incoming().tier == existing().tier &&
+        incoming().durationDays == existing().durationDays &&
+        incoming().amountBrl == existing().amountBrl &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isPaymentBot() &&
+            (!('activatedAt' in existing()) || existing().activatedAt == null) &&
+            incoming().activatedAt == request.time &&
+            incoming().activatedBy == 'bot:mercadopago_pix' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['activatedAt', 'activatedBy', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidPixOrderId(orderId);
     }
   }
 }
