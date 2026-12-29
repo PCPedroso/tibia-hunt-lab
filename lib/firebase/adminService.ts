@@ -2,6 +2,7 @@
 
 import type { User } from 'firebase/auth';
 import {
+  Timestamp,
   collection,
   deleteDoc,
   doc,
@@ -14,16 +15,27 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from './client';
 import { handleFirestoreError, OperationType } from './errors';
 import {
   DEFAULT_FREE_PLAN,
   PLAN_LIMITS,
+  type PlanSource,
   type PlanTier,
   type SubscriptionPlan,
   isValidPlanTier,
 } from '@/lib/plans';
+import {
+  DAY_MS,
+  type BillingTier,
+  isBillingTier,
+  isPlanExpired,
+  isValidPromoCodeFormat,
+  normalizePromoCode,
+  resolveEffectivePlan,
+} from '@/lib/billing';
 
 import {
   ROOT_ADMIN_EMAILS,
@@ -54,6 +66,9 @@ export interface AdminUserSummary {
   photoURL: string;
   tier: PlanTier;
   grantedTier: PlanTier | null;
+  expiresAtMs: number | null;
+  expired: boolean;
+  source: PlanSource | null;
   isRootAdmin: boolean;
   isAdmin: boolean;
   updatedAtMs: number | null;
@@ -64,6 +79,7 @@ export interface PlanGrantEntry {
   tier: PlanTier;
   note: string;
   updatedBy: string;
+  expiresAtMs: number | null;
   isRootAdmin: boolean;
   updatedAtMs: number | null;
 }
@@ -72,7 +88,49 @@ export type AdminAuditAction =
   | 'add_admin'
   | 'remove_admin'
   | 'set_plan'
-  | 'revoke_plan_grant';
+  | 'revoke_plan_grant'
+  | 'create_promo_code'
+  | 'update_promo_code'
+  | 'delete_promo_code';
+
+export interface PromoCodeEntry {
+  code: string;
+  tier: BillingTier;
+  durationDays: number;
+  maxRedemptions: number;
+  redeemedCount: number;
+  active: boolean;
+  validUntilMs: number | null;
+  note: string;
+  createdBy: string;
+  createdAtMs: number | null;
+  updatedAtMs: number | null;
+}
+
+export type RedeemPromoErrorCode =
+  | 'sign_in_required'
+  | 'invalid_format'
+  | 'not_found'
+  | 'inactive'
+  | 'expired'
+  | 'sold_out'
+  | 'already_redeemed'
+  | 'higher_plan_active'
+  | 'unknown';
+
+export type RedeemPromoResult =
+  | {
+      ok: true;
+      code: string;
+      tier: BillingTier;
+      durationDays: number;
+      expiresAtMs: number;
+      plan: SubscriptionPlan;
+    }
+  | {
+      ok: false;
+      error: RedeemPromoErrorCode;
+    };
 
 export interface AdminAuditEntry {
   id: string;
@@ -99,6 +157,7 @@ export interface AdminDashboardData {
   admins: AdminEmailEntry[];
   users: AdminUserSummary[];
   planGrants: PlanGrantEntry[];
+  promoCodes: PromoCodeEntry[];
   auditLogs: AdminAuditEntry[];
 }
 
@@ -172,6 +231,28 @@ export async function resolveAdminAccess(user: User | null): Promise<boolean> {
   }
 }
 
+function parsePlanSource(value: unknown): PlanSource | undefined {
+  if (
+    value === 'admin' ||
+    value === 'promo_code' ||
+    value === 'mercadopago_pix'
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
+function parseSubscriptionDoc(raw: Record<string, unknown>): SubscriptionPlan {
+  const rawTier: PlanTier = isValidPlanTier(raw.tier) ? raw.tier : 'free';
+  const expiresAtMs = toMillis(raw.expiresAt);
+  const source = parsePlanSource(raw.source);
+  const promoCode =
+    typeof raw.promoCode === 'string' && raw.promoCode.length > 0
+      ? raw.promoCode
+      : null;
+  return resolveEffectivePlan(rawTier, { expiresAtMs, source, promoCode });
+}
+
 export async function syncUserSubscriptionFromGrants(
   user: User,
 ): Promise<SubscriptionPlan> {
@@ -180,13 +261,15 @@ export async function syncUserSubscriptionFromGrants(
   const planRef = doc(db, 'users', uid, 'subscription', 'plan');
 
   let currentPlan: SubscriptionPlan | null = null;
+  let currentRawTier: PlanTier | null = null;
   try {
     const planSnap = await getDoc(planRef);
     if (planSnap.exists()) {
-      const raw = planSnap.data();
+      const raw = planSnap.data() as Record<string, unknown>;
       if (isValidPlanTier(raw.tier)) {
-        currentPlan = PLAN_LIMITS[raw.tier];
+        currentRawTier = raw.tier;
       }
+      currentPlan = parseSubscriptionDoc(raw);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, planPath);
@@ -202,39 +285,51 @@ export async function syncUserSubscriptionFromGrants(
   }
 
   let grantTier: PlanTier | null = null;
+  let grantExpiresAtMs: number | null = null;
   try {
     const grantSnap = await getDoc(doc(db, 'plan_grants', email));
     if (grantSnap.exists()) {
       const rawGrant = grantSnap.data();
       if (isValidPlanTier(rawGrant.tier)) {
         grantTier = rawGrant.tier;
+        grantExpiresAtMs = toMillis(rawGrant.expiresAt);
       }
     }
   } catch {
     // Non-fatal: fall back to user's existing subscription doc
   }
 
-  if (grantTier) {
-    const desired = PLAN_LIMITS[grantTier];
-    if (
+  if (grantTier && !isPlanExpired(grantExpiresAtMs)) {
+    const desiredLimits = PLAN_LIMITS[grantTier];
+    const shouldWrite =
       !currentPlan ||
-      currentPlan.tier !== desired.tier ||
-      currentPlan.maxCharacters !== desired.maxCharacters ||
-      currentPlan.maxSimsPerTool !== desired.maxSimsPerTool
-    ) {
+      currentRawTier !== desiredLimits.tier ||
+      currentPlan.maxCharacters !== desiredLimits.maxCharacters ||
+      currentPlan.maxSimsPerTool !== desiredLimits.maxSimsPerTool ||
+      (grantExpiresAtMs !== null && currentPlan.expiresAtMs !== grantExpiresAtMs);
+
+    if (shouldWrite) {
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        tier: desiredLimits.tier,
+        maxCharacters: desiredLimits.maxCharacters,
+        maxSimsPerTool: desiredLimits.maxSimsPerTool,
+        source: 'admin',
+        updatedAt: serverTimestamp(),
+      };
+      if (grantExpiresAtMs !== null) {
+        payload.expiresAt = Timestamp.fromMillis(grantExpiresAtMs);
+      }
       try {
-        await setDoc(planRef, {
-          ownerId: uid,
-          tier: desired.tier,
-          maxCharacters: desired.maxCharacters,
-          maxSimsPerTool: desired.maxSimsPerTool,
-          updatedAt: serverTimestamp(),
-        });
+        await setDoc(planRef, payload);
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, planPath);
       }
     }
-    return desired;
+    return resolveEffectivePlan(grantTier, {
+      expiresAtMs: grantExpiresAtMs,
+      source: 'admin',
+    });
   }
 
   return currentPlan ?? DEFAULT_FREE_PLAN;
@@ -253,9 +348,7 @@ export function subscribeUserPlan(
         onPlanUpdate(DEFAULT_FREE_PLAN);
         return;
       }
-      const raw = snap.data();
-      const tier: PlanTier = isValidPlanTier(raw.tier) ? raw.tier : 'free';
-      onPlanUpdate(PLAN_LIMITS[tier]);
+      onPlanUpdate(parseSubscriptionDoc(snap.data() as Record<string, unknown>));
     },
     (error) => {
       handleFirestoreError(error, OperationType.GET, planPath);
@@ -296,6 +389,13 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'admin_audit_logs');
+  }
+
+  let promoSnap;
+  try {
+    promoSnap = await getDocs(query(collection(db, 'promo_codes'), limit(100)));
+  } catch {
+    promoSnap = null;
   }
 
   const adminMap = new Map<string, AdminEmailEntry>();
@@ -340,6 +440,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
       tier,
       note: String(d.note ?? ''),
       updatedBy: String(d.updatedBy ?? ''),
+      expiresAtMs: toMillis(d.expiresAt),
       isRootAdmin: isRootAdminEmail(email),
       updatedAtMs: toMillis(d.updatedAt),
     };
@@ -347,6 +448,28 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
     planGrants.push(entry);
   });
   planGrants.sort((a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0));
+
+  const promoCodes: PromoCodeEntry[] = [];
+  promoSnap?.forEach((docSnap) => {
+    const d = docSnap.data();
+    const code = normalizePromoCode(String(d.code ?? docSnap.id));
+    if (!isValidPromoCodeFormat(code)) return;
+    const tier: BillingTier = isBillingTier(d.tier) ? d.tier : 'pro';
+    promoCodes.push({
+      code,
+      tier,
+      durationDays: typeof d.durationDays === 'number' ? d.durationDays : 7,
+      maxRedemptions: typeof d.maxRedemptions === 'number' ? d.maxRedemptions : 1,
+      redeemedCount: typeof d.redeemedCount === 'number' ? d.redeemedCount : 0,
+      active: Boolean(d.active),
+      validUntilMs: toMillis(d.validUntil),
+      note: String(d.note ?? ''),
+      createdBy: String(d.createdBy ?? ''),
+      createdAtMs: toMillis(d.createdAt),
+      updatedAtMs: toMillis(d.updatedAt),
+    });
+  });
+  promoCodes.sort((a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0));
 
   const userRowsRaw: Array<{
     uid: string;
@@ -369,21 +492,28 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
   const users = await Promise.all(
     userRowsRaw.map(async (u): Promise<AdminUserSummary> => {
       let tier: PlanTier = 'free';
+      let expiresAtMs: number | null = null;
+      let expired = false;
+      let source: PlanSource | null = null;
       try {
         const planSnap = await getDoc(doc(db, 'users', u.uid, 'subscription', 'plan'));
         if (planSnap.exists()) {
-          const rawTier = planSnap.data().tier;
-          if (isValidPlanTier(rawTier)) {
-            tier = rawTier;
-          }
+          const parsed = parseSubscriptionDoc(planSnap.data() as Record<string, unknown>);
+          tier = parsed.tier;
+          expiresAtMs = parsed.expiresAtMs ?? null;
+          expired = Boolean(parsed.expired);
+          source = parsed.source ?? null;
         }
       } catch {
         // Fallback to default free
       }
       const grant = grantMap.get(u.email);
-      if (grant && tier === 'free' && grant.tier !== 'free') {
+      if (grant && tier === 'free' && grant.tier !== 'free' && !isPlanExpired(grant.expiresAtMs)) {
         // Reflect granted tier if user hasn't re-synced yet
         tier = grant.tier;
+        expiresAtMs = grant.expiresAtMs;
+        expired = false;
+        source = 'admin';
       }
       return {
         uid: u.uid,
@@ -392,6 +522,9 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
         photoURL: u.photoURL,
         tier,
         grantedTier: grant ? grant.tier : null,
+        expiresAtMs,
+        expired,
+        source,
         isRootAdmin: isRootAdminEmail(u.email),
         isAdmin: adminMap.has(u.email),
         updatedAtMs: u.updatedAtMs,
@@ -423,6 +556,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
     admins,
     users,
     planGrants,
+    promoCodes,
     auditLogs,
   };
 }
@@ -574,6 +708,7 @@ export async function setUserPlanByEmail(
   tier: PlanTier,
   matchedUserUid?: string,
   note = '',
+  durationDays: number | null = null,
 ): Promise<void> {
   if (!actorUser.email || !actorUser.emailVerified) {
     throw new Error('Verified actor email required.');
@@ -591,6 +726,15 @@ export async function setUserPlanByEmail(
 
   const actorEmail = normalizeEmail(actorUser.email);
   const cleanNote = note.trim().slice(0, 160);
+  const safeDays =
+    typeof durationDays === 'number' && Number.isFinite(durationDays) && durationDays > 0
+      ? Math.min(3650, Math.floor(durationDays))
+      : null;
+  const expiresAtTs =
+    safeDays !== null && (tier === 'pro' || tier === 'elite')
+      ? Timestamp.fromMillis(Date.now() + safeDays * DAY_MS)
+      : null;
+
   const grantRef = doc(db, 'plan_grants', email);
   const grantPath = `plan_grants/${email}`;
 
@@ -601,14 +745,17 @@ export async function setUserPlanByEmail(
     handleFirestoreError(error, OperationType.GET, grantPath);
   }
 
+  const grantUpdate: Record<string, unknown> = {
+    tier,
+    note: cleanNote,
+    updatedBy: actorEmail,
+    expiresAt: expiresAtTs,
+    updatedAt: serverTimestamp(),
+  };
+
   if (existingGrant.exists()) {
     try {
-      await updateDoc(grantRef, {
-        tier,
-        note: cleanNote,
-        updatedBy: actorEmail,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(grantRef, grantUpdate);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, grantPath);
     }
@@ -616,11 +763,8 @@ export async function setUserPlanByEmail(
     try {
       await setDoc(grantRef, {
         email,
-        tier,
-        note: cleanNote,
-        updatedBy: actorEmail,
+        ...grantUpdate,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, grantPath);
@@ -630,24 +774,29 @@ export async function setUserPlanByEmail(
   if (matchedUserUid) {
     const sub = PLAN_LIMITS[tier];
     const subPath = `users/${matchedUserUid}/subscription/plan`;
+    const subPayload: Record<string, unknown> = {
+      ownerId: matchedUserUid,
+      tier: sub.tier,
+      maxCharacters: sub.maxCharacters,
+      maxSimsPerTool: sub.maxSimsPerTool,
+      source: 'admin',
+      expiresAt: expiresAtTs,
+      durationDays: safeDays,
+      updatedAt: serverTimestamp(),
+    };
     try {
-      await setDoc(doc(db, 'users', matchedUserUid, 'subscription', 'plan'), {
-        ownerId: matchedUserUid,
-        tier: sub.tier,
-        maxCharacters: sub.maxCharacters,
-        maxSimsPerTool: sub.maxSimsPerTool,
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(doc(db, 'users', matchedUserUid, 'subscription', 'plan'), subPayload);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, subPath);
     }
   }
 
+  const durationSuffix = safeDays ? ` (${safeDays}d)` : '';
   await writeAuditLog(
     actorEmail,
     'set_plan',
     email,
-    `Tier -> ${tier}${cleanNote ? ` (${cleanNote})` : ''}`,
+    `Tier -> ${tier}${durationSuffix}${cleanNote ? ` · ${cleanNote}` : ''}`,
   );
 }
 
@@ -682,6 +831,9 @@ export async function revokePlanGrantByEmail(
         tier: DEFAULT_FREE_PLAN.tier,
         maxCharacters: DEFAULT_FREE_PLAN.maxCharacters,
         maxSimsPerTool: DEFAULT_FREE_PLAN.maxSimsPerTool,
+        source: 'admin',
+        expiresAt: null,
+        durationDays: null,
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
@@ -695,4 +847,267 @@ export async function revokePlanGrantByEmail(
     email,
     'Reverted to default free tier',
   );
+}
+
+export interface CreatePromoCodeInput {
+  code: string;
+  tier: BillingTier;
+  durationDays: number;
+  maxRedemptions: number;
+  validForDays: number;
+  note?: string;
+}
+
+export async function createPromoCode(
+  actorUser: User,
+  input: CreatePromoCodeInput,
+): Promise<PromoCodeEntry> {
+  if (!actorUser.email || !actorUser.emailVerified) {
+    throw new Error('Verified actor email required.');
+  }
+  const code = normalizePromoCode(input.code);
+  if (!isValidPromoCodeFormat(code)) {
+    throw new Error('Invalid promo code format.');
+  }
+  if (!isBillingTier(input.tier)) {
+    throw new Error('Promo tier must be pro or elite.');
+  }
+  const durationDays = Math.max(1, Math.min(365, Math.floor(input.durationDays)));
+  const maxRedemptions = Math.max(1, Math.min(10000, Math.floor(input.maxRedemptions)));
+  const validForDays = Math.max(1, Math.min(365, Math.floor(input.validForDays)));
+  const validUntilMs = Date.now() + validForDays * DAY_MS;
+  const note = (input.note ?? '').trim().slice(0, 160);
+  const actorEmail = normalizeEmail(actorUser.email);
+
+  const ref = doc(db, 'promo_codes', code);
+  const path = `promo_codes/${code}`;
+  try {
+    await setDoc(ref, {
+      code,
+      tier: input.tier,
+      durationDays,
+      maxRedemptions,
+      redeemedCount: 0,
+      active: true,
+      validUntil: Timestamp.fromMillis(validUntilMs),
+      note,
+      createdBy: actorEmail,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  await writeAuditLog(
+    actorEmail,
+    'create_promo_code',
+    actorEmail,
+    `Promo ${code}: ${input.tier} · ${durationDays}d · ${maxRedemptions} uses`,
+  );
+
+  return {
+    code,
+    tier: input.tier,
+    durationDays,
+    maxRedemptions,
+    redeemedCount: 0,
+    active: true,
+    validUntilMs,
+    note,
+    createdBy: actorEmail,
+    createdAtMs: Date.now(),
+    updatedAtMs: Date.now(),
+  };
+}
+
+export async function togglePromoCodeActive(
+  actorUser: User,
+  rawCode: string,
+  active: boolean,
+): Promise<void> {
+  if (!actorUser.email || !actorUser.emailVerified) {
+    throw new Error('Verified actor email required.');
+  }
+  const code = normalizePromoCode(rawCode);
+  if (!isValidPromoCodeFormat(code)) {
+    throw new Error('Invalid promo code format.');
+  }
+  const path = `promo_codes/${code}`;
+  try {
+    await updateDoc(doc(db, 'promo_codes', code), {
+      active,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+
+  const actorEmail = normalizeEmail(actorUser.email);
+  await writeAuditLog(
+    actorEmail,
+    'update_promo_code',
+    actorEmail,
+    `Promo ${code} -> ${active ? 'active' : 'paused'}`,
+  );
+}
+
+export async function deletePromoCode(
+  actorUser: User,
+  rawCode: string,
+): Promise<void> {
+  if (!actorUser.email || !actorUser.emailVerified) {
+    throw new Error('Verified actor email required.');
+  }
+  const code = normalizePromoCode(rawCode);
+  if (!isValidPromoCodeFormat(code)) {
+    throw new Error('Invalid promo code format.');
+  }
+  const path = `promo_codes/${code}`;
+  try {
+    await deleteDoc(doc(db, 'promo_codes', code));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+
+  const actorEmail = normalizeEmail(actorUser.email);
+  await writeAuditLog(
+    actorEmail,
+    'delete_promo_code',
+    actorEmail,
+    `Deleted promo ${code}`,
+  );
+}
+
+const TIER_RANK: Record<PlanTier, number> = {
+  visitor: 0,
+  free: 1,
+  pro: 2,
+  elite: 3,
+};
+
+export async function redeemPromoCode(
+  user: User | null,
+  rawCode: string,
+): Promise<RedeemPromoResult> {
+  if (!user || !user.emailVerified) {
+    return { ok: false, error: 'sign_in_required' };
+  }
+  const code = normalizePromoCode(rawCode);
+  if (!isValidPromoCodeFormat(code)) {
+    return { ok: false, error: 'invalid_format' };
+  }
+
+  const promoRef = doc(db, 'promo_codes', code);
+  const redemptionId = `${user.uid}_${code}`;
+  const redemptionRef = doc(db, 'promo_redemptions', redemptionId);
+  const planRef = doc(db, 'users', user.uid, 'subscription', 'plan');
+
+  let promoSnap;
+  try {
+    promoSnap = await getDoc(promoRef);
+  } catch {
+    return { ok: false, error: 'unknown' };
+  }
+
+  if (!promoSnap.exists()) {
+    return { ok: false, error: 'not_found' };
+  }
+
+  const promo = promoSnap.data();
+  const tier: BillingTier = isBillingTier(promo.tier) ? promo.tier : 'pro';
+  const durationDays =
+    typeof promo.durationDays === 'number' && promo.durationDays >= 1
+      ? Math.floor(promo.durationDays)
+      : 0;
+  const maxRedemptions =
+    typeof promo.maxRedemptions === 'number' ? Math.floor(promo.maxRedemptions) : 0;
+  const redeemedCount =
+    typeof promo.redeemedCount === 'number' ? Math.floor(promo.redeemedCount) : 0;
+  const active = Boolean(promo.active);
+  const validUntilMs = toMillis(promo.validUntil);
+
+  if (!active) return { ok: false, error: 'inactive' };
+  if (validUntilMs !== null && validUntilMs <= Date.now()) {
+    return { ok: false, error: 'expired' };
+  }
+  if (durationDays <= 0 || redeemedCount >= maxRedemptions) {
+    return { ok: false, error: 'sold_out' };
+  }
+
+  try {
+    const existingRedemption = await getDoc(redemptionRef);
+    if (existingRedemption.exists()) {
+      return { ok: false, error: 'already_redeemed' };
+    }
+  } catch {
+    return { ok: false, error: 'unknown' };
+  }
+
+  const expiresAtMs = Date.now() + durationDays * DAY_MS;
+
+  try {
+    const currentPlanSnap = await getDoc(planRef);
+    if (currentPlanSnap.exists()) {
+      const currentPlan = parseSubscriptionDoc(
+        currentPlanSnap.data() as Record<string, unknown>,
+      );
+      if (
+        !currentPlan.expired &&
+        TIER_RANK[currentPlan.tier] >= TIER_RANK[tier] &&
+        (currentPlan.expiresAtMs == null || currentPlan.expiresAtMs >= expiresAtMs)
+      ) {
+        return { ok: false, error: 'higher_plan_active' };
+      }
+    }
+  } catch {
+    // Continue; Firestore rules still validate the batch atomically
+  }
+
+  const limits = PLAN_LIMITS[tier];
+  const expiresAtTs = Timestamp.fromMillis(expiresAtMs);
+
+  const batch = writeBatch(db);
+  batch.update(promoRef, {
+    redeemedCount: redeemedCount + 1,
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(redemptionRef, {
+    ownerId: user.uid,
+    code,
+    tier,
+    durationDays,
+    expiresAt: expiresAtTs,
+    createdAt: serverTimestamp(),
+  });
+  batch.set(planRef, {
+    ownerId: user.uid,
+    tier: limits.tier,
+    maxCharacters: limits.maxCharacters,
+    maxSimsPerTool: limits.maxSimsPerTool,
+    source: 'promo_code',
+    promoCode: code,
+    durationDays,
+    expiresAt: expiresAtTs,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+  } catch {
+    return { ok: false, error: 'unknown' };
+  }
+
+  return {
+    ok: true,
+    code,
+    tier,
+    durationDays,
+    expiresAtMs,
+    plan: resolveEffectivePlan(tier, {
+      expiresAtMs,
+      source: 'promo_code',
+      promoCode: code,
+    }),
+  };
 }

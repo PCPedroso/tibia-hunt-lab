@@ -132,10 +132,10 @@ export function getPromoteRuntimeConfig(
   const rawTarget = (env.GITHUB_PROD_BRANCH ?? 'main').trim() || 'main';
   const sourceValid = isValidGitBranchName(rawSource);
   const targetValid = isValidGitBranchName(rawTarget);
-
   let effectiveSource = sourceValid ? rawSource : 'develop';
   let baseBranchNeedsUpdate = false;
   let configError = base.configError;
+
   if (!configError && !sourceValid) {
     configError = `Variável GITHUB_BASE_BRANCH inválida: "${rawSource}".`;
   } else if (!configError && !targetValid) {
@@ -257,7 +257,6 @@ export async function getPromoteStatus(options: {
 } = {}): Promise<PromoteStatusResponse> {
   const cfg = getPromoteRuntimeConfig(options.env);
   const fetchImpl = options.fetchImpl ?? fetch;
-
   assertPromoteReady(cfg, false);
 
   const [targetSha, sourceSha] = await Promise.all([
@@ -353,7 +352,6 @@ export async function executePromoteAction(
 ): Promise<PromoteActionResponse> {
   const cfg = getPromoteRuntimeConfig(options.env);
   const fetchImpl = options.fetchImpl ?? fetch;
-
   assertPromoteReady(cfg, true);
 
   if (
@@ -381,6 +379,7 @@ export async function executePromoteAction(
         'BRANCH_EXISTS',
       );
     }
+
     const targetSha = await fetchBranchHeadSha(
       cfg,
       cfg.targetBranch,
@@ -393,6 +392,7 @@ export async function executePromoteAction(
         'TARGET_BRANCH_NOT_FOUND',
       );
     }
+
     await githubApiRequest<GitHubRefResponse>(
       `/repos/${cfg.owner}/${cfg.repo}/git/refs`,
       {
@@ -405,6 +405,7 @@ export async function executePromoteAction(
         },
       },
     );
+
     const status = await getPromoteStatus({ env: options.env, fetchImpl });
     return {
       ok: true,
@@ -447,7 +448,6 @@ export async function executePromoteAction(
     const rawTitle = (body.title ?? '').trim();
     const defaultTitle = `Release: ${cfg.sourceBranch} -> ${cfg.targetBranch} (${current.aheadBy} commit${current.aheadBy === 1 ? '' : 's'})`;
     const prTitle = (rawTitle || defaultTitle).slice(0, 120);
-
     const rawBody = (body.body ?? '').trim();
     const commitLines = current.commits
       .slice(0, 15)
@@ -488,6 +488,7 @@ export async function executePromoteAction(
   // merge-pr
   const mergeMethod: PromoteMergeMethod =
     body.mergeMethod === 'squash' ? 'squash' : 'merge';
+
   if (
     body.mergeMethod !== undefined &&
     body.mergeMethod !== 'merge' &&
@@ -508,7 +509,6 @@ export async function executePromoteAction(
       'PR_NOT_FOUND',
     );
   }
-
   if (
     body.prNumber !== undefined &&
     (!Number.isSafeInteger(body.prNumber) ||
@@ -521,7 +521,6 @@ export async function executePromoteAction(
       'PR_MISMATCH',
     );
   }
-
   if (openPr.draft) {
     throw new SyncHttpError(
       409,
@@ -529,7 +528,6 @@ export async function executePromoteAction(
       'PR_IS_DRAFT',
     );
   }
-
   if (openPr.mergeable === false) {
     throw new SyncHttpError(
       409,

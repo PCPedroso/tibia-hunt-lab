@@ -7,9 +7,8 @@ import { DEFAULT_COMBAT_STATS } from '@/lib/spells';
 import { renderWithI18n } from '@/tests/test-utils';
 
 describe('DecisionHub', () => {
-  it('triggers vocation, server preset, animated cover, and navigation callbacks', async () => {
+  it('triggers vocation, server preset, and navigation callbacks', async () => {
     const user = userEvent.setup();
-    const onToggleAnimatedCover = vi.fn();
     const onSelectVocation = vi.fn();
     const onSelectServer = vi.fn();
     const onNavigate = vi.fn();
@@ -19,8 +18,6 @@ describe('DecisionHub', () => {
         potions={DEFAULT_POTIONS}
         combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'ms' }}
         serverPreset="global"
-        animatedCover={false}
-        onToggleAnimatedCover={onToggleAnimatedCover}
         onSelectVocation={onSelectVocation}
         onSelectServer={onSelectServer}
         onNavigate={onNavigate}
@@ -34,12 +31,6 @@ describe('DecisionHub', () => {
 
     await user.click(screen.getByRole('button', { name: 'RubinOT' }));
     expect(onSelectServer).toHaveBeenCalledWith('rubinot');
-
-    const coverSwitches = screen.getAllByRole('switch', {
-      name: 'Alternar fundo de capa animado',
-    });
-    await user.click(coverSwitches[0]);
-    expect(onToggleAnimatedCover).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Simular Rotação' }));
     await user.click(screen.getByRole('button', { name: 'Abrir Poções' }));
@@ -56,8 +47,6 @@ describe('DecisionHub', () => {
         potions={DEFAULT_POTIONS}
         combatStats={{ ...DEFAULT_COMBAT_STATS, vocation: 'rp' }}
         serverPreset="rubinot"
-        animatedCover={true}
-        onToggleAnimatedCover={vi.fn()}
         onSelectVocation={vi.fn()}
         onSelectServer={vi.fn()}
         onNavigate={vi.fn()}

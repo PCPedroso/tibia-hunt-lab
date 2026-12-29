@@ -46,6 +46,7 @@
 ## 3. Diagnóstico Atual do Tibia HuntLab
 
 ### 3.1 Ferramentas já construídas
+
 - **Hub de Decisão (`home`):** seleção de vocação (`MS`, `ED`, `EK`, `RP`, `EM`) e calibração de servidor (`Tibia Global`, `RubinOT`, `Personalizado`).
 - **Laboratório de Suprimentos (`potions`):** comparador `NPC` vs. `Market` (`GP/Mana`, `GP/Vida`, `Pts/oz`), simulador de carga e poções customizadas.
 - **Economia de Imbuements:** análise `Gold` vs. `Token`.
@@ -62,11 +63,13 @@
 - **Base SaaS pronta:** `PLAN_LIMITS` (`visitor`, `free`, `pro`, `elite`) validado no Firestore (`firestore.rules`), painel administrativo de concessão de planos, **i18n completo** (`pt-BR`, `en-US`, `es-ES`) e `docs/PRO_CLOUD_MIGRATION_MAP.md`.
 
 ### 3.2 Diferencial competitivo (Moat)
+
 1. **Integração ponta a ponta:** as ferramentas não são calculadoras isoladas — o preço editado em *Suprimentos* e os atributos do *Bloco A* alimentam *Dano & Rotação*, *Avaliador de Hunt* e *Relatórios Reais*.
 2. **Suporte completo a `Exalted Monk (EM)` e calibração `RubinOT`**, além do `Tibia Global`.
 3. **Custo marginal próximo de zero:** tanto as simulações quanto a leitura de prints rodam 100% no navegador (sem API de IA/OCR pago e sem armazenar imagens de terceiros).
 
 ### 3.3 Riscos e restrições reais
+
 1. **Resistência da comunidade a assinatura recorrente:** trancar calculadoras básicas empurra o usuário de volta para alternativas gratuitas (*TibiaPal*, *RubinOT Tools*).
 2. **Política de IP/Fansite da CipSoft:** cobrar por dados/ferramentas de Tibia Global dificulta selo *Supported/Promoted Fansite*. Posicionar o plano pago como **serviço pessoal de nuvem, armazenamento, multi-personagem e análise comparativa** (como Raidbots/Warcraft Logs) é mais sustentável — e no **RubinOT** o público já está acostumado a pagar via Pix/RTC.
 3. **Percepção de valor do plano `Elite`:** hoje, aumentar apenas cotas de personagens (`5 → 15`) e simulações (`25 → 100`) pode não justificar sozinho `R$ 35–50/mês` sem recursos exclusivos de poder/colaboração.
@@ -83,12 +86,14 @@
 | **Elite** | 15 chars · 100 sims/ferramenta | **R$ 34,90–49,90/mês**<br>*(ou **R$ 349/ano**)* | **US$ 8,90–9,90/mês**<br>*(ou **US$ 89/ano**)* | Patamar do Archon Platinum (`US$ 10/mês`). Ideal para jogadores multi-char pesados, líderes de PT e criadores de conteúdo quando combinado com os recursos abaixo. |
 
 ### 4.1 Alternativa recomendada para validação inicial
+
 - **Passe Fundador Vitalício (`Pro` — lote limitado de 100–300 contas):**
   - Preço sugerido: **R$ 59–79** (ou **~250 TC / ~700–900 RTC**).
   - Objetivo: validar disposição real de pagamento com atrito mínimo (modelo *Exevo Pro*) antes de depender exclusivamente de assinatura recorrente.
   - Após o lote inicial, novos usuários entram no modelo mensal/anual (Pix / Stripe / Mercado Pago).
 
 ### 4.2 Recursos recomendados para justificar o `Elite` (e futuro `Guild`)
+
 - **Médias históricas acumuladas por hunt** (evolução de XP/h, lucro/h e dano/h por personagem — já previsto em `docs/PRO_CLOUD_MIGRATION_MAP.md`).
 - **Links compartilháveis de build e relatório** (útil para PT, Discord e criadores de conteúdo; funciona também como canal de aquisição orgânica).
 - **Comparador de Party (4–5 jogadores)** e exportação `CSV / PDF`.

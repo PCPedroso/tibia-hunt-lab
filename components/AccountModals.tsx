@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Cloud,
   Crown,
-  Lock,
+  QrCode,
   ScanLine,
   Sparkles,
   UserPlus,
@@ -15,8 +15,22 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { resolveAuthErrorMessage, useAuth } from '@/lib/firebase/auth-context';
+import { savePixOrderMetadata } from '@/lib/firebase/pixOrderService';
 import type { CharacterProfile } from '@/lib/characters';
 import type { SubscriptionPlan } from '@/lib/plans';
+import {
+  BILLING_DURATIONS,
+  type BillingDurationDays,
+  type BillingTier,
+  formatBrl,
+  formatExpirationDate,
+  getBillingOffer,
+} from '@/lib/billing';
+import {
+  type ActivePixOrderState,
+  PixCheckoutPanel,
+  PromoCodeRedeemCard,
+} from '@/components/PlansModalExtras';
 import { DEFAULT_COMBAT_STATS, VOCATION_META, type VocationId } from '@/lib/spells';
 import { SERVER_PRESETS, type ServerPresetId } from '@/lib/theme';
 import { applySkillsToCombatStats, type SkillsCapture } from '@/lib/analyserImage';
@@ -150,6 +164,7 @@ interface PlansModalProps {
   charactersCount: number;
   simulationsCount: number;
   onRequestSignIn: () => void;
+  initialPromoCode?: string;
 }
 
 function getInitialPlanStartIndex(
@@ -171,6 +186,7 @@ export function PlansModal({
   charactersCount,
   simulationsCount,
   onRequestSignIn,
+  initialPromoCode = '',
 }: PlansModalProps) {
   if (!isOpen) return null;
 
@@ -178,7 +194,7 @@ export function PlansModal({
 
   return (
     <PlansModalContent
-      key={currentTier}
+      key={`${currentTier}_${initialPromoCode}`}
       currentTier={currentTier}
       isSignedIn={isSignedIn}
       plan={plan}
@@ -186,6 +202,7 @@ export function PlansModal({
       simulationsCount={simulationsCount}
       onClose={onClose}
       onRequestSignIn={onRequestSignIn}
+      initialPromoCode={initialPromoCode}
     />
   );
 }
@@ -198,6 +215,44 @@ interface PlansModalContentProps {
   simulationsCount: number;
   onClose: () => void;
   onRequestSignIn: () => void;
+  initialPromoCode: string;
+}
+
+const ACTIVE_PIX_STORAGE_PREFIX = 'thl_active_pix_order_';
+const PIX_ACTION_COOLDOWN_MS = 10_000;
+
+function getNowMs(): number {
+  return Date.now();
+}
+
+function readStoredPixOrder(uid: string | undefined): ActivePixOrderState | null {
+  if (!uid || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${ACTIVE_PIX_STORAGE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ActivePixOrderState;
+    if (!parsed || typeof parsed.orderId !== 'string' || !parsed.orderId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPixOrder(
+  uid: string | undefined,
+  order: ActivePixOrderState | null,
+): void {
+  if (!uid || typeof window === 'undefined') return;
+  try {
+    const key = `${ACTIVE_PIX_STORAGE_PREFIX}${uid}`;
+    if (!order || order.closed) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(order));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 function PlansModalContent({
@@ -208,8 +263,280 @@ function PlansModalContent({
   simulationsCount,
   onClose,
   onRequestSignIn,
+  initialPromoCode,
 }: PlansModalContentProps) {
-  const { dict } = useI18n();
+  const { locale, dict, formatMsg } = useI18n();
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [selectedDuration, setSelectedDuration] = useState<BillingDurationDays>(30);
+  const [pixOrder, setPixOrder] = useState<ActivePixOrderState | null>(() =>
+    readStoredPixOrder(uid),
+  );
+  const [pixLoading, setPixLoading] = useState(false);
+  const [pixCancelling, setPixCancelling] = useState(false);
+  const [pixError, setPixError] = useState<string | null>(null);
+  const [pixNotice, setPixNotice] = useState<string | null>(null);
+  const [pendingSwitchTarget, setPendingSwitchTarget] = useState<{
+    tier: BillingTier;
+    durationDays: BillingDurationDays;
+    priceLabel: string;
+  } | null>(null);
+  const cooldownUntilRef = useRef<number>(0);
+
+  const proOffer = getBillingOffer('pro', selectedDuration);
+  const eliteOffer = getBillingOffer('elite', selectedDuration);
+
+  const updatePixOrder = (next: ActivePixOrderState | null) => {
+    setPixOrder(next);
+    writeStoredPixOrder(uid, next);
+  };
+
+  // Re-verify persisted active order on mount so paid/expired/cancelled orders reflect live MP state.
+  useEffect(() => {
+    const stored = readStoredPixOrder(uid);
+    if (!stored || stored.closed || stored.paid || !user) return;
+    let cancelled = false;
+    void user
+      .getIdToken()
+      .then((token) =>
+        fetch(`/api/payments/${encodeURIComponent(stored.orderId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        }),
+      )
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          status?: string;
+          statusDetail?: string;
+          paid?: boolean;
+          closed?: boolean;
+          cancelable?: boolean;
+          expiresAt?: string | null;
+        };
+        if (cancelled) return;
+        const updated: ActivePixOrderState = {
+          ...stored,
+          status: data.status ?? stored.status,
+          statusDetail: data.statusDetail ?? stored.statusDetail,
+          paid: Boolean(data.paid),
+          closed: Boolean(data.closed),
+          cancelable:
+            typeof data.cancelable === 'boolean' ? data.cancelable : stored.cancelable,
+          expiresAt: data.expiresAt ?? stored.expiresAt,
+        };
+        setPixOrder(updated);
+        writeStoredPixOrder(uid, updated);
+      })
+      .catch(() => {
+        // Keep cached order visible if transient network issue occurs
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, user]);
+
+  const scrollToPixPanel = () => {
+    if (typeof document === 'undefined') return;
+    window.setTimeout(() => {
+      document
+        .getElementById('thl-active-pix-panel')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
+
+  const createNewPixOrder = async (
+    tier: BillingTier,
+    durationDays: BillingDurationDays,
+    existingOrderId?: string,
+  ) => {
+    if (!user?.email) {
+      onClose();
+      onRequestSignIn();
+      return;
+    }
+    setPixLoading(true);
+    setPixError(null);
+    setPixNotice(null);
+    setPendingSwitchTarget(null);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/payments/pix', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          tier,
+          durationDays,
+          existingOrderId: existingOrderId ?? undefined,
+        }),
+      });
+      if (res.status === 503) {
+        setPixError(dict.plans.pixNotConfiguredMsg);
+        return;
+      }
+      if (res.status === 409) {
+        const conflict = (await res.json()) as {
+          error?: string;
+          activeOrder?: ActivePixOrderState;
+        };
+        if (conflict.activeOrder) {
+          updatePixOrder(conflict.activeOrder);
+          setPixNotice(
+            conflict.error === 'existing_order_paid'
+              ? 'Seu Pix anterior já foi confirmado no Mercado Pago.'
+              : 'Você já possui um Pix ativo. Conclua ou cancele o atual antes de gerar outro.',
+          );
+          scrollToPixPanel();
+        }
+        return;
+      }
+      if (!res.ok) {
+        setPixError(dict.plans.pixErrorGeneric);
+        return;
+      }
+      const data = (await res.json()) as ActivePixOrderState & {
+        externalReference?: string;
+      };
+      updatePixOrder(data);
+      scrollToPixPanel();
+      if (user) {
+        void savePixOrderMetadata(user, {
+          orderId: data.orderId,
+          tier: data.tier,
+          durationDays: data.durationDays,
+          amountBrl: data.amountBrl,
+          externalReference: data.externalReference,
+        }).catch(() => {
+          // Best-effort metadata record; never block Pix checkout if rules are pending deploy.
+        });
+      }
+    } catch {
+      setPixError(dict.plans.pixErrorGeneric);
+    } finally {
+      setPixLoading(false);
+    }
+  };
+
+  const handleStartPixCheckout = async (tier: BillingTier) => {
+    if (!user?.email) {
+      onClose();
+      onRequestSignIn();
+      return;
+    }
+
+    if (pixOrder && !pixOrder.paid && !pixOrder.closed) {
+      if (pixOrder.tier === tier && pixOrder.durationDays === selectedDuration) {
+        setPendingSwitchTarget(null);
+        setPixError(null);
+        setPixNotice(
+          'Você já tem um Pix em aberto para este plano. Finalize o pagamento ou cancele o código abaixo para gerar um novo.',
+        );
+        scrollToPixPanel();
+        return;
+      }
+      const targetOffer = getBillingOffer(tier, selectedDuration);
+      setPixNotice(null);
+      setPixError(null);
+      setPendingSwitchTarget({
+        tier,
+        durationDays: selectedDuration,
+        priceLabel: formatBrl(targetOffer.amountBrl),
+      });
+      scrollToPixPanel();
+      return;
+    }
+
+    const now = getNowMs();
+    if (now < cooldownUntilRef.current) {
+      const waitSec = Math.max(1, Math.ceil((cooldownUntilRef.current - now) / 1000));
+      setPixError(`Aguarde ${waitSec}s antes de gerar um novo código Pix.`);
+      scrollToPixPanel();
+      return;
+    }
+
+    await createNewPixOrder(tier, selectedDuration, pixOrder?.orderId);
+  };
+
+  const cancelCurrentOrderOnServer = async (
+    orderToCancel: ActivePixOrderState,
+  ): Promise<'cancelled' | 'already_paid' | 'already_closed' | 'error'> => {
+    setPixCancelling(true);
+    setPixError(null);
+    setPixNotice(null);
+    try {
+      if (!user) {
+        onClose();
+        onRequestSignIn();
+        return 'error';
+      }
+      const idToken = await user.getIdToken();
+      const res = await fetch(
+        `/api/payments/${encodeURIComponent(orderToCancel.orderId)}/cancel`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+          cache: 'no-store',
+        },
+      );
+      if (!res.ok) {
+        setPixError(
+          'Não foi possível cancelar o Pix atual no Mercado Pago. Verifique o status antes de tentar novamente.',
+        );
+        return 'error';
+      }
+      const data = (await res.json()) as {
+        outcome?: 'cancelled' | 'already_paid' | 'already_closed';
+        status?: string;
+        statusDetail?: string;
+        paid?: boolean;
+        closed?: boolean;
+        cancelable?: boolean;
+      };
+      if (data.outcome === 'already_paid' || data.paid) {
+        updatePixOrder({
+          ...orderToCancel,
+          status: data.status ?? orderToCancel.status,
+          statusDetail: data.statusDetail ?? orderToCancel.statusDetail,
+          paid: true,
+          closed: false,
+          cancelable: false,
+        });
+        setPendingSwitchTarget(null);
+        setPixNotice('Não cancelamos porque o pagamento já foi confirmado no Mercado Pago.');
+        return 'already_paid';
+      }
+      updatePixOrder(null);
+      cooldownUntilRef.current = getNowMs() + PIX_ACTION_COOLDOWN_MS;
+      return data.outcome === 'already_closed' ? 'already_closed' : 'cancelled';
+    } catch {
+      setPixError('Erro de conexão ao tentar cancelar o Pix. Tente novamente.');
+      return 'error';
+    } finally {
+      setPixCancelling(false);
+    }
+  };
+
+  const handleCancelActiveOnly = async () => {
+    if (!pixOrder || pixOrder.paid || pixOrder.closed) return;
+    const outcome = await cancelCurrentOrderOnServer(pixOrder);
+    if (outcome === 'cancelled' || outcome === 'already_closed') {
+      setPendingSwitchTarget(null);
+      setPixNotice('Pix anterior cancelado no Mercado Pago. Você já pode gerar um novo.');
+    }
+  };
+
+  const handleConfirmCancelAndSwitch = async () => {
+    if (!pixOrder || !pendingSwitchTarget) return;
+    const target = pendingSwitchTarget;
+    const outcome = await cancelCurrentOrderOnServer(pixOrder);
+    if (outcome === 'cancelled' || outcome === 'already_closed') {
+      setPendingSwitchTarget(null);
+      await createNewPixOrder(target.tier, target.durationDays);
+    }
+  };
 
   const currentBadgeLabel =
     currentTier === 'visitor'
@@ -246,7 +573,14 @@ function PlansModalContent({
     {
       id: 'pro' as const,
       title: dict.plans.tierProTitle,
-      price: dict.plans.tierProPrice,
+      price: formatBrl(proOffer.amountBrl),
+      priceSub:
+        selectedDuration > 30
+          ? formatMsg(dict.plans.perMonthEquivalent, {
+              price: formatBrl(proOffer.monthlyEquivalentBrl),
+            })
+          : null,
+      offer: proOffer,
       desc: dict.plans.tierProDesc,
       storage: dict.plans.valCloudLocal,
       chars: dict.plans.valFiveChars,
@@ -257,7 +591,14 @@ function PlansModalContent({
     {
       id: 'elite' as const,
       title: dict.plans.tierEliteTitle,
-      price: dict.plans.tierElitePrice,
+      price: formatBrl(eliteOffer.amountBrl),
+      priceSub:
+        selectedDuration > 30
+          ? formatMsg(dict.plans.perMonthEquivalent, {
+              price: formatBrl(eliteOffer.monthlyEquivalentBrl),
+            })
+          : null,
+      offer: eliteOffer,
       desc: dict.plans.tierEliteDesc,
       storage: dict.plans.valCloudLocal,
       chars: dict.plans.valFifteenChars,
@@ -334,6 +675,20 @@ function PlansModalContent({
             <span className="font-display text-base md:text-lg font-bold text-[var(--thl-accent)]">
               {currentBadgeLabel}
             </span>
+            {isSignedIn && plan.expiresAtMs && !plan.expired && (
+              <span className="text-[11px] font-mono text-[var(--thl-text-muted)]">
+                {formatMsg(dict.plans.expiresAtLabel, {
+                  date: formatExpirationDate(plan.expiresAtMs, locale),
+                })}
+              </span>
+            )}
+            {isSignedIn && plan.expiresAtMs && plan.expired && (
+              <span className="text-[11px] text-amber-300">
+                {formatMsg(dict.plans.expiredNotice, {
+                  date: formatExpirationDate(plan.expiresAtMs, locale),
+                })}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-col justify-center gap-2 sm:px-5">
@@ -415,9 +770,50 @@ function PlansModalContent({
               })}
             </div>
 
-            <span className="font-mono text-xs tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
-              Mostrando {startIndex + 1}–{startIndex + visibleTiers.length} de {tiers.length}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex items-center rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-0.5"
+                role="group"
+                aria-label="Período pré-pago"
+              >
+                {BILLING_DURATIONS.map((days) => {
+                  const active = selectedDuration === days;
+                  const label =
+                    days === 30
+                      ? dict.plans.period30Label
+                      : days === 90
+                        ? dict.plans.period90Label
+                        : dict.plans.period365Label;
+                  const savings = getBillingOffer('pro', days).savingsPct;
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => setSelectedDuration(days)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                        active
+                          ? 'bg-[var(--thl-accent)] text-[var(--thl-on-accent)]'
+                          : 'text-[var(--thl-text-muted)] hover:text-[var(--thl-text)]'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      {savings > 0 && (
+                        <span
+                          className={`font-mono text-[10px] ${
+                            active ? 'opacity-90' : 'text-[var(--thl-accent)]'
+                          }`}
+                        >
+                          {formatMsg(dict.plans.savingsBadge, { pct: savings })}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-mono text-xs tabular-nums text-[var(--thl-text-muted)] whitespace-nowrap">
+                {startIndex + 1}–{startIndex + visibleTiers.length}/{tiers.length}
+              </span>
+            </div>
           </div>
 
           {/* Flanking Arrows + 2 Spacious Plan Cards */}
@@ -457,9 +853,16 @@ function PlansModalContent({
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-xs font-semibold text-[var(--thl-accent)] whitespace-nowrap shrink-0">
-                            {t.price}
-                          </span>
+                          <div className="text-right shrink-0">
+                            <span className="font-mono text-xs font-semibold text-[var(--thl-accent)] whitespace-nowrap block">
+                              {t.price}
+                            </span>
+                            {'priceSub' in t && t.priceSub && (
+                              <span className="font-mono text-[10px] text-[var(--thl-text-muted)] whitespace-nowrap block">
+                                {t.priceSub}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
                           {t.desc}
@@ -513,7 +916,7 @@ function PlansModalContent({
                       </dl>
                     </div>
 
-                    {isCurrent ? (
+                    {isCurrent && (t.id !== 'pro' && t.id !== 'elite') ? (
                       <div className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold flex items-center justify-center gap-1.5">
                         <Check className="w-4 h-4" aria-hidden="true" />
                         <span>{dict.plans.ctaCurrentPlan}</span>
@@ -529,16 +932,36 @@ function PlansModalContent({
                       >
                         {dict.plans.ctaSignInFree}
                       </button>
+                    ) : t.id === 'pro' || t.id === 'elite' ? (
+                      isSignedIn ? (
+                        <button
+                          type="button"
+                          disabled={pixLoading || pixCancelling}
+                          onClick={() => void handleStartPixCheckout(t.id)}
+                          className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                        >
+                          <QrCode className="w-4 h-4" aria-hidden="true" />
+                          <span>
+                            {pixOrder && !pixOrder.paid && !pixOrder.closed && pixOrder.tier === t.id && pixOrder.durationDays === selectedDuration
+                              ? 'Ver Pix ativo'
+                              : formatMsg(dict.plans.ctaPayWithPix, { price: t.price })}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onRequestSignIn();
+                          }}
+                          className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-accent)]/60 hover:bg-[var(--thl-accent)] hover:text-[var(--thl-on-accent)] text-sm font-semibold text-[var(--thl-accent)] transition-colors cursor-pointer"
+                        >
+                          {dict.plans.ctaSignInToBuy}
+                        </button>
+                      )
                     ) : (
                       <div className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-sm font-medium text-[var(--thl-text-muted)] flex items-center justify-center gap-1.5">
-                        {t.id === 'pro' || t.id === 'elite' ? (
-                          <>
-                            <Lock className="w-4 h-4" aria-hidden="true" />
-                            <span>{dict.plans.ctaBillingSoon}</span>
-                          </>
-                        ) : (
-                          <span>{t.price}</span>
-                        )}
+                        <span>{t.price}</span>
                       </div>
                     )}
                   </article>
@@ -557,6 +980,43 @@ function PlansModalContent({
             </button>
           </div>
         </div>
+
+        {/* 3b. Active Pix Checkout Panel */}
+        <PixCheckoutPanel
+          order={pixOrder}
+          loading={pixLoading}
+          cancelling={pixCancelling}
+          errorMsg={pixError}
+          noticeMsg={pixNotice}
+          pendingSwitchTarget={pendingSwitchTarget}
+          onDismissSwitch={() => setPendingSwitchTarget(null)}
+          onConfirmCancelAndSwitch={() => void handleConfirmCancelAndSwitch()}
+          onCancelActive={() => void handleCancelActiveOnly()}
+          onClose={() => {
+            setPendingSwitchTarget(null);
+            setPixError(null);
+            setPixNotice(null);
+            if (!pixOrder || pixOrder.paid || pixOrder.closed) {
+              updatePixOrder(null);
+            }
+          }}
+          onStatusChange={(next) => {
+            if (!pixOrder) return;
+            const merged = { ...pixOrder, ...next };
+            updatePixOrder(merged);
+            if (merged.paid) {
+              setPendingSwitchTarget(null);
+              setPixNotice(null);
+            }
+          }}
+        />
+
+        {/* 3c. Discord Promo Code Redemption */}
+        <PromoCodeRedeemCard
+          initialCode={initialPromoCode}
+          onRequestSignIn={onRequestSignIn}
+          onCloseModal={onClose}
+        />
 
         {/* 4. Footer Info Banner */}
         <div className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-border)] px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--thl-text-muted)]">
