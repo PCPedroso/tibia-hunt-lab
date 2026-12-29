@@ -109,7 +109,7 @@ describe('AccountModals', () => {
       );
 
       expect(screen.getAllByText('0 / 0')).toHaveLength(2);
-      expect(screen.getByText('Mostrando 1–2 de 4')).toBeInTheDocument();
+      expect(screen.getByText('1–2/4')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Planos anteriores' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Próximos planos' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Entrar com Google (Grátis)' }));
@@ -117,7 +117,7 @@ describe('AccountModals', () => {
       expect(onRequestSignIn).toHaveBeenCalledTimes(1);
     });
 
-    it('shows active Pro quotas focused on Pro and Elite, and navigates via arrows and tier tabs', async () => {
+    it('shows active Pro quotas focused on Pro and Elite, Pix CTAs, duration selector, and navigates via arrows and tier tabs', async () => {
       const user = userEvent.setup();
       const proPlan = PLAN_LIMITS.pro;
       renderWithI18n(
@@ -134,22 +134,49 @@ describe('AccountModals', () => {
 
       expect(screen.getByText(`3 / ${proPlan.maxCharacters}`)).toBeInTheDocument();
       expect(screen.getByText(`18 / ${proPlan.maxSimsPerTool * 4}`)).toBeInTheDocument();
-      expect(screen.getByText('Mostrando 3–4 de 4')).toBeInTheDocument();
-      expect(screen.getByText('Plano Atual')).toBeInTheDocument();
-      expect(screen.getByText('Checkout em breve')).toBeInTheDocument();
+      expect(screen.getByText('3–4/4')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /Entrar para assinar com Pix|Pagar com Pix/i })).toHaveLength(2);
       expect(screen.getByRole('button', { name: 'Próximos planos' })).toBeDisabled();
+
+      // Switch prepaid period to 90 days and verify updated pricing
+      await user.click(screen.getByRole('button', { name: /90 dias/i }));
+      expect(screen.getAllByText(/36,90/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/74,90/).length).toBeGreaterThanOrEqual(1);
 
       // Slide back one step to Gratuito + Pro
       await user.click(screen.getByRole('button', { name: 'Planos anteriores' }));
-      expect(screen.getByText('Mostrando 2–3 de 4')).toBeInTheDocument();
+      expect(screen.getByText('2–3/4')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Gratuito' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Pro' })).toBeInTheDocument();
 
       // Jump directly to Visitante + Gratuito via tab indicator
       await user.click(screen.getByRole('tab', { name: 'Visitante' }));
-      expect(screen.getByText('Mostrando 1–2 de 4')).toBeInTheDocument();
+      expect(screen.getByText('1–2/4')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Visitante' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Planos anteriores' })).toBeDisabled();
+    });
+
+    it('renders expiration notice when a previously active paid plan has expired', () => {
+      const expiredMs = Date.UTC(2026, 10, 15, 12, 0, 0);
+      renderWithI18n(
+        <PlansModal
+          isOpen={true}
+          onClose={vi.fn()}
+          isSignedIn={true}
+          plan={{
+            ...PLAN_LIMITS.free,
+            expiresAtMs: expiredMs,
+            expired: true,
+            source: 'mercadopago_pix',
+          }}
+          charactersCount={3}
+          simulationsCount={5}
+          onRequestSignIn={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByText(/expirou em/i)).toBeInTheDocument();
+      expect(screen.getByText(/Seus dados extras continuam salvos/i)).toBeInTheDocument();
     });
   });
 

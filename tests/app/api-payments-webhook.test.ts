@@ -197,4 +197,77 @@ describe('POST /api/payments/mercadopago/webhook', () => {
     const res = await POST(makeRequest());
     expect(res.status).toBe(500);
   });
+
+  it('returns 503 when MP credentials or webhook secret are not configured', async () => {
+    mocks.isMercadoPagoWebhookConfigured.mockReturnValue(false);
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(503);
+    expect(mocks.fetchMercadoPagoOrder).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when data.id is missing or contains invalid characters', async () => {
+    const req = new NextRequest(
+      'http://localhost:3000/api/payments/mercadopago/webhook?data.id=../evil',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      },
+    );
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+  });
+
+  it('ignores paid orders with an unrecognized external_reference format', async () => {
+    mocks.fetchMercadoPagoOrder.mockResolvedValue(
+      makeOrder({
+        externalReference: 'unrelated_order_ref',
+        inferredTier: null,
+        inferredDurationDays: null,
+        inferredUserId: null,
+      }),
+    );
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.activated).toBe(false);
+    expect(body.reason).toBe('unrecognized_plan_reference');
+    expect(mocks.activatePixOrderWithBot).not.toHaveBeenCalled();
+  });
+
+  it('falls back to legacy pix_orders owner lookup when external_reference omits UID', async () => {
+    mocks.fetchMercadoPagoOrder.mockResolvedValue(
+      makeOrder({
+        externalReference: 'thl_pro_30d_legacy1234',
+        inferredUserId: null,
+        payerEmail: null,
+      }),
+    );
+    mocks.lookupLegacyPixOrderOwner.mockResolvedValue({
+      ownerId: 'LEGACY_USER_UID_001',
+      payerEmail: 'legacy@example.com',
+    });
+
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    expect(mocks.lookupLegacyPixOrderOwner).toHaveBeenCalledWith('ORD_TEST_123456');
+    expect(mocks.activatePixOrderWithBot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'LEGACY_USER_UID_001',
+        payerEmail: 'legacy@example.com',
+      }),
+    );
+  });
+
+  it('returns 200 without retry when robot throws a non-retryable error', async () => {
+    const { RobotActivationError } = await import('@/lib/server/firebase-robot');
+    mocks.activatePixOrderWithBot.mockRejectedValue(
+      new RobotActivationError('missing_target_user', 'No target UID', false),
+    );
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.activated).toBe(false);
+    expect(body.reason).toBe('missing_target_user');
+  });
 });
