@@ -46,7 +46,7 @@
     },
     "UserSubscriptionPlan": {
       "title": "UserSubscriptionPlan",
-      "description": "Subscription tier document controlled by admins (with self-only lock for root admins) or synced from admin-issued email grants.",
+      "description": "Subscription tier document controlled by admins (with self-only lock for root admins), synced from admin-issued email grants, or activated atomically via a verified promo_codes redemption.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -66,6 +66,23 @@
         "maxSimsPerTool": {
           "type": "integer",
           "enum": [0, 1, 25, 100]
+        },
+        "expiresAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "durationDays": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "source": {
+          "type": "string",
+          "enum": ["admin", "promo_code", "mercadopago_pix"]
+        },
+        "promoCode": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Z0-9_\\-]{4,32}$"
         },
         "updatedAt": {
           "type": "string",
@@ -129,6 +146,10 @@
           "minLength": 0,
           "maxLength": 160
         },
+        "expiresAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
         "updatedBy": {
           "type": "string",
           "format": "email",
@@ -148,7 +169,7 @@
     },
     "AdminAuditLog": {
       "title": "AdminAuditLog",
-      "description": "Append-only audit trail recording administrative actions (admin list updates and subscription tier changes).",
+      "description": "Append-only audit trail recording administrative actions (admin list updates, subscription tier changes, and promo code management).",
       "type": "object",
       "properties": {
         "actorEmail": {
@@ -159,7 +180,15 @@
         },
         "action": {
           "type": "string",
-          "enum": ["add_admin", "remove_admin", "set_plan", "revoke_plan_grant"]
+          "enum": [
+            "add_admin",
+            "remove_admin",
+            "set_plan",
+            "revoke_plan_grant",
+            "create_promo_code",
+            "update_promo_code",
+            "delete_promo_code"
+          ]
         },
         "targetEmail": {
           "type": "string",
@@ -438,6 +467,78 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Admin-managed promotional code (e.g., Discord campaign) allowing atomic single-use-per-account plan activation with expiration and redemption cap.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9_\\-]{4,32}$" },
+        "tier": { "type": "string", "enum": ["pro", "elite"] },
+        "durationDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "maxRedemptions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "redeemedCount": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "active": { "type": "boolean" },
+        "validUntil": { "type": "string", "format": "date-time" },
+        "note": { "type": "string", "maxLength": 160 },
+        "createdBy": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "tier",
+        "durationDays",
+        "maxRedemptions",
+        "redeemedCount",
+        "active",
+        "validUntil",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromoRedemption": {
+      "title": "PromoRedemption",
+      "description": "Immutable redemption receipt keyed by {uid}_{code} ensuring one claim per user per promo code.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "code": { "type": "string", "pattern": "^[A-Z0-9_\\-]{4,32}$" },
+        "tier": { "type": "string", "enum": ["pro", "elite"] },
+        "durationDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "tier", "durationDays", "expiresAt", "createdAt"]
+    },
+    "PixOrderRecord": {
+      "title": "PixOrderRecord",
+      "description": "Metadata linking a Mercado Pago Pix order ID to the verified user who generated it, plus admin activation tracking. Never trusted to grant plans on its own.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{4,80}$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "payerEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "tier": { "type": "string", "enum": ["pro", "elite"] },
+        "durationDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "amountBrl": { "type": "number", "minimum": 0 },
+        "externalReference": { "type": "string", "maxLength": 80 },
+        "activatedAt": { "type": ["string", "null"], "format": "date-time" },
+        "activatedBy": { "type": ["string", "null"], "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "ownerId",
+        "payerEmail",
+        "tier",
+        "durationDays",
+        "amountBrl",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -447,7 +548,7 @@
     },
     "/users/{userId}/subscription/{planId}": {
       "schema": { "$ref": "#/entities/UserSubscriptionPlan" },
-      "description": "Subscription tier document ('plan'). Writable by admins (self-only for root admins) or synced by owner against matching plan_grants."
+      "description": "Subscription tier document ('plan'). Writable by admins (self-only for root admins), synced by owner against matching plan_grants, or activated atomically via promo_codes."
     },
     "/users/{userId}/workspace/{workspaceId}": {
       "schema": { "$ref": "#/entities/UserWorkspaceState" },
@@ -455,11 +556,11 @@
     },
     "/users/{userId}/characters/{slotId}": {
       "schema": { "$ref": "#/entities/CharacterProfile" },
-      "description": "Indexed character slots (slot_1..slot_15) enforced against subscription tier."
+      "description": "Indexed character slots (slot_1..slot_15) enforced against subscription tier and expiresAt."
     },
     "/users/{userId}/simulations/{simId}": {
       "schema": { "$ref": "#/entities/SavedSimulation" },
-      "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N, reports_1..N) enforced against subscription tier."
+      "description": "Indexed named simulations (supplies_1..N, combat_1..N, hunt_1..N, reports_1..N) enforced against subscription tier and expiresAt."
     },
     "/users/{userId}/chart_previews/{previewId}": {
       "schema": { "$ref": "#/entities/ChartPreviewUsage" },
@@ -471,7 +572,7 @@
     },
     "/plan_grants/{emailId}": {
       "schema": { "$ref": "#/entities/PlanGrantRecord" },
-      "description": "Email-based subscription level overrides managed by admins (self-only for root admins)."
+      "description": "Email-based subscription level overrides managed by admins (self-only for root admins), with optional expiresAt."
     },
     "/admin_audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AdminAuditLog" },
@@ -480,6 +581,18 @@
     "/rubinot_hunts/{huntSlug}": {
       "schema": { "$ref": "#/entities/RubinotHunt" },
       "description": "Publicly readable catalog of verified RubinOT Hunt Finder reference hunts; any verified signed-in user can publish new entries."
+    },
+    "/promo_codes/{code}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Admin-managed promo codes. Verified users can get a specific code and atomically increment redeemedCount during batch redemption; list is admin-only."
+    },
+    "/promo_redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/PromoRedemption" },
+      "description": "Immutable redemption receipts ({uid}_{code}) created atomically with promo_codes and subscription/plan updates."
+    },
+    "/pix_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PixOrderRecord" },
+      "description": "Metadata linking Mercado Pago order IDs to verified user emails and admin activation status. Readable in bulk only by admins; never grants plans directly."
     }
   }
 }
