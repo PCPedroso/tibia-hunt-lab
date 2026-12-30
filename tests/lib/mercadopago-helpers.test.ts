@@ -4,6 +4,7 @@ import {
   createMercadoPagoPixOrder,
   getMercadoPagoBaseUrl,
   listMercadoPagoOrders,
+  normalizeMercadoPagoOrder,
 } from '@/lib/server/mercadopago';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -197,5 +198,34 @@ describe('Mercado Pago server client hardening', () => {
         Date.parse(listUrl.searchParams.get('begin_date')!)) /
       (60 * 60 * 1000);
     expect(diffHours).toBeLessThan(720);
+  });
+
+  it('always normalizes refunded and charged_back orders as closed and unpaid', () => {
+    const refunded = normalizeMercadoPagoOrder({
+      id: 'ORD_REF_01',
+      status: 'refunded',
+      total_amount: '14.90',
+      currency: 'BRL',
+      transactions: {
+        payments: [{ status: 'processed', status_detail: 'accredited' }],
+      },
+    });
+    expect(refunded.status).toBe('refunded');
+    expect(refunded.closed).toBe(true);
+    expect(refunded.paid).toBe(false);
+    expect(refunded.cancelable).toBe(false);
+
+    const chargedBack = normalizeMercadoPagoOrder({
+      id: 'ORD_CB_01',
+      status: 'processed',
+      total_amount: '14.90',
+      currency: 'BRL',
+      transactions: {
+        payments: [{ status: 'charged_back', status_detail: 'charged_back' }],
+      },
+    });
+    expect(chargedBack.status).toBe('charged_back');
+    expect(chargedBack.closed).toBe(true);
+    expect(chargedBack.paid).toBe(false);
   });
 });

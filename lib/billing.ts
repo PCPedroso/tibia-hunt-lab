@@ -135,3 +135,103 @@ export function formatExpirationDate(
     year: 'numeric',
   }).format(new Date(expiresAtMs));
 }
+
+/** Legal right-of-withdrawal window in Brazil (CDC Art. 49) for self-service refunds. */
+export const REFUND_SELF_SERVICE_DAYS = 7;
+
+/** Maximum technical refund window supported by Mercado Pago Orders API. */
+export const REFUND_MP_MAX_DAYS = 180;
+
+export function computeRefundDeadlineMs(
+  paidOrActivatedAtMs: number | null | undefined,
+  windowDays: number = REFUND_SELF_SERVICE_DAYS,
+): number | null {
+  if (typeof paidOrActivatedAtMs !== 'number' || !Number.isFinite(paidOrActivatedAtMs) || paidOrActivatedAtMs <= 0) {
+    return null;
+  }
+  return paidOrActivatedAtMs + windowDays * DAY_MS;
+}
+
+export function isWithinRefundWindow(
+  paidOrActivatedAtMs: number | null | undefined,
+  windowDays: number = REFUND_SELF_SERVICE_DAYS,
+  nowMs: number = Date.now(),
+): boolean {
+  const deadline = computeRefundDeadlineMs(paidOrActivatedAtMs, windowDays);
+  if (deadline === null) return false;
+  return nowMs <= deadline;
+}
+
+export interface RefundPlanAdjustmentInput {
+  currentTier: PlanTier;
+  currentExpiresAtMs: number | null | undefined;
+  refundedTier: BillingTier;
+  refundedDurationDays: number;
+  nowMs?: number;
+}
+
+export interface RefundPlanAdjustmentResult {
+  shouldUpdatePlan: boolean;
+  nextTier: PlanTier;
+  nextExpiresAtMs: number | null;
+  remainingDaysAfter: number;
+}
+
+/**
+ * Computes the new subscription state after refunding a single Pix order by
+ * subtracting only the refunded order's duration days from the active expiry.
+ */
+export function computeRefundPlanAdjustment(
+  input: RefundPlanAdjustmentInput,
+): RefundPlanAdjustmentResult {
+  const nowMs = input.nowMs ?? Date.now();
+  const safeDays = Math.max(1, Math.min(3650, Math.floor(input.refundedDurationDays)));
+  const expiresAtMs =
+    typeof input.currentExpiresAtMs === 'number' && Number.isFinite(input.currentExpiresAtMs)
+      ? input.currentExpiresAtMs
+      : null;
+
+  if (
+    input.currentTier === 'visitor' ||
+    input.currentTier === 'free' ||
+    expiresAtMs === null ||
+    expiresAtMs <= nowMs
+  ) {
+    return {
+      shouldUpdatePlan: false,
+      nextTier: 'free',
+      nextExpiresAtMs: null,
+      remainingDaysAfter: 0,
+    };
+  }
+
+  // If the user already upgraded from Pro to Elite (which starts fresh on upgrade),
+  // refunding an older Pro order must not downgrade their active Elite plan.
+  if (input.currentTier === 'elite' && input.refundedTier === 'pro') {
+    return {
+      shouldUpdatePlan: false,
+      nextTier: 'elite',
+      nextExpiresAtMs: expiresAtMs,
+      remainingDaysAfter: Math.max(0, Math.ceil((expiresAtMs - nowMs) / DAY_MS)),
+    };
+  }
+
+  const subtractedMs = expiresAtMs - safeDays * DAY_MS;
+  // Require at least 1 minute remaining; otherwise downgrade cleanly to free.
+  if (subtractedMs > nowMs + 60_000) {
+    return {
+      shouldUpdatePlan: true,
+      nextTier: input.currentTier,
+      nextExpiresAtMs: subtractedMs,
+      remainingDaysAfter: Math.max(1, Math.ceil((subtractedMs - nowMs) / DAY_MS)),
+    };
+  }
+
+  return {
+    shouldUpdatePlan: true,
+    nextTier: 'free',
+    nextExpiresAtMs: null,
+    remainingDaysAfter: 0,
+  };
+}
+

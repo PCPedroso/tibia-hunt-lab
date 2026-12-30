@@ -227,7 +227,8 @@ service cloud.firestore {
         data.actorEmail == authEmail() &&
         data.action in [
           'add_admin', 'remove_admin', 'set_plan', 'revoke_plan_grant',
-          'create_promo_code', 'update_promo_code', 'delete_promo_code'
+          'create_promo_code', 'update_promo_code', 'delete_promo_code',
+          'refund_pix_order'
         ] &&
         data.targetEmail is string &&
         data.targetEmail.size() >= 3 && data.targetEmail.size() <= 254 &&
@@ -281,6 +282,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'orderId', 'ownerId', 'payerEmail', 'tier', 'durationDays',
           'amountBrl', 'externalReference', 'activatedAt', 'activatedBy',
+          'refundedAt', 'refundedBy', 'refundId', 'refundStatus', 'refundReason',
           'createdAt', 'updatedAt'
         ]) &&
         isValidPixOrderId(orderId) &&
@@ -293,6 +295,11 @@ service cloud.firestore {
         (!('externalReference' in data) || (data.externalReference is string && data.externalReference.size() <= 80)) &&
         (!('activatedAt' in data) || data.activatedAt == null || data.activatedAt is timestamp) &&
         (!('activatedBy' in data) || data.activatedBy == null || (data.activatedBy is string && data.activatedBy.size() >= 3 && data.activatedBy.size() <= 254)) &&
+        (!('refundedAt' in data) || data.refundedAt == null || data.refundedAt is timestamp) &&
+        (!('refundedBy' in data) || data.refundedBy == null || (data.refundedBy is string && data.refundedBy.size() >= 3 && data.refundedBy.size() <= 254)) &&
+        (!('refundId' in data) || data.refundId == null || (data.refundId is string && data.refundId.size() >= 1 && data.refundId.size() <= 80)) &&
+        (!('refundStatus' in data) || data.refundStatus == null || data.refundStatus in ['refunded', 'processing', 'charged_back', 'failed']) &&
+        (!('refundReason' in data) || data.refundReason == null || (data.refundReason is string && data.refundReason.size() <= 200)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -613,11 +620,16 @@ service cloud.firestore {
               (isAdmin() && !isOwner(userId) && targetUserExistsAndNonRoot(userId))
             )) ||
             (isPaymentBot() &&
-              incoming().tier in ['pro', 'elite'] &&
-              incoming().source == 'mercadopago_pix' &&
-              ('expiresAt' in incoming()) &&
-              incoming().expiresAt is timestamp &&
-              incoming().expiresAt > request.time
+              incoming().source == 'mercadopago_pix' && (
+                (incoming().tier in ['pro', 'elite'] &&
+                  ('expiresAt' in incoming()) &&
+                  incoming().expiresAt is timestamp &&
+                  incoming().expiresAt > request.time
+                ) ||
+                (incoming().tier == 'free' &&
+                  (!('expiresAt' in incoming()) || incoming().expiresAt == null)
+                )
+              )
             )
           );
         allow delete: if false;
@@ -857,11 +869,16 @@ service cloud.firestore {
           ) ||
           (isPaymentBot() &&
             !isRootAdminEmail(emailId) &&
-            incoming().tier in ['pro', 'elite'] &&
-            ('expiresAt' in incoming()) &&
-            incoming().expiresAt is timestamp &&
-            incoming().expiresAt > request.time &&
-            incoming().updatedBy == 'bot:mercadopago_pix'
+            incoming().updatedBy == 'bot:mercadopago_pix' && (
+              (incoming().tier in ['pro', 'elite'] &&
+                ('expiresAt' in incoming()) &&
+                incoming().expiresAt is timestamp &&
+                incoming().expiresAt > request.time
+              ) ||
+              (incoming().tier == 'free' &&
+                (!('expiresAt' in incoming()) || incoming().expiresAt == null)
+              )
+            )
           )
         );
 
@@ -987,7 +1004,9 @@ service cloud.firestore {
         )) ||
         isPaymentBot()
       );
-      allow list: if isAdmin();
+      allow list: if isAdmin() ||
+        isPaymentBot() ||
+        (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
 
       allow create: if isValidPixOrderDoc(incoming(), orderId) &&
         incoming().createdAt == request.time &&
@@ -996,11 +1015,15 @@ service cloud.firestore {
             incoming().ownerId == request.auth.uid &&
             incoming().payerEmail == authEmail() &&
             (!('activatedAt' in incoming()) || incoming().activatedAt == null) &&
-            (!('activatedBy' in incoming()) || incoming().activatedBy == null)
+            (!('activatedBy' in incoming()) || incoming().activatedBy == null) &&
+            (!('refundedAt' in incoming()) || incoming().refundedAt == null) &&
+            (!('refundedBy' in incoming()) || incoming().refundedBy == null)
           ) ||
           (isPaymentBot() &&
-            incoming().activatedAt == request.time &&
-            incoming().activatedBy == 'bot:mercadopago_pix'
+            incoming().activatedBy == 'bot:mercadopago_pix' && (
+              incoming().activatedAt == request.time ||
+              incoming().refundedAt == request.time
+            )
           )
         );
 
@@ -1019,6 +1042,13 @@ service cloud.firestore {
             incoming().activatedAt == request.time &&
             incoming().activatedBy == 'bot:mercadopago_pix' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['activatedAt', 'activatedBy', 'updatedAt'])
+          ) ||
+          (isPaymentBot() &&
+            (!('refundedAt' in existing()) || existing().refundedAt == null) &&
+            incoming().refundedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'refundedAt', 'refundedBy', 'refundId', 'refundStatus', 'refundReason', 'updatedAt'
+            ])
           )
         );
 

@@ -339,6 +339,7 @@ export function AdminPanel({
     if (action === 'create_promo_code') return 'Criar promo';
     if (action === 'update_promo_code') return 'Atualizar promo';
     if (action === 'delete_promo_code') return 'Excluir promo';
+    if (action === 'refund_pix_order') return 'Reembolso Pix';
     return dict.admin.actionSetPlan;
   };
 

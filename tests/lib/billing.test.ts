@@ -2,13 +2,18 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   DAY_MS,
+  REFUND_MP_MAX_DAYS,
+  REFUND_SELF_SERVICE_DAYS,
   computeNextExpirationMs,
+  computeRefundDeadlineMs,
+  computeRefundPlanAdjustment,
   computeSavingsPct,
   getBillingOffer,
   isBillingDuration,
   isBillingTier,
   isPlanExpired,
   isValidPromoCodeFormat,
+  isWithinRefundWindow,
   normalizePromoCode,
   resolveEffectivePlan,
 } from '@/lib/billing';
@@ -70,6 +75,68 @@ describe('billing catalog & expiration model', () => {
     expect(isValidPromoCodeFormat('DISCORDPRO')).toBe(true);
     expect(isValidPromoCodeFormat('ab')).toBe(false);
     expect(isValidPromoCodeFormat('BAD CODE!')).toBe(false);
+  });
+
+  it('enforces 7-day self-service and 180-day admin refund windows accurately', () => {
+    const now = 1_700_000_000_000;
+    expect(REFUND_SELF_SERVICE_DAYS).toBe(7);
+    expect(REFUND_MP_MAX_DAYS).toBe(180);
+
+    const paid6DaysAgo = now - 6 * DAY_MS;
+    const paid10DaysAgo = now - 10 * DAY_MS;
+    const paid190DaysAgo = now - 190 * DAY_MS;
+
+    expect(computeRefundDeadlineMs(paid6DaysAgo, REFUND_SELF_SERVICE_DAYS)).toBe(
+      paid6DaysAgo + 7 * DAY_MS,
+    );
+    expect(computeRefundDeadlineMs(null, 7)).toBeNull();
+    expect(isWithinRefundWindow(paid6DaysAgo, REFUND_SELF_SERVICE_DAYS, now)).toBe(true);
+    expect(isWithinRefundWindow(paid10DaysAgo, REFUND_SELF_SERVICE_DAYS, now)).toBe(false);
+    expect(isWithinRefundWindow(paid10DaysAgo, REFUND_MP_MAX_DAYS, now)).toBe(true);
+    expect(isWithinRefundWindow(paid190DaysAgo, REFUND_MP_MAX_DAYS, now)).toBe(false);
+    expect(isWithinRefundWindow(null, REFUND_MP_MAX_DAYS, now)).toBe(false);
+  });
+
+  it('subtracts only refunded order days, downgrades at zero, and preserves elite on older pro refund', () => {
+    const now = 1_700_000_000_000;
+
+    // Stacked 60 days Pro, refunding 30 days -> 30 days Pro left
+    const stacked = computeRefundPlanAdjustment({
+      currentTier: 'pro',
+      currentExpiresAtMs: now + 60 * DAY_MS,
+      refundedTier: 'pro',
+      refundedDurationDays: 30,
+      nowMs: now,
+    });
+    expect(stacked.shouldUpdatePlan).toBe(true);
+    expect(stacked.nextTier).toBe('pro');
+    expect(stacked.nextExpiresAtMs).toBe(now + 30 * DAY_MS);
+    expect(stacked.remainingDaysAfter).toBe(30);
+
+    // 25 days left, refunding 30 days -> downgrades to free
+    const downgraded = computeRefundPlanAdjustment({
+      currentTier: 'pro',
+      currentExpiresAtMs: now + 25 * DAY_MS,
+      refundedTier: 'pro',
+      refundedDurationDays: 30,
+      nowMs: now,
+    });
+    expect(downgraded.shouldUpdatePlan).toBe(true);
+    expect(downgraded.nextTier).toBe('free');
+    expect(downgraded.nextExpiresAtMs).toBeNull();
+    expect(downgraded.remainingDaysAfter).toBe(0);
+
+    // User upgraded to elite, refunding an older pro order leaves elite untouched
+    const upgraded = computeRefundPlanAdjustment({
+      currentTier: 'elite',
+      currentExpiresAtMs: now + 30 * DAY_MS,
+      refundedTier: 'pro',
+      refundedDurationDays: 30,
+      nowMs: now,
+    });
+    expect(upgraded.shouldUpdatePlan).toBe(false);
+    expect(upgraded.nextTier).toBe('elite');
+    expect(upgraded.nextExpiresAtMs).toBe(now + 30 * DAY_MS);
   });
 });
 

@@ -27,6 +27,11 @@ export interface PixOrderMetadataRecord {
   externalReference: string;
   activatedAtMs: number | null;
   activatedBy: string | null;
+  refundedAtMs: number | null;
+  refundedBy: string | null;
+  refundId: string | null;
+  refundStatus: 'refunded' | 'processing' | 'charged_back' | 'failed' | null;
+  refundReason: string | null;
   createdAtMs: number | null;
 }
 
@@ -73,6 +78,15 @@ export async function savePixOrderMetadata(
   });
 }
 
+function parseRefundStatus(
+  raw: unknown,
+): 'refunded' | 'processing' | 'charged_back' | 'failed' | null {
+  if (raw === 'refunded' || raw === 'processing' || raw === 'charged_back' || raw === 'failed') {
+    return raw;
+  }
+  return null;
+}
+
 /**
  * Loads up to 200 Pix order metadata docs for verified admins.
  * Gracefully returns an empty map if the updated firestore.rules haven't been published yet.
@@ -103,6 +117,11 @@ export async function fetchPixOrderMetadataMap(): Promise<Map<string, PixOrderMe
         externalReference: String(data.externalReference ?? ''),
         activatedAtMs: readTsMs(data.activatedAt),
         activatedBy: typeof data.activatedBy === 'string' ? data.activatedBy : null,
+        refundedAtMs: readTsMs(data.refundedAt),
+        refundedBy: typeof data.refundedBy === 'string' ? data.refundedBy : null,
+        refundId: typeof data.refundId === 'string' ? data.refundId : null,
+        refundStatus: parseRefundStatus(data.refundStatus),
+        refundReason: typeof data.refundReason === 'string' ? data.refundReason : null,
         createdAtMs: readTsMs(data.createdAt),
       });
     }

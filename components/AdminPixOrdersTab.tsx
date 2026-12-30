@@ -15,20 +15,25 @@ import {
   Mail,
   QrCode,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   UserCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import {
   type BillingDurationDays,
   type BillingTier,
+  REFUND_MP_MAX_DAYS,
   formatBrl,
+  isWithinRefundWindow,
 } from '@/lib/billing';
 import {
   canModifyUserPlan,
   normalizeEmail,
+  recordAdminPixRefundAudit,
   setUserPlanByEmail,
 } from '@/lib/firebase/adminService';
 import {
@@ -60,6 +65,11 @@ export interface AdminPixOrderItem {
   emailSource?: 'firestore' | 'mercadopago' | null;
   activatedAtMs?: number | null;
   activatedBy?: string | null;
+  refundedAtMs?: number | null;
+  refundedBy?: string | null;
+  refundId?: string | null;
+  refundStatus?: 'refunded' | 'processing' | 'charged_back' | 'failed' | null;
+  refundReason?: string | null;
 }
 
 interface AdminPixOrdersTabProps {
@@ -80,7 +90,12 @@ type OrderStatusFilter =
   | 'pending'
   | 'paid_pending_activation'
   | 'paid_activated'
+  | 'refunded'
   | 'closed';
+
+function getNowMs(): number {
+  return Date.now();
+}
 
 function formatShortDateTime(iso: string | null, locale: string): string {
   if (!iso) return '—';
@@ -129,6 +144,11 @@ function mergeOrderWithMeta(
     durationDays: order.durationDays ?? meta?.durationDays ?? null,
     activatedAtMs: meta?.activatedAtMs ?? null,
     activatedBy: meta?.activatedBy ?? null,
+    refundedAtMs: meta?.refundedAtMs ?? null,
+    refundedBy: meta?.refundedBy ?? null,
+    refundId: meta?.refundId ?? null,
+    refundStatus: meta?.refundStatus ?? null,
+    refundReason: meta?.refundReason ?? null,
   };
 }
 
@@ -153,6 +173,10 @@ export function AdminPixOrdersTab({
   const [bulkBusy, setBulkBusy] = useState<null | 'verify' | 'cancel' | 'activate'>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [confirmBulkAction, setConfirmBulkAction] = useState<null | 'cancel' | 'activate'>(null);
+  const [refundTarget, setRefundTarget] = useState<AdminPixOrderItem | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundModalError, setRefundModalError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadOrders = useCallback(
@@ -280,6 +304,12 @@ export function AdminPixOrdersTab({
       if (statusFilter === 'paid_activated' && (!o.paid || !o.activatedAtMs)) {
         return false;
       }
+      if (statusFilter === 'refunded') {
+        const s = o.status.trim().toLowerCase();
+        if (s !== 'refunded' && s !== 'charged_back' && o.refundStatus !== 'refunded' && o.refundStatus !== 'processing') {
+          return false;
+        }
+      }
       if (statusFilter === 'closed' && (!o.closed || o.paid)) return false;
       if (statusFilter === 'pending' && (o.paid || o.closed)) return false;
       if (!q) return true;
@@ -346,7 +376,9 @@ export function AdminPixOrdersTab({
     }
   };
 
-  const handleRefreshOne = async (orderId: string): Promise<AdminPixOrderItem | null> => {
+  const handleRefreshOne = async (
+    orderId: string,
+  ): Promise<{ item: AdminPixOrderItem | null; activated: boolean; alreadyActivated: boolean }> => {
     setBusyId(`check:${orderId}`);
     try {
       const token = await currentUser.getIdToken();
@@ -356,7 +388,7 @@ export function AdminPixOrdersTab({
       });
       if (!res.ok) {
         onError('Falha ao reconsultar pedido no Mercado Pago.');
-        return null;
+        return { item: null, activated: false, alreadyActivated: false };
       }
       const data = (await res.json()) as {
         status?: string;
@@ -365,7 +397,16 @@ export function AdminPixOrdersTab({
         closed?: boolean;
         cancelable?: boolean;
         expiresAt?: string | null;
+        activated?: boolean;
+        alreadyActivated?: boolean;
       };
+      const wasActivated = Boolean(data.activated);
+      const wasAlreadyActivated = Boolean(data.alreadyActivated);
+      const shouldReloadMeta = wasActivated || wasAlreadyActivated;
+      const metaRecord = shouldReloadMeta
+        ? (await fetchPixOrderMetadataMap().catch(() => new Map<string, PixOrderMetadataRecord>())).get(orderId)
+        : undefined;
+      const fallbackNowMs = getNowMs();
       let updatedItem: AdminPixOrderItem | null = null;
       setOrders((prev) =>
         prev.map((item) => {
@@ -379,14 +420,29 @@ export function AdminPixOrdersTab({
             cancelable:
               typeof data.cancelable === 'boolean' ? data.cancelable : item.cancelable,
             expiresAt: data.expiresAt ?? item.expiresAt,
+            ...(shouldReloadMeta
+              ? {
+                  activatedAtMs:
+                    metaRecord?.activatedAtMs ?? item.activatedAtMs ?? fallbackNowMs,
+                  activatedBy:
+                    metaRecord?.activatedBy ?? item.activatedBy ?? 'bot:mercadopago_pix',
+                }
+              : {}),
           };
           return updatedItem;
         }),
       );
-      return updatedItem;
+      if (shouldReloadMeta) {
+        await onPlanActivated?.();
+      }
+      return {
+        item: updatedItem,
+        activated: wasActivated,
+        alreadyActivated: wasAlreadyActivated,
+      };
     } catch {
       onError('Erro de conexão ao consultar pedido.');
-      return null;
+      return { item: null, activated: false, alreadyActivated: false };
     } finally {
       setBusyId(null);
     }
@@ -444,12 +500,107 @@ export function AdminPixOrdersTab({
     }
   };
 
+  const handleConfirmAdminRefund = async () => {
+    if (!refundTarget) return;
+    setRefundBusy(true);
+    setRefundModalError(null);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(
+        `/api/admin/pix-orders/${encodeURIComponent(refundTarget.orderId)}/refund`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ reason: refundReason.trim() || undefined }),
+          cache: 'no-store',
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+        upstreamStatus?: number;
+        codes?: string[];
+        outcome?: 'refunded' | 'processing' | 'already_refunded';
+        refundId?: string | null;
+        refundStatus?: 'refunded' | 'processing' | 'charged_back' | 'failed';
+        refundedAtMs?: number;
+        planUpdated?: boolean;
+        nextTier?: string | null;
+        remainingDaysAfter?: number;
+      };
+      if (!res.ok) {
+        const suffixParts: string[] = [];
+        if (data.upstreamStatus) suffixParts.push(`HTTP ${data.upstreamStatus}`);
+        if (data.codes && data.codes.length > 0) suffixParts.push(data.codes.join(', '));
+        const metaText = suffixParts.length > 0 ? ` [${suffixParts.join(' · ')}]` : '';
+        setRefundModalError(
+          `${data.message || data.error || 'Não foi possível concluir o reembolso no Mercado Pago.'}${metaText}`,
+        );
+        return;
+      }
+      const isProcessing = data.outcome === 'processing' || data.refundStatus === 'processing';
+      const atMs = typeof data.refundedAtMs === 'number' ? data.refundedAtMs : getNowMs();
+      const reasonSaved = refundReason.trim() || null;
+
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.orderId === refundTarget.orderId
+            ? {
+                ...item,
+                paid: false,
+                closed: !isProcessing,
+                cancelable: false,
+                status: isProcessing ? 'processing' : 'refunded',
+                statusDetail: isProcessing ? 'processing' : 'refunded',
+                refundedAtMs: atMs,
+                refundedBy: actorEmail,
+                refundId: data.refundId ?? item.refundId,
+                refundStatus: isProcessing ? 'processing' : 'refunded',
+                refundReason: reasonSaved ?? item.refundReason,
+              }
+            : item,
+        ),
+      );
+
+      void recordAdminPixRefundAudit(
+        actorEmail,
+        refundTarget.payerEmail ?? 'unknown@tibiahuntlab.local',
+        `Pix ${refundTarget.orderId} (${formatBrl(refundTarget.amountBrl)})${data.refundId ? ` · ref=${data.refundId}` : ''}${reasonSaved ? ` · ${reasonSaved}` : ''}`,
+      );
+
+      await onPlanActivated?.();
+      const protocol = data.refundId || refundTarget.orderId;
+      onToast(
+        isProcessing
+          ? `Reembolso em processamento no Mercado Pago (Protocolo: ${protocol}).`
+          : `Pedido ${refundTarget.orderId} reembolsado (Protocolo: ${protocol})${
+              data.planUpdated && data.nextTier
+                ? ` · Plano ajustado para ${data.nextTier.toUpperCase()}${
+                    data.remainingDaysAfter ? ` (${data.remainingDaysAfter}d restantes)` : ''
+                  }.`
+                : '.'
+            }`,
+      );
+      setRefundTarget(null);
+      setRefundReason('');
+    } catch {
+      setRefundModalError('Erro de conexão ao solicitar reembolso.');
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
   const handleBulkVerify = async () => {
     if (selectedOrders.length === 0) return;
     setBulkBusy('verify');
     let paidCount = 0;
     let closedCount = 0;
     let pendingCount = 0;
+    let newlyActivatedCount = 0;
+    const activatedOrderIds = new Set<string>();
     try {
       const token = await currentUser.getIdToken();
       for (const order of selectedOrders) {
@@ -468,10 +619,16 @@ export function AdminPixOrdersTab({
           closed?: boolean;
           cancelable?: boolean;
           expiresAt?: string | null;
+          activated?: boolean;
+          alreadyActivated?: boolean;
         };
         if (data.paid) paidCount += 1;
         else if (data.closed) closedCount += 1;
         else pendingCount += 1;
+        if (data.activated) newlyActivatedCount += 1;
+        if (data.activated || data.alreadyActivated) {
+          activatedOrderIds.add(order.orderId);
+        }
         setOrders((prev) =>
           prev.map((item) =>
             item.orderId === order.orderId
@@ -491,8 +648,31 @@ export function AdminPixOrdersTab({
           ),
         );
       }
+      if (activatedOrderIds.size > 0) {
+        const metaMap = await fetchPixOrderMetadataMap().catch(
+          () => new Map<string, PixOrderMetadataRecord>(),
+        );
+        const fallbackNowMs = getNowMs();
+        setOrders((prev) =>
+          prev.map((item) => {
+            if (!activatedOrderIds.has(item.orderId)) return item;
+            const meta = metaMap.get(item.orderId);
+            return {
+              ...item,
+              activatedAtMs:
+                meta?.activatedAtMs ?? item.activatedAtMs ?? fallbackNowMs,
+              activatedBy:
+                meta?.activatedBy ?? item.activatedBy ?? 'bot:mercadopago_pix',
+            };
+          }),
+        );
+        await onPlanActivated?.();
+      }
       onToast(
-        `Verificação em massa concluída: ${paidCount} pago(s), ${pendingCount} aguardando, ${closedCount} encerrado(s).`,
+        `Verificação em massa concluída: ${paidCount} pago(s), ${pendingCount} aguardando, ${closedCount} encerrado(s)` +
+          (newlyActivatedCount > 0
+            ? `, ${newlyActivatedCount} ativado(s) automaticamente.`
+            : '.'),
       );
     } finally {
       setBulkBusy(null);
@@ -790,6 +970,7 @@ export function AdminPixOrdersTab({
             <option value="pending">Aguardando pagamento</option>
             <option value="paid_pending_activation">Pagos (pendente ativação)</option>
             <option value="paid_activated">Pagos (ativados)</option>
+            <option value="refunded">Reembolsados / Estornados</option>
             <option value="closed">Cancelados / Expirados</option>
           </select>
         </div>
@@ -942,9 +1123,19 @@ export function AdminPixOrdersTab({
                               <span>Pago</span>
                             </span>
                           ) : o.closed ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-500/20 text-zinc-300 font-semibold">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold ${
+                              o.status.trim().toLowerCase() === 'refunded'
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : 'bg-zinc-500/20 text-zinc-300'
+                            }`}>
                               <XCircle className="w-3 h-3" aria-hidden="true" />
-                              <span>{o.status}</span>
+                              <span>
+                                {o.status.trim().toLowerCase() === 'refunded'
+                                  ? 'Reembolsado'
+                                  : o.status.trim().toLowerCase() === 'charged_back'
+                                    ? 'Estornado'
+                                    : o.status}
+                              </span>
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold">
@@ -997,10 +1188,19 @@ export function AdminPixOrdersTab({
                         type="button"
                         disabled={busyId === `check:${o.orderId}` || Boolean(bulkBusy)}
                         onClick={() =>
-                          void handleRefreshOne(o.orderId).then((updated) => {
-                            if (updated) {
+                          void handleRefreshOne(o.orderId).then(({ item, activated, alreadyActivated }) => {
+                            if (!item) return;
+                            if (activated) {
                               onToast(
-                                `Pedido ${o.orderId} atualizado (${updated.paid ? 'Pago' : updated.closed ? 'Encerrado' : 'Aguardando'}).`,
+                                `Pedido ${o.orderId} confirmado e plano ativado automaticamente pelo robô.`,
+                              );
+                            } else if (alreadyActivated) {
+                              onToast(
+                                `Pedido ${o.orderId} atualizado (plano já estava ativado).`,
+                              );
+                            } else {
+                              onToast(
+                                `Pedido ${o.orderId} atualizado (${item.paid ? 'Pago' : item.status.trim().toLowerCase() === 'refunded' ? 'Reembolsado' : item.closed ? 'Encerrado' : 'Aguardando'}).`,
                               );
                             }
                           })
@@ -1063,6 +1263,28 @@ export function AdminPixOrdersTab({
                           <span>Ativar plano</span>
                         </button>
                       )}
+
+                      {o.paid &&
+                        !o.refundStatus &&
+                        isWithinRefundWindow(
+                          o.activatedAtMs ?? (o.createdAt ? Date.parse(o.createdAt) : null),
+                          REFUND_MP_MAX_DAYS,
+                          getNowMs(),
+                        ) && (
+                          <button
+                            type="button"
+                            disabled={refundBusy || Boolean(bulkBusy)}
+                            onClick={() => {
+                              setRefundModalError(null);
+                              setRefundReason('');
+                              setRefundTarget(o);
+                            }}
+                            className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/35 hover:border-rose-400 text-[11px] font-semibold text-rose-300 cursor-pointer disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                            <span>Reembolsar</span>
+                          </button>
+                        )}
                     </div>
                   </div>
 
@@ -1134,7 +1356,7 @@ export function AdminPixOrdersTab({
                         </span>
                       </div>
                       <div>
-                        <span className="text-[var(--thl-text-muted)] block">Ativação manual</span>
+                        <span className="text-[var(--thl-text-muted)] block">Ativação do plano</span>
                         <span className="text-[var(--thl-text)] mt-0.5 block">
                           {o.activatedAtMs
                             ? `Ativado em ${formatShortDateTime(new Date(o.activatedAtMs).toISOString(), locale)}${o.activatedBy ? ` por ${o.activatedBy}` : ''}`
@@ -1143,6 +1365,17 @@ export function AdminPixOrdersTab({
                               : '—'}
                         </span>
                       </div>
+                      {(o.refundedAtMs || o.refundId || o.refundStatus) && (
+                        <div>
+                          <span className="text-[var(--thl-text-muted)] block">Reembolso</span>
+                          <span className="text-rose-200 mt-0.5 block">
+                            {o.refundStatus ?? 'refunded'}
+                            {o.refundId ? ` · Protocolo: ${o.refundId}` : ''}
+                            {o.refundedBy ? ` · por ${o.refundedBy}` : ''}
+                            {o.refundReason ? ` · "${o.refundReason}"` : ''}
+                          </span>
+                        </div>
+                      )}
                       {o.ticketUrl && (
                         <div>
                           <span className="text-[var(--thl-text-muted)] block">Comprovante MP</span>
@@ -1165,6 +1398,115 @@ export function AdminPixOrdersTab({
           </div>
         )}
       </section>
+
+      {/* Second Confirmation Popup Modal for Admin Manual Refund */}
+      {refundTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-refund-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !refundBusy) {
+              setRefundTarget(null);
+              setRefundModalError(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-xl bg-[var(--thl-card)] border border-rose-500/40 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--thl-border)] pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <RotateCcw className="w-5 h-5 text-rose-400 shrink-0" aria-hidden="true" />
+                <h3
+                  id="admin-refund-modal-title"
+                  className="font-display text-base font-bold text-[var(--thl-text)]"
+                >
+                  Confirmar reembolso Pix (Admin)
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={refundBusy}
+                onClick={() => {
+                  setRefundTarget(null);
+                  setRefundModalError(null);
+                }}
+                aria-label="Fechar"
+                className="w-8 h-8 rounded-lg border border-[var(--thl-border)] flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs text-[var(--thl-text-muted)] leading-relaxed">
+              <p className="text-[var(--thl-text)]">
+                Esta ação fará o <strong className="font-semibold text-rose-300">reembolso integral</strong> de{' '}
+                <strong className="font-mono font-bold text-[var(--thl-accent)]">
+                  {formatBrl(refundTarget.amountBrl)}
+                </strong>{' '}
+                no Mercado Pago (devolução via Pix à conta de origem).
+              </p>
+              <div className="rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] p-3 space-y-1 text-[11px] font-mono">
+                <div className="text-[var(--thl-text)] break-all">Pedido: {refundTarget.orderId}</div>
+                {refundTarget.paymentId && <div>Pagamento: {refundTarget.paymentId}</div>}
+                <div>Pagador: {refundTarget.payerEmail ?? '—'}</div>
+                <div>
+                  Plano: {refundTarget.tier ? refundTarget.tier.toUpperCase() : '—'}{' '}
+                  {refundTarget.durationDays ? `${refundTarget.durationDays}d` : ''}
+                </div>
+              </div>
+              <p>
+                Apenas os <strong className="text-[var(--thl-text)]">{refundTarget.durationDays ?? 30} dias</strong> deste pedido serão subtraídos da assinatura do usuário (voltando ao Gratuito se não restar saldo). Esta ação é irreversível no Mercado Pago.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="admin-refund-reason"
+                className="text-xs font-medium text-[var(--thl-text)]"
+              >
+                Motivo do reembolso (opcional)
+              </label>
+              <input
+                id="admin-refund-reason"
+                type="text"
+                maxLength={200}
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                placeholder="Ex.: solicitação de suporte, pagamento duplicado..."
+                className="w-full min-h-[38px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
+              />
+            </div>
+
+            {refundModalError && (
+              <p className="text-xs text-rose-400">{refundModalError}</p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--thl-border)]">
+              <button
+                type="button"
+                disabled={refundBusy}
+                onClick={() => {
+                  setRefundTarget(null);
+                  setRefundModalError(null);
+                }}
+                className="min-h-[38px] px-4 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={refundBusy}
+                onClick={() => void handleConfirmAdminRefund()}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-600 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {refundBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                <span>{refundBusy ? 'Processando reembolso...' : 'Confirmar reembolso integral'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

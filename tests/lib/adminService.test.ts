@@ -158,7 +158,13 @@ describe('lib/firebase/adminService', () => {
         });
 
       const plan = await syncUserSubscriptionFromGrants(player);
-      expect(plan).toEqual(PLAN_LIMITS.elite);
+      expect(plan).toEqual({
+        ...PLAN_LIMITS.elite,
+        expired: false,
+        expiresAtMs: null,
+        promoCode: null,
+        source: 'admin',
+      });
       expect(firestoreMocks.setDoc).toHaveBeenCalledWith(
         { path: 'users/player-1/subscription/plan' },
         {
@@ -166,6 +172,7 @@ describe('lib/firebase/adminService', () => {
           tier: 'elite',
           maxCharacters: 15,
           maxSimsPerTool: 100,
+          source: 'admin',
           updatedAt: 'SERVER_TIMESTAMP',
         },
       );

@@ -187,7 +187,8 @@
             "revoke_plan_grant",
             "create_promo_code",
             "update_promo_code",
-            "delete_promo_code"
+            "delete_promo_code",
+            "refund_pix_order"
           ]
         },
         "targetEmail": {
@@ -526,6 +527,11 @@
         "externalReference": { "type": "string", "maxLength": 80 },
         "activatedAt": { "type": ["string", "null"], "format": "date-time" },
         "activatedBy": { "type": ["string", "null"], "format": "email", "maxLength": 254 },
+        "refundedAt": { "type": ["string", "null"], "format": "date-time" },
+        "refundedBy": { "type": ["string", "null"], "maxLength": 254 },
+        "refundId": { "type": ["string", "null"], "maxLength": 80 },
+        "refundStatus": { "type": ["string", "null"], "enum": ["refunded", "processing", "charged_back", "failed", null] },
+        "refundReason": { "type": ["string", "null"], "maxLength": 200 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -592,7 +598,7 @@
     },
     "/pix_orders/{orderId}": {
       "schema": { "$ref": "#/entities/PixOrderRecord" },
-      "description": "Metadata linking Mercado Pago order IDs to verified user emails and admin activation status. Readable in bulk only by admins; never grants plans directly."
+      "description": "Metadata linking Mercado Pago order IDs to verified user emails, activation status, and refund audit fields. Owners can list their own orders; admins and payment bot can list/manage."
     }
   }
 }

@@ -2862,6 +2862,7 @@ export function PotionLabWorkspace() {
                   plan={plan}
                   isSignedIn={Boolean(user)}
                   onOpenPlans={() => setIsPlansModalOpen(true)}
+                  onPlanUpdated={(nextPlan) => setPlanState(nextPlan)}
                   onNavigate={handleNavigate}
                 />
               ) : safeActiveSection === 'admin' && isAdmin && user ? (
@@ -2959,6 +2960,7 @@ export function PotionLabWorkspace() {
           simulationsCount={simulations.length}
           onRequestSignIn={() => setShowLoginView(true)}
           initialPromoCode={initialPromoCode}
+          onPlanUpdated={(nextPlan) => setPlanState(nextPlan)}
         />
 
         {charEditorState.character && (
