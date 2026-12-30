@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedPixOrder } from '@/lib/server/mercadopago';
@@ -13,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   cancelMercadoPagoOrder: vi.fn(),
   listMercadoPagoOrders: vi.fn(),
   isPaymentBotConfigured: vi.fn(() => true),
+  lookupLegacyPixOrderOwner: vi.fn(async () => null),
+  activatePixOrderWithBot: vi.fn(),
 }));
 
 vi.mock('@/lib/server/firebaseAdminAuth', () => {
@@ -54,9 +57,24 @@ vi.mock('@/lib/server/mercadopago', () => {
   };
 });
 
-vi.mock('@/lib/server/firebase-robot', () => ({
-  isPaymentBotConfigured: mocks.isPaymentBotConfigured,
-}));
+vi.mock('@/lib/server/firebase-robot', () => {
+  class RobotActivationError extends Error {
+    readonly code: string;
+    readonly retryable: boolean;
+    constructor(code: string, message: string, retryable = false) {
+      super(message);
+      this.name = 'RobotActivationError';
+      this.code = code;
+      this.retryable = retryable;
+    }
+  }
+  return {
+    RobotActivationError,
+    isPaymentBotConfigured: mocks.isPaymentBotConfigured,
+    lookupLegacyPixOrderOwner: mocks.lookupLegacyPixOrderOwner,
+    activatePixOrderWithBot: mocks.activatePixOrderWithBot,
+  };
+});
 
 import { AdminAuthError } from '@/lib/server/firebaseAdminAuth';
 import { MercadoPagoApiError } from '@/lib/server/mercadopago';
@@ -118,6 +136,14 @@ describe('Pix payment API routes', () => {
       order: makeOrder({ status: 'canceled', closed: true, cancelable: false }),
     });
     mocks.listMercadoPagoOrders.mockResolvedValue([makeOrder()]);
+    mocks.lookupLegacyPixOrderOwner.mockResolvedValue(null);
+    mocks.activatePixOrderWithBot.mockResolvedValue({
+      outcome: 'activated',
+      orderId: 'ORD_ROUTE_001',
+      userId: 'OWNERUID12345678901234',
+      tier: 'pro',
+      expiresAtMs: Date.UTC(2027, 0, 28, 12, 0, 0),
+    });
   });
 
   describe('POST /api/payments/pix', () => {
@@ -264,6 +290,122 @@ describe('Pix payment API routes', () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.orderId).toBe('ORD_ROUTE_001');
+      expect(body.activationStatus).toBe('not_paid');
+      expect(mocks.activatePixOrderWithBot).not.toHaveBeenCalled();
+    });
+
+    it('automatically activates a valid paid BRL order via payment bot', async () => {
+      mocks.fetchMercadoPagoOrder.mockResolvedValue(
+        makeOrder({ paid: true, status: 'processed', statusDetail: 'accredited', cancelable: false }),
+      );
+      const req = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res = await getOrder(req, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.paid).toBe(true);
+      expect(body.activationMode).toBe('auto_robot');
+      expect(body.activated).toBe(true);
+      expect(body.alreadyActivated).toBe(false);
+      expect(body.activationStatus).toBe('activated');
+      expect(body.expiresAtMs).toBe(Date.UTC(2027, 0, 28, 12, 0, 0));
+      expect(mocks.activatePixOrderWithBot).toHaveBeenCalledWith({
+        orderId: 'ORD_ROUTE_001',
+        userId: 'OWNERUID12345678901234',
+        payerEmail: 'owner@example.com',
+        tier: 'pro',
+        durationDays: 30,
+        amountBrl: 14.9,
+        externalReference: 'thl_pro_30d_OWNERUID12345678901234_a1b2c3d4',
+      });
+    });
+
+    it('returns alreadyActivated idempotently on repeated status checks', async () => {
+      mocks.fetchMercadoPagoOrder.mockResolvedValue(
+        makeOrder({ paid: true, status: 'processed', statusDetail: 'accredited', cancelable: false }),
+      );
+      mocks.activatePixOrderWithBot.mockResolvedValue({
+        outcome: 'already_activated',
+        orderId: 'ORD_ROUTE_001',
+        userId: 'OWNERUID12345678901234',
+        tier: 'pro',
+        expiresAtMs: null,
+      });
+      const req = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res = await getOrder(req, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.paid).toBe(true);
+      expect(body.activated).toBe(false);
+      expect(body.alreadyActivated).toBe(true);
+      expect(body.activationStatus).toBe('already_activated');
+    });
+
+    it('does not activate paid orders with non-BRL currency or mismatched amount', async () => {
+      mocks.fetchMercadoPagoOrder.mockResolvedValueOnce(
+        makeOrder({ paid: true, status: 'processed', currency: 'USD' }),
+      );
+      const req1 = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res1 = await getOrder(req1, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res1.status).toBe(200);
+      const body1 = await res1.json();
+      expect(body1.paid).toBe(true);
+      expect(body1.activated).toBe(false);
+      expect(body1.activationStatus).toBe('error');
+      expect(body1.activationReason).toBe('currency_mismatch');
+
+      mocks.fetchMercadoPagoOrder.mockResolvedValueOnce(
+        makeOrder({ paid: true, status: 'processed', amountBrl: 1.0, amountFormatted: '1.00' }),
+      );
+      const req2 = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res2 = await getOrder(req2, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res2.status).toBe(200);
+      const body2 = await res2.json();
+      expect(body2.paid).toBe(true);
+      expect(body2.activated).toBe(false);
+      expect(body2.activationStatus).toBe('error');
+      expect(body2.activationReason).toBe('amount_mismatch');
+      expect(mocks.activatePixOrderWithBot).not.toHaveBeenCalled();
+    });
+
+    it('keeps returning 200 paid=true when payment bot throws or is not configured', async () => {
+      mocks.fetchMercadoPagoOrder.mockResolvedValue(
+        makeOrder({ paid: true, status: 'processed', cancelable: false }),
+      );
+      mocks.activatePixOrderWithBot.mockRejectedValueOnce(
+        Object.assign(new Error('firestore down'), { code: 'unavailable' }),
+      );
+      const req1 = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res1 = await getOrder(req1, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res1.status).toBe(200);
+      const body1 = await res1.json();
+      expect(body1.paid).toBe(true);
+      expect(body1.activated).toBe(false);
+      expect(body1.activationStatus).toBe('error');
+      expect(body1.activationReason).toBe('temporary_error');
+
+      mocks.isPaymentBotConfigured.mockReturnValue(false);
+      const req2 = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res2 = await getOrder(req2, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res2.status).toBe(200);
+      const body2 = await res2.json();
+      expect(body2.paid).toBe(true);
+      expect(body2.activationMode).toBe('manual_starter_tier');
+      expect(body2.activationStatus).toBe('manual_required');
+    });
+
+    it('does not activate when non-owner non-admin requests a paid order', async () => {
+      mocks.verifyUserRequest.mockResolvedValue({
+        uid: 'OTHERUID99999999999999',
+        email: 'other@example.com',
+        emailVerified: true,
+      });
+      mocks.fetchMercadoPagoOrder.mockResolvedValue(
+        makeOrder({ paid: true, status: 'processed', cancelable: false }),
+      );
+      const req = new NextRequest('http://localhost:3000/api/payments/ORD_ROUTE_001');
+      const res = await getOrder(req, { params: Promise.resolve({ id: 'ORD_ROUTE_001' }) });
+      expect(res.status).toBe(403);
+      expect(mocks.activatePixOrderWithBot).not.toHaveBeenCalled();
     });
   });
 

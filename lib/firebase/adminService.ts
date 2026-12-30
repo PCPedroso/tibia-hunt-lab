@@ -91,7 +91,8 @@ export type AdminAuditAction =
   | 'revoke_plan_grant'
   | 'create_promo_code'
   | 'update_promo_code'
-  | 'delete_promo_code';
+  | 'delete_promo_code'
+  | 'refund_pix_order';
 
 export interface PromoCodeEntry {
   code: string;
@@ -209,6 +210,19 @@ async function writeAuditLog(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function recordAdminPixRefundAudit(
+  actorEmail: string,
+  targetEmail: string,
+  details: string,
+): Promise<void> {
+  const safeTarget = normalizeEmail(targetEmail) || 'unknown@tibiahuntlab.local';
+  try {
+    await writeAuditLog(actorEmail, 'refund_pix_order', safeTarget, details);
+  } catch {
+    // Best-effort audit entry; never fail after Mercado Pago refund already succeeded.
   }
 }
 

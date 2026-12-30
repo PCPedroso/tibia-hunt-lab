@@ -28,6 +28,7 @@ const state = vi.hoisted(() => {
     }),
     setPersistence: vi.fn(async () => undefined),
     getDoc: vi.fn(),
+    getDocs: vi.fn(),
     runTransaction: vi.fn(),
   };
 });
@@ -49,9 +50,14 @@ vi.mock('firebase/auth', () => ({
 vi.mock('firebase/firestore', () => ({
   Timestamp: state.FakeTimestamp,
   getFirestore: vi.fn(() => ({})),
+  collection: vi.fn((_db: unknown, name: string) => ({ name })),
+  query: vi.fn((ref: unknown, ...clauses: unknown[]) => ({ ref, clauses })),
+  where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
+  limit: vi.fn((n: number) => ({ limit: n })),
   doc: vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
   serverTimestamp: vi.fn(() => ({ __serverTimestamp: true })),
   getDoc: state.getDoc,
+  getDocs: state.getDocs,
   runTransaction: state.runTransaction,
 }));
 
@@ -62,7 +68,9 @@ import {
   RobotActivationError,
   activatePixOrderWithBot,
   isPaymentBotConfigured,
+  listPixOrdersByOwnerWithBot,
   lookupLegacyPixOrderOwner,
+  revokePixOrderWithBot,
 } from '@/lib/server/firebase-robot';
 
 function makeSnap(path: string) {
@@ -293,5 +301,148 @@ describe('firebase-robot payment activation', () => {
       ownerId: 'LEG_UID',
       payerEmail: 'legacy@example.com',
     });
+  });
+
+  it('subtracts only refunded days, downgrades at zero, and keeps duplicate refunds idempotent', async () => {
+    const now = Date.now();
+    state.docs.set('users/USER_REF_01', { email: 'refund@example.com' });
+    state.docs.set('users/USER_REF_01/subscription/plan', {
+      ownerId: 'USER_REF_01',
+      tier: 'pro',
+      expiresAt: state.FakeTimestamp.fromMillis(now + 60 * DAY_MS),
+    });
+    state.docs.set('plan_grants/refund@example.com', {
+      email: 'refund@example.com',
+      tier: 'pro',
+      expiresAt: state.FakeTimestamp.fromMillis(now + 60 * DAY_MS),
+    });
+    state.docs.set('pix_orders/ORD_REF_01', {
+      orderId: 'ORD_REF_01',
+      ownerId: 'USER_REF_01',
+      payerEmail: 'refund@example.com',
+      tier: 'pro',
+      durationDays: 30,
+      amountBrl: 14.9,
+      activatedAt: state.FakeTimestamp.fromMillis(now - 2 * DAY_MS),
+    });
+
+    const first = await revokePixOrderWithBot({
+      orderId: 'ORD_REF_01',
+      userId: 'USER_REF_01',
+      payerEmail: 'refund@example.com',
+      tier: 'pro',
+      durationDays: 30,
+      amountBrl: 14.9,
+      externalReference: 'thl_pro_30d_USER_REF_01_abcd',
+      refundedBy: 'refund@example.com',
+      refundId: 'REF_123',
+      refundStatus: 'refunded',
+      refundReason: 'Desistência',
+    });
+
+    expect(first.outcome).toBe('revoked');
+    expect(first.planUpdated).toBe(true);
+    expect(first.nextTier).toBe('pro');
+    expect(first.remainingDaysAfter).toBe(30);
+    expect(state.docs.get('pix_orders/ORD_REF_01')?.refundId).toBe('REF_123');
+    expect(state.docs.get('pix_orders/ORD_REF_01')?.refundReason).toBe('Desistência');
+    expect(state.docs.get('plan_grants/refund@example.com')?.tier).toBe('pro');
+
+    // Duplicate refund must NOT subtract another 30 days.
+    const dup = await revokePixOrderWithBot({
+      orderId: 'ORD_REF_01',
+      userId: 'USER_REF_01',
+      payerEmail: 'refund@example.com',
+      tier: 'pro',
+      durationDays: 30,
+      amountBrl: 14.9,
+      externalReference: 'thl_pro_30d_USER_REF_01_abcd',
+      refundedBy: 'refund@example.com',
+      refundId: 'REF_123',
+      refundStatus: 'refunded',
+    });
+    expect(dup.outcome).toBe('already_refunded');
+    expect(dup.planUpdated).toBe(false);
+
+    // Refunding the remaining 30 days downgrades to free.
+    const second = await revokePixOrderWithBot({
+      orderId: 'ORD_REF_02',
+      userId: 'USER_REF_01',
+      payerEmail: 'refund@example.com',
+      tier: 'pro',
+      durationDays: 30,
+      amountBrl: 14.9,
+      externalReference: 'thl_pro_30d_USER_REF_01_efgh',
+      refundedBy: 'refund@example.com',
+      refundId: 'REF_456',
+      refundStatus: 'refunded',
+    });
+    expect(second.nextTier).toBe('free');
+    expect(second.nextExpiresAtMs).toBeNull();
+    expect(state.docs.get('users/USER_REF_01/subscription/plan')?.tier).toBe('free');
+    expect(state.docs.get('plan_grants/refund@example.com')?.tier).toBe('free');
+  });
+
+  it('does not touch root admin plan_grants or downgrade elite on an older pro refund', async () => {
+    const now = Date.now();
+    state.docs.set('users/ROOT_REF', { email: 'pclpedroso@gmail.com' });
+    state.docs.set('users/ROOT_REF/subscription/plan', {
+      ownerId: 'ROOT_REF',
+      tier: 'elite',
+      expiresAt: state.FakeTimestamp.fromMillis(now + 30 * DAY_MS),
+    });
+
+    const res = await revokePixOrderWithBot({
+      orderId: 'ORD_ROOT_REF_01',
+      userId: 'ROOT_REF',
+      payerEmail: 'pclpedroso@gmail.com',
+      tier: 'pro',
+      durationDays: 30,
+      amountBrl: 14.9,
+      externalReference: 'thl_pro_30d_ROOT_REF_abcd',
+      refundedBy: 'pclpedroso@gmail.com',
+      refundId: 'REF_ROOT',
+      refundStatus: 'refunded',
+    });
+
+    expect(res.outcome).toBe('revoked');
+    expect(res.planUpdated).toBe(false);
+    expect(res.nextTier).toBe('elite');
+    expect(state.docs.has('plan_grants/pclpedroso@gmail.com')).toBe(false);
+  });
+
+  it('lists owner Pix orders sorted newest-first without requiring composite index', async () => {
+    state.getDocs.mockResolvedValueOnce({
+      docs: [
+        {
+          id: 'ORD_OLD',
+          data: () => ({
+            orderId: 'ORD_OLD',
+            ownerId: 'USER_LIST',
+            payerEmail: 'u@example.com',
+            tier: 'pro',
+            durationDays: 30,
+            amountBrl: 14.9,
+            createdAt: state.FakeTimestamp.fromMillis(1000),
+          }),
+        },
+        {
+          id: 'ORD_NEW',
+          data: () => ({
+            orderId: 'ORD_NEW',
+            ownerId: 'USER_LIST',
+            payerEmail: 'u@example.com',
+            tier: 'elite',
+            durationDays: 90,
+            amountBrl: 74.9,
+            createdAt: state.FakeTimestamp.fromMillis(2000),
+          }),
+        },
+      ],
+    });
+
+    expect(await listPixOrdersByOwnerWithBot('bad/uid')).toEqual([]);
+    const list = await listPixOrdersByOwnerWithBot('USER_LIST');
+    expect(list.map((o) => o.orderId)).toEqual(['ORD_NEW', 'ORD_OLD']);
   });
 });

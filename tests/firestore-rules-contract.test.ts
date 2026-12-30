@@ -146,6 +146,11 @@ describe('firestore.rules structural & payload contract', () => {
     expect(rulesText).toContain("incoming().activatedBy == 'bot:mercadopago_pix'");
     expect(rulesText).toContain("incoming().updatedBy == 'bot:mercadopago_pix'");
     expect(rulesText).toContain("incoming().source == 'mercadopago_pix'");
+    expect(rulesText).toContain("'refund_pix_order'");
+    expect(rulesText).toContain("(!('refundedAt' in existing()) || existing().refundedAt == null)");
+    expect(rulesText).toContain('incoming().refundedAt == request.time');
+    expect(rulesText).toMatch(/match \/pix_orders\/\{orderId\}[\s\S]*?resource\.data\.ownerId == request\.auth\.uid/);
+    expect(rulesText).toContain("incoming().tier == 'free'");
   });
 
   it('supports all 4 simulation tools including reports and enforces plan-gated slot IDs', () => {

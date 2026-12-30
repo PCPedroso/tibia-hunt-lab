@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Check,
   Clock,
-  Cloud,
   Copy,
   Database,
   FolderOpen,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { EquipmentSpriteImage } from '@/components/EquipmentSpriteImage';
 import { PotionVialThumb } from '@/components/PotionVialThumb';
+import { SettingsSubscriptionPanel } from '@/components/SettingsSubscriptionPanel';
 import { useImportFolders } from '@/hooks/useImportFolders';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { useOptionalAuth } from '@/lib/firebase/auth-context';
@@ -65,6 +65,7 @@ interface SettingsViewProps {
   plan: SubscriptionPlan;
   isSignedIn: boolean;
   onOpenPlans: () => void;
+  onPlanUpdated?: (plan: SubscriptionPlan) => void;
   onNavigate?: (section: WorkspaceSection) => void;
 }
 
@@ -76,6 +77,7 @@ export function SettingsView({
   plan,
   isSignedIn,
   onOpenPlans,
+  onPlanUpdated,
   onNavigate,
 }: SettingsViewProps) {
   const { locale, dict, formatMsg } = useI18n();
@@ -220,41 +222,16 @@ export function SettingsView({
         </div>
       </div>
 
-      {/* Pro+ Cloud Persistence Notice */}
-      <section
-        aria-label={s.cloudNoticeTitle}
-        className="rounded-xl bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-      >
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-[var(--thl-accent-soft)] border border-[var(--thl-accent)]/30 text-[var(--thl-accent)] flex items-center justify-center shrink-0 mt-0.5">
-            <Cloud className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-[var(--thl-text)]">
-                {s.cloudNoticeTitle}
-              </h2>
-              <span className="text-[11px] font-mono font-semibold text-[var(--thl-accent)]">
-                {s.cloudBadgeProRequired}
-              </span>
-            </div>
-            <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed max-w-3xl">
-              {isProEligible ? s.cloudNoticeProActive : s.cloudNoticeBody}
-            </p>
-            <p className="text-[11px] text-[var(--thl-text-muted)]/90">
-              {s.cloudNoticeFreeKeepNote}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenPlans}
-          className="min-h-[40px] px-4 rounded-lg bg-[var(--thl-card-high)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-semibold text-[var(--thl-text)] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-center"
-        >
-          {s.managePlansBtn}
-        </button>
-      </section>
+      {/* Subscription, Cloud Persistence & Pix Refund History Panel */}
+      <SettingsSubscriptionPanel
+        user={authCtx?.user ?? null}
+        plan={plan}
+        isSignedIn={isSignedIn}
+        isProEligible={isProEligible}
+        onOpenPlans={onOpenPlans}
+        onPlanUpdated={onPlanUpdated}
+        onToast={showToast}
+      />
 
       {feedbackMessage && (
         <div

@@ -17,7 +17,7 @@ import { useI18n } from '@/lib/i18n/context';
 import { resolveAuthErrorMessage, useAuth } from '@/lib/firebase/auth-context';
 import { savePixOrderMetadata } from '@/lib/firebase/pixOrderService';
 import type { CharacterProfile } from '@/lib/characters';
-import type { SubscriptionPlan } from '@/lib/plans';
+import { PLAN_LIMITS, type SubscriptionPlan } from '@/lib/plans';
 import {
   BILLING_DURATIONS,
   type BillingDurationDays,
@@ -28,6 +28,8 @@ import {
 } from '@/lib/billing';
 import {
   type ActivePixOrderState,
+  type PixActivationMode,
+  type PixActivationStatus,
   PixCheckoutPanel,
   PromoCodeRedeemCard,
 } from '@/components/PlansModalExtras';
@@ -165,6 +167,7 @@ interface PlansModalProps {
   simulationsCount: number;
   onRequestSignIn: () => void;
   initialPromoCode?: string;
+  onPlanUpdated?: (plan: SubscriptionPlan) => void;
 }
 
 function getInitialPlanStartIndex(
@@ -187,6 +190,7 @@ export function PlansModal({
   simulationsCount,
   onRequestSignIn,
   initialPromoCode = '',
+  onPlanUpdated,
 }: PlansModalProps) {
   if (!isOpen) return null;
 
@@ -203,6 +207,7 @@ export function PlansModal({
       onClose={onClose}
       onRequestSignIn={onRequestSignIn}
       initialPromoCode={initialPromoCode}
+      onPlanUpdated={onPlanUpdated}
     />
   );
 }
@@ -216,6 +221,7 @@ interface PlansModalContentProps {
   onClose: () => void;
   onRequestSignIn: () => void;
   initialPromoCode: string;
+  onPlanUpdated?: (plan: SubscriptionPlan) => void;
 }
 
 const ACTIVE_PIX_STORAGE_PREFIX = 'thl_active_pix_order_';
@@ -264,6 +270,7 @@ function PlansModalContent({
   onClose,
   onRequestSignIn,
   initialPromoCode,
+  onPlanUpdated,
 }: PlansModalContentProps) {
   const { locale, dict, formatMsg } = useI18n();
   const { user } = useAuth();
@@ -291,10 +298,23 @@ function PlansModalContent({
     writeStoredPixOrder(uid, next);
   };
 
-  // Re-verify persisted active order on mount so paid/expired/cancelled orders reflect live MP state.
+  const buildActivatedPlan = (
+    tier: BillingTier,
+    expiresAtMs: number | null | undefined,
+  ): SubscriptionPlan => ({
+    ...PLAN_LIMITS[tier],
+    source: 'mercadopago_pix',
+    expiresAtMs:
+      typeof expiresAtMs === 'number' && Number.isFinite(expiresAtMs)
+        ? expiresAtMs
+        : (plan.expiresAtMs ?? null),
+    expired: false,
+  });
+
+  // Re-verify persisted non-closed order on mount so paid/refunded/expired/cancelled orders reflect live MP state.
   useEffect(() => {
     const stored = readStoredPixOrder(uid);
-    if (!stored || stored.closed || stored.paid || !user) return;
+    if (!stored || stored.closed || !user) return;
     let cancelled = false;
     void user
       .getIdToken()
@@ -313,10 +333,18 @@ function PlansModalContent({
           closed?: boolean;
           cancelable?: boolean;
           expiresAt?: string | null;
+          activationMode?: PixActivationMode;
+          activated?: boolean;
+          alreadyActivated?: boolean;
+          activationStatus?: PixActivationStatus;
+          activationReason?: string;
+          expiresAtMs?: number | null;
+          tier?: BillingTier | null;
         };
         if (cancelled) return;
         const updated: ActivePixOrderState = {
           ...stored,
+          tier: data.tier ?? stored.tier,
           status: data.status ?? stored.status,
           statusDetail: data.statusDetail ?? stored.statusDetail,
           paid: Boolean(data.paid),
@@ -324,9 +352,22 @@ function PlansModalContent({
           cancelable:
             typeof data.cancelable === 'boolean' ? data.cancelable : stored.cancelable,
           expiresAt: data.expiresAt ?? stored.expiresAt,
+          activationMode: data.activationMode ?? stored.activationMode,
+          activated: typeof data.activated === 'boolean' ? data.activated : stored.activated,
+          alreadyActivated:
+            typeof data.alreadyActivated === 'boolean'
+              ? data.alreadyActivated
+              : stored.alreadyActivated,
+          activationStatus: data.activationStatus ?? stored.activationStatus,
+          activationReason: data.activationReason,
+          expiresAtMs:
+            typeof data.expiresAtMs === 'number' ? data.expiresAtMs : stored.expiresAtMs,
         };
         setPixOrder(updated);
         writeStoredPixOrder(uid, updated);
+        if (updated.activated || updated.alreadyActivated) {
+          onPlanUpdated?.(buildActivatedPlan(updated.tier, updated.expiresAtMs));
+        }
       })
       .catch(() => {
         // Keep cached order visible if transient network issue occurs
@@ -334,6 +375,7 @@ function PlansModalContent({
     return () => {
       cancelled = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, user]);
 
   const scrollToPixPanel = () => {
@@ -1008,6 +1050,14 @@ function PlansModalContent({
               setPendingSwitchTarget(null);
               setPixNotice(null);
             }
+            if (
+              merged.activated ||
+              merged.alreadyActivated ||
+              merged.activationStatus === 'activated' ||
+              merged.activationStatus === 'already_activated'
+            ) {
+              onPlanUpdated?.(buildActivatedPlan(merged.tier, merged.expiresAtMs));
+            }
           }}
         />
 
@@ -1016,6 +1066,7 @@ function PlansModalContent({
           initialCode={initialPromoCode}
           onRequestSignIn={onRequestSignIn}
           onCloseModal={onClose}
+          onRedeemed={onPlanUpdated}
         />
 
         {/* 4. Footer Info Banner */}

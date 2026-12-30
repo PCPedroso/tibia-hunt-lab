@@ -4,12 +4,13 @@ import {
   isAdminActor,
   verifyUserRequest,
 } from '@/lib/server/firebaseAdminAuth';
-import { isPaymentBotConfigured } from '@/lib/server/firebase-robot';
 import {
   fetchMercadoPagoOrder,
   isMercadoPagoConfigured,
   isValidMercadoPagoOrderId,
 } from '@/lib/server/mercadopago';
+import { validateAndActivatePaidPixOrder } from '@/lib/server/pixActivation';
+import { validateAndRevokeRefundedPixOrder } from '@/lib/server/pixRefund';
 
 export async function GET(
   req: NextRequest,
@@ -54,6 +55,45 @@ export async function GET(
       }
     }
 
+    const normStatus = order.status.trim().toLowerCase();
+    const isRefundedOrChargedBack =
+      normStatus === 'refunded' || normStatus === 'charged_back';
+
+    if (isRefundedOrChargedBack) {
+      const revocation = await validateAndRevokeRefundedPixOrder(order).catch(() => null);
+      return NextResponse.json({
+        orderId: order.orderId,
+        status: order.status,
+        statusDetail: order.statusDetail,
+        paid: false,
+        closed: true,
+        cancelable: false,
+        amountBrl: order.amountBrl,
+        currency: order.currency,
+        expiresAt: order.expiresAt,
+        createdAt: order.createdAt,
+        tier: order.inferredTier,
+        durationDays: order.inferredDurationDays,
+        activationMode: 'auto_robot',
+        activated: false,
+        alreadyActivated: false,
+        activationStatus: 'not_paid',
+        revoked: revocation?.revoked ?? false,
+        alreadyRefunded: revocation?.alreadyRefunded ?? false,
+        nextTier: revocation?.nextTier ?? null,
+        nextExpiresAtMs: revocation?.nextExpiresAtMs ?? null,
+        expiresAtMs: null,
+      });
+    }
+
+    const activation = await validateAndActivatePaidPixOrder(order);
+    if (activation.activationStatus === 'error' && activation.errCode) {
+      console.error('[payments-status] bot activation failed softly', {
+        orderId: order.orderId,
+        code: activation.errCode,
+      });
+    }
+
     return NextResponse.json({
       orderId: order.orderId,
       status: order.status,
@@ -67,7 +107,14 @@ export async function GET(
       createdAt: order.createdAt,
       tier: order.inferredTier,
       durationDays: order.inferredDurationDays,
-      activationMode: isPaymentBotConfigured() ? 'auto_robot' : 'manual_starter_tier',
+      activationMode: activation.activationMode,
+      activated: activation.activated,
+      alreadyActivated: activation.alreadyActivated,
+      activationStatus: activation.activationStatus,
+      ...(activation.activationReason
+        ? { activationReason: activation.activationReason }
+        : {}),
+      expiresAtMs: activation.expiresAtMs,
     });
   } catch {
     return NextResponse.json(

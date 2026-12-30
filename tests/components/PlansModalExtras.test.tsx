@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   type ActivePixOrderState,
@@ -226,10 +226,66 @@ describe('PlansModalExtras', () => {
       expect(onCancelActive).toHaveBeenCalledTimes(1);
     });
 
-    it('renders confirmed paid state and switch-plan warning dialog', () => {
+    it('renders auto-activation copy for auto_robot, auto-activated confirmation with expiry, and manual fallback with retry button', () => {
+      const expiresAtMs = Date.UTC(2027, 0, 28, 12, 0, 0);
       const { rerender } = renderWithI18n(
         <PixCheckoutPanel
-          order={{ ...pendingOrder, paid: true, cancelable: false }}
+          order={{ ...pendingOrder, activationMode: 'auto_robot' }}
+          loading={false}
+          cancelling={false}
+          errorMsg={null}
+          noticeMsg={null}
+          pendingSwitchTarget={null}
+          onDismissSwitch={vi.fn()}
+          onConfirmCancelAndSwitch={vi.fn()}
+          onCancelActive={vi.fn()}
+          onClose={vi.fn()}
+          onStatusChange={vi.fn()}
+        />,
+      );
+      expect(
+        screen.getByText(/Ativação automática: assim que o Pix for confirmado/i),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Ambiente Starter Tier/i)).not.toBeInTheDocument();
+
+      rerender(
+        <PixCheckoutPanel
+          order={{
+            ...pendingOrder,
+            paid: true,
+            cancelable: false,
+            activationMode: 'auto_robot',
+            activationStatus: 'activated',
+            activated: true,
+            expiresAtMs,
+          }}
+          loading={false}
+          cancelling={false}
+          errorMsg={null}
+          noticeMsg={null}
+          pendingSwitchTarget={null}
+          onDismissSwitch={vi.fn()}
+          onConfirmCancelAndSwitch={vi.fn()}
+          onCancelActive={vi.fn()}
+          onClose={vi.fn()}
+          onStatusChange={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Plano Pro ativado automaticamente!')).toBeInTheDocument();
+      expect(screen.getByText(/Acesso liberado até/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Verificar pagamento' }),
+      ).not.toBeInTheDocument();
+
+      rerender(
+        <PixCheckoutPanel
+          order={{
+            ...pendingOrder,
+            paid: true,
+            cancelable: false,
+            activationMode: 'manual_starter_tier',
+            activationStatus: 'manual_required',
+          }}
           loading={false}
           cancelling={false}
           errorMsg={null}
@@ -243,6 +299,37 @@ describe('PlansModalExtras', () => {
         />,
       );
       expect(screen.getByText('Pagamento confirmado no Mercado Pago!')).toBeInTheDocument();
+      expect(screen.getByText(/Ambiente Starter Tier/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Verificar pagamento' }),
+      ).toBeInTheDocument();
+
+      rerender(
+        <PixCheckoutPanel
+          order={{
+            ...pendingOrder,
+            paid: false,
+            closed: true,
+            cancelable: false,
+            status: 'refunded',
+            statusDetail: 'refunded',
+          }}
+          loading={false}
+          cancelling={false}
+          errorMsg={null}
+          noticeMsg={null}
+          pendingSwitchTarget={null}
+          onDismissSwitch={vi.fn()}
+          onConfirmCancelAndSwitch={vi.fn()}
+          onCancelActive={vi.fn()}
+          onClose={vi.fn()}
+          onStatusChange={vi.fn()}
+        />,
+      );
+      expect(
+        screen.getByText('Este Pix foi reembolsado (estornado no Mercado Pago).'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Pagamento confirmado/i)).not.toBeInTheDocument();
 
       rerender(
         <PixCheckoutPanel
@@ -260,6 +347,86 @@ describe('PlansModalExtras', () => {
         />,
       );
       expect(screen.getByRole('button', { name: 'Cancelar atual e gerar novo' })).toBeInTheDocument();
+    });
+
+    it('auto-polls payment status, pauses while tab is hidden, and renders 7-day refund note', async () => {
+      vi.useFakeTimers();
+      try {
+        const onStatusChange = vi.fn();
+        vi.mocked(fetch).mockImplementation(() =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({
+                status: 'action_required',
+                statusDetail: 'waiting_transfer',
+                paid: false,
+                closed: false,
+                cancelable: true,
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          ),
+        );
+
+        renderWithI18n(
+          <PixCheckoutPanel
+            order={{
+              ...pendingOrder,
+              expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+            }}
+            loading={false}
+            cancelling={false}
+            errorMsg={null}
+            noticeMsg={null}
+            pendingSwitchTarget={null}
+            onDismissSwitch={vi.fn()}
+            onConfirmCancelAndSwitch={vi.fn()}
+            onCancelActive={vi.fn()}
+            onClose={vi.fn()}
+            onStatusChange={onStatusChange}
+          />,
+        );
+
+        expect(screen.getByText(/7 dias/i)).toBeInTheDocument();
+
+        // Advance past the first 5s adaptive poll interval
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_500);
+        });
+        expect(fetch).toHaveBeenCalledTimes(1);
+
+        // Hide tab -> polling pauses and does not fire another request
+        await act(async () => {
+          Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            value: 'hidden',
+          });
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(15_000);
+        });
+        expect(fetch).toHaveBeenCalledTimes(1);
+
+        // Restore visibility -> resumes immediately
+        await act(async () => {
+          Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            value: 'visible',
+          });
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(100);
+        });
+        expect(fetch).toHaveBeenCalledTimes(2);
+      } finally {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value: 'visible',
+        });
+        vi.useRealTimers();
+      }
     });
   });
 });

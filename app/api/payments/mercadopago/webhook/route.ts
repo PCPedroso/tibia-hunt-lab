@@ -1,11 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getBillingOffer } from '@/lib/billing';
-import {
-  RobotActivationError,
-  activatePixOrderWithBot,
-  isPaymentBotConfigured,
-  lookupLegacyPixOrderOwner,
-} from '@/lib/server/firebase-robot';
 import {
   fetchMercadoPagoOrder,
   isMercadoPagoConfigured,
@@ -13,6 +6,8 @@ import {
   isValidMercadoPagoOrderId,
   verifyMercadoPagoWebhookSignature,
 } from '@/lib/server/mercadopago';
+import { validateAndActivatePaidPixOrder } from '@/lib/server/pixActivation';
+import { validateAndRevokeRefundedPixOrder } from '@/lib/server/pixRefund';
 
 export async function POST(req: NextRequest) {
   if (!isMercadoPagoWebhookConfigured() || !isMercadoPagoConfigured()) {
@@ -65,7 +60,36 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!order.paid) {
+  const normStatus = order.status.trim().toLowerCase();
+  if (normStatus === 'refunded' || normStatus === 'charged_back') {
+    const revocation = await validateAndRevokeRefundedPixOrder(order);
+    if (revocation.retryable) {
+      console.error('[mercadopago-webhook] temporary revocation error', {
+        orderId: order.orderId,
+        code: revocation.errorCode ?? 'unknown',
+      });
+      return NextResponse.json(
+        { error: 'revocation_temporary_failure' },
+        { status: 500 },
+      );
+    }
+    return NextResponse.json({
+      received: true,
+      verified: true,
+      activated: false,
+      revoked: revocation.revoked,
+      alreadyRefunded: revocation.alreadyRefunded,
+      orderId: order.orderId,
+      status: order.status,
+      paid: false,
+      nextTier: revocation.nextTier,
+      nextExpiresAtMs: revocation.nextExpiresAtMs,
+    });
+  }
+
+  const result = await validateAndActivatePaidPixOrder(order);
+
+  if (result.activationReason === 'not_paid') {
     return NextResponse.json({
       received: true,
       verified: true,
@@ -77,54 +101,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (order.currency.trim().toUpperCase() !== 'BRL') {
-    console.warn('[mercadopago-webhook] rejected non-BRL order', {
-      orderId: order.orderId,
-      currency: order.currency,
-    });
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: false,
-      reason: 'currency_mismatch',
-      orderId: order.orderId,
-    });
-  }
-
-  if (!order.inferredTier || !order.inferredDurationDays) {
-    console.warn('[mercadopago-webhook] unrecognized plan reference', {
-      orderId: order.orderId,
-      externalReference: order.externalReference,
-    });
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: false,
-      reason: 'unrecognized_plan_reference',
-      orderId: order.orderId,
-    });
-  }
-
-  const expectedOffer = getBillingOffer(
-    order.inferredTier,
-    order.inferredDurationDays,
-  );
-  if (Math.abs(order.amountBrl - expectedOffer.amountBrl) >= 0.01) {
-    console.warn('[mercadopago-webhook] amount mismatch', {
-      orderId: order.orderId,
-      expected: expectedOffer.amountFormattedApi,
-      received: order.amountFormatted,
-    });
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: false,
-      reason: 'amount_mismatch',
-      orderId: order.orderId,
-    });
-  }
-
-  if (!isPaymentBotConfigured()) {
+  if (result.activationReason === 'bot_not_configured') {
     console.error('[mercadopago-webhook] payment bot credentials missing', {
       orderId: order.orderId,
     });
@@ -134,73 +111,48 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  try {
-    let targetUserId = order.inferredUserId;
-    let targetEmail = order.payerEmail;
-
-    if (!targetUserId) {
-      const legacy = await lookupLegacyPixOrderOwner(order.orderId);
-      if (legacy) {
-        targetUserId = legacy.ownerId;
-        targetEmail = legacy.payerEmail ?? targetEmail;
-      }
-    }
-
-    const activation = await activatePixOrderWithBot({
-      orderId: order.orderId,
-      userId: targetUserId,
-      payerEmail: targetEmail,
-      tier: expectedOffer.tier,
-      durationDays: expectedOffer.durationDays,
-      amountBrl: expectedOffer.amountBrl,
-      externalReference: order.externalReference,
-    });
-
-    console.info('[mercadopago-webhook] processed verified Pix order', {
-      orderId: order.orderId,
-      outcome: activation.outcome,
-      tier: activation.tier,
-      durationDays: expectedOffer.durationDays,
-      activationMode: 'auto_robot',
-    });
-
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: activation.outcome === 'activated',
-      alreadyActivated: activation.outcome === 'already_activated',
-      activationMode: 'auto_robot',
-      orderId: order.orderId,
-      tier: activation.tier,
-      durationDays: expectedOffer.durationDays,
-      expiresAtMs: activation.expiresAtMs,
-    });
-  } catch (err) {
-    if (err instanceof RobotActivationError && !err.retryable) {
-      console.warn('[mercadopago-webhook] permanent activation skip', {
-        orderId: order.orderId,
-        code: err.code,
-      });
-      return NextResponse.json({
-        received: true,
-        verified: true,
-        activated: false,
-        reason: err.code,
-        orderId: order.orderId,
-      });
-    }
-
-    const errCode =
-      err && typeof err === 'object' && 'code' in err
-        ? String((err as { code?: unknown }).code ?? 'unknown')
-        : 'unknown';
+  if (result.retryable) {
     console.error('[mercadopago-webhook] temporary activation error', {
       orderId: order.orderId,
-      code: errCode,
+      code: result.errCode ?? result.activationReason ?? 'unknown',
     });
     return NextResponse.json(
       { error: 'activation_temporary_failure' },
       { status: 500 },
     );
   }
+
+  if (!result.activated && !result.alreadyActivated) {
+    console.warn('[mercadopago-webhook] permanent activation skip', {
+      orderId: order.orderId,
+      code: result.activationReason ?? 'unknown',
+    });
+    return NextResponse.json({
+      received: true,
+      verified: true,
+      activated: false,
+      reason: result.activationReason,
+      orderId: order.orderId,
+    });
+  }
+
+  console.info('[mercadopago-webhook] processed verified Pix order', {
+    orderId: order.orderId,
+    outcome: result.activationStatus,
+    tier: result.tier,
+    durationDays: result.durationDays,
+    activationMode: result.activationMode,
+  });
+
+  return NextResponse.json({
+    received: true,
+    verified: true,
+    activated: result.activated,
+    alreadyActivated: result.alreadyActivated,
+    activationMode: result.activationMode,
+    orderId: order.orderId,
+    tier: result.tier,
+    durationDays: result.durationDays,
+    expiresAtMs: result.expiresAtMs,
+  });
 }
