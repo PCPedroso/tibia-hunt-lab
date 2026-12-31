@@ -1,12 +1,5 @@
 {
   "version": 1,
-  "updatedAtIso": "2026-12-31T21:52:42.587Z",
-  "locks": [
-    {
-      "path": "package.json",
-      "owner": "pcpcryptotransfer@gmail.com",
-      "createdAtIso": "2026-12-31T21:52:42.587Z",
-      "expiresAtIso": "2026-12-31T23:52:42.587Z"
-    }
-  ]
+  "updatedAtIso": "2026-12-31T21:52:45.555Z",
+  "locks": []
 }
