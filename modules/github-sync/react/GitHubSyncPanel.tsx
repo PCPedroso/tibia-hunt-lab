@@ -28,6 +28,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { generateGitHubSyncSuggestion } from '../core/suggestion';
+import { buildAgentSyncPrompt } from '../core/agentPrompt';
 import type {
   AdoptAnchorResponse,
   BackupsListResponse,
@@ -169,7 +170,8 @@ function computeSafeDefaultSelection(
       if (isForeignLock(entry, actorEmail)) continue;
       if (entry.policy?.action === 'manual-review') continue;
       if (isThreeWay) {
-        if (entry.relation === 'local-only') {
+        // Safe 3-way default: never auto-select remote deletions ("Ausente aqui (no GitHub)")
+        if (entry.relation === 'local-only' && entry.status !== 'deleted') {
           selected.add(entry.path);
         }
       } else {
@@ -472,6 +474,7 @@ export function GitHubSyncPanel({
   const [confirmPull, setConfirmPull] = useState(false);
   const [initializeAnchor, setInitializeAnchor] = useState(true);
   const [copiedPullPaths, setCopiedPullPaths] = useState(false);
+  const [copiedAgentPrompt, setCopiedAgentPrompt] = useState(false);
 
   // Submit & result states
   const [submitting, setSubmitting] = useState(false);
@@ -1079,6 +1082,26 @@ export function GitHubSyncPanel({
 
   function handleClearSelection() {
     setSelectedPaths(new Set());
+  }
+
+  const agentPromptInfo = useMemo(
+    () =>
+      buildAgentSyncPrompt({
+        status,
+        diff,
+        branch: effectiveTargetBranch,
+      }),
+    [status, diff, effectiveTargetBranch],
+  );
+
+  async function handleCopyAgentPrompt() {
+    try {
+      await navigator.clipboard.writeText(agentPromptInfo.prompt);
+      setCopiedAgentPrompt(true);
+      window.setTimeout(() => setCopiedAgentPrompt(false), 2500);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts.
+    }
   }
 
   function handleApplyPrefix(prefix: string) {
@@ -1779,6 +1802,21 @@ export function GitHubSyncPanel({
             <GitBranch className="h-3.5 w-3.5" />
             {diffLoading ? 'Comparando...' : `Comparar com ${effectiveTargetBranch}`}
           </button>
+          {status?.environment === 'development' && status?.remoteHead ? (
+            <button
+              type="button"
+              onClick={() => void handleCopyAgentPrompt()}
+              title={agentPromptInfo.tooltip}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--gs-accent,#d4a24c)]/50 bg-[var(--gs-surface,#131620)] px-3 py-1.5 text-xs font-medium text-[var(--gs-text,#f1f3f9)] transition-colors duration-150 hover:border-[var(--gs-accent,#d4a24c)] hover:bg-[var(--gs-surface-high,#1a1e2b)]"
+            >
+              {copiedAgentPrompt ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gs-ok,#34d399)]" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-[var(--gs-accent,#d4a24c)]" aria-hidden="true" />
+              )}
+              {copiedAgentPrompt ? 'Prompt copiado!' : agentPromptInfo.label}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -3297,13 +3335,27 @@ export function GitHubSyncPanel({
                         ) : null}
 
                         {status?.environment === 'development' ? (
-                          <div className="rounded-md border border-[var(--gs-warn,#fbbf24)]/35 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] p-2.5 text-[11px] text-[var(--gs-text,#f1f3f9)]">
-                            <p className="font-medium text-[var(--gs-warn,#fbbf24)]">
-                              Container de desenvolvimento (HMR desativado)
-                            </p>
-                            <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
-                              Alterações aplicadas via API gravam no disco do container (podem exigir reinício do servidor + <span className="font-mono">Ctrl+Shift+R</span> e podem ser revertidas se o container reiniciar antes de um snapshot da IDE).
-                            </p>
+                          <div className="space-y-2 rounded-md border border-[var(--gs-warn,#fbbf24)]/35 bg-[var(--gs-warn-bg,rgba(245,158,11,0.14))] p-2.5 text-[11px] text-[var(--gs-text,#f1f3f9)]">
+                            <div>
+                              <p className="font-medium text-[var(--gs-warn,#fbbf24)]">
+                                Container de desenvolvimento (preferir Pull via chat)
+                              </p>
+                              <p className="mt-0.5 text-[var(--gs-muted,#9ca3af)]">
+                                Baixar direto pela API pode ser revertido pelo snapshot do AI Studio na próxima mensagem. Copie o prompt econômico abaixo e cole no chat para gravar de forma permanente.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyAgentPrompt()}
+                              className="inline-flex items-center gap-1.5 rounded border border-[var(--gs-warn,#fbbf24)]/50 bg-[var(--gs-surface,#131620)] px-2.5 py-1 text-[11px] font-medium text-[var(--gs-text,#f1f3f9)] hover:border-[var(--gs-warn,#fbbf24)]"
+                            >
+                              {copiedAgentPrompt ? (
+                                <CheckCircle2 className="h-3 w-3 text-[var(--gs-ok,#34d399)]" aria-hidden="true" />
+                              ) : (
+                                <Copy className="h-3 w-3 text-[var(--gs-warn,#fbbf24)]" aria-hidden="true" />
+                              )}
+                              {copiedAgentPrompt ? 'Prompt copiado!' : `${agentPromptInfo.label} (recomendado)`}
+                            </button>
                           </div>
                         ) : null}
 
