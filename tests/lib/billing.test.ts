@@ -35,13 +35,11 @@ describe('billing catalog & expiration model', () => {
     expect(getBillingOffer('elite', 30).amountBrl).toBe(29.9);
     expect(getBillingOffer('elite', 90).amountBrl).toBe(74.9);
     expect(getBillingOffer('elite', 365).amountBrl).toBe(269.0);
-
     expect(computeSavingsPct('pro', 30)).toBe(0);
     expect(computeSavingsPct('pro', 90)).toBeGreaterThanOrEqual(16);
     expect(computeSavingsPct('pro', 365)).toBeGreaterThanOrEqual(24);
     expect(computeSavingsPct('elite', 90)).toBeGreaterThanOrEqual(16);
     expect(computeSavingsPct('elite', 365)).toBeGreaterThanOrEqual(24);
-
     expect(isBillingTier('pro')).toBe(true);
     expect(isBillingTier('free')).toBe(false);
     expect(isBillingDuration(90)).toBe(true);
@@ -54,7 +52,6 @@ describe('billing catalog & expiration model', () => {
     expect(computeNextExpirationMs(activeEnd, 30, now)).toBe(activeEnd + 30 * DAY_MS);
     expect(computeNextExpirationMs(now - DAY_MS, 30, now)).toBe(now + 30 * DAY_MS);
     expect(computeNextExpirationMs(null, 90, now)).toBe(now + 90 * DAY_MS);
-
     expect(isPlanExpired(now - 1, now)).toBe(true);
     expect(isPlanExpired(now + 1000, now)).toBe(false);
     expect(isPlanExpired(null, now)).toBe(false);
@@ -167,7 +164,6 @@ describe('Mercado Pago Orders API helpers', () => {
         ],
       },
     });
-
     expect(normalized.orderId).toBe('ORD01TEST');
     expect(normalized.amountBrl).toBe(14.9);
     expect(normalized.paid).toBe(false);
@@ -177,13 +173,11 @@ describe('Mercado Pago Orders API helpers', () => {
     expect(normalized.inferredDurationDays).toBe(30);
     expect(normalized.qrCode).toBe('000201PIXCODE');
     expect(normalized.qrCodeBase64).toBe('QUJDRA==');
-
     expect(isMercadoPagoOrderClosed('canceled')).toBe(true);
     expect(isMercadoPagoOrderClosed('expired')).toBe(true);
     expect(isMercadoPagoOrderClosed('action_required')).toBe(false);
     expect(isMercadoPagoOrderCancelable('action_required')).toBe(true);
     expect(isMercadoPagoOrderCancelable('processed')).toBe(false);
-
     expect(parseExternalReferenceMeta('thl_elite_365d_abc123')).toEqual({
       tier: 'elite',
       durationDays: 365,

@@ -12,6 +12,7 @@ export class MercadoPagoApiError extends Error {
   status: number;
   codes: string[];
   xRequestId?: string;
+
   constructor(
     message: string,
     status: number,
@@ -224,7 +225,6 @@ function readRefundedAmount(
 ): number {
   const fromPayment = Number.parseFloat(String(payment.refunded_amount ?? ''));
   if (Number.isFinite(fromPayment) && fromPayment > 0) return fromPayment;
-
   const transactions = data.transactions as Record<string, unknown> | undefined;
   const refunds = Array.isArray(transactions?.refunds)
     ? (transactions.refunds as Array<Record<string, unknown>>)
@@ -284,6 +284,7 @@ export function normalizeMercadoPagoOrder(
   const rawPaymentStatusDetail = String(payment.status_detail ?? '');
   const status = rawOrderStatus.trim().toLowerCase() === 'refunded' ? rawOrderStatus : rawPaymentStatus;
   const statusDetail = rawPaymentStatusDetail || rawOrderStatusDetail;
+
   const totalAmountStr = String(raw.total_amount ?? payment.amount ?? '0');
   const parsedAmount = Number.parseFloat(totalAmountStr);
   const amountBrl = Number.isFinite(parsedAmount) ? parsedAmount : 0;
@@ -324,6 +325,7 @@ export function normalizeMercadoPagoOrder(
   const descriptionRaw = raw.description ?? null;
   const paymentIdRaw = payment.id ?? null;
   const paymentMethodIdRaw = paymentMethod.id ?? null;
+
   const paid = !refunded && isMercadoPagoOrderPaid(status, statusDetail);
   const closed = refunded || isMercadoPagoOrderClosed(status);
   const cancelable = !paid && !refunded && !closed && isMercadoPagoOrderCancelable(status);
@@ -451,7 +453,6 @@ export async function fetchMercadoPagoOrder(orderId: string): Promise<Normalized
   }
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
-
   const res = await fetch(`${baseUrl}/v1/orders/${encodeURIComponent(orderId)}`, {
     method: 'GET',
     headers: {
@@ -460,11 +461,9 @@ export async function fetchMercadoPagoOrder(orderId: string): Promise<Normalized
     },
     cache: 'no-store',
   });
-
   if (!res.ok) {
     throw await readMercadoPagoError(res, 'Mercado Pago Order lookup failed');
   }
-
   const payload = (await res.json()) as Record<string, unknown>;
   return normalizeMercadoPagoOrder(payload);
 }
@@ -479,7 +478,6 @@ export async function cancelMercadoPagoOrder(
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
-
   const current = await fetchMercadoPagoOrder(orderId);
   if (current.paid) {
     return { outcome: 'already_paid', order: current };
@@ -529,7 +527,6 @@ export async function refundMercadoPagoOrder(
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
-
   const current = await fetchMercadoPagoOrder(orderId);
   if (current.refunded) {
     return { outcome: 'already_refunded', order: current };
@@ -621,7 +618,6 @@ export async function listMercadoPagoOrders(
 
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
-
   const res = await fetch(`${baseUrl}/v1/orders?${params.toString()}`, {
     method: 'GET',
     headers: {
@@ -630,7 +626,6 @@ export async function listMercadoPagoOrders(
     },
     cache: 'no-store',
   });
-
   if (!res.ok) {
     throw await readMercadoPagoError(res, 'Mercado Pago Orders list failed');
   }

@@ -147,7 +147,6 @@ export function AdminSupportTicketsTab({
             </p>
           </div>
         </div>
-
         <button
           type="button"
           disabled={loading}
@@ -220,7 +219,6 @@ export function AdminSupportTicketsTab({
                         {ticket.ownerEmail}
                       </span>
                     </div>
-
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--thl-text-muted)]">
                       <button
                         type="button"
@@ -255,7 +253,6 @@ export function AdminSupportTicketsTab({
                       )}
                     </div>
                   </div>
-
                   <span className="font-mono text-[11px] text-[var(--thl-text-muted)] shrink-0">
                     {ticket.createdAtMs
                       ? new Date(ticket.createdAtMs).toLocaleString(locale)

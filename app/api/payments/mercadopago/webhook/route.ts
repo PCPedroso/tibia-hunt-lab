@@ -34,7 +34,6 @@ export async function POST(req: NextRequest) {
       ? String(dataObj.id)
       : '');
   const dataId = dataIdRaw.trim();
-
   if (!dataId || !isValidMercadoPagoOrderId(dataId)) {
     return NextResponse.json({ error: 'invalid_data_id' }, { status: 400 });
   }
@@ -44,7 +43,6 @@ export async function POST(req: NextRequest) {
     xRequestId: req.headers.get('x-request-id'),
     dataId,
   });
-
   if (!isValidSignature) {
     return NextResponse.json({ error: 'invalid_signature' }, { status: 401 });
   }
@@ -138,7 +136,6 @@ export async function POST(req: NextRequest) {
       durationDays: result.durationDays,
       activationMode: 'auto_robot',
     });
-
     return NextResponse.json({
       received: true,
       verified: true,

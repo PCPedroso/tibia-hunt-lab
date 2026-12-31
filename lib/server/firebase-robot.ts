@@ -33,8 +33,8 @@ if (typeof window !== 'undefined') {
 
 export const PAYMENT_BOT_UID = 'nLCCfISOnQcCbxYdsFB1h4gQPAD2';
 export const PAYMENT_BOT_ACTOR_LABEL = 'bot:mercadopago_pix';
-const BOT_APP_NAME = 'payment-bot';
 
+const BOT_APP_NAME = 'payment-bot';
 const ROOT_ADMIN_EMAILS = new Set([
   'pclpedroso@gmail.com',
   'pclpmarketing@gmail.com',
@@ -141,7 +141,6 @@ function getBotInstances(): { auth: Auth; db: Firestore } {
   if (cachedApp && cachedAuth && cachedDb) {
     return { auth: cachedAuth, db: cachedDb };
   }
-
   const existing = getApps().find((a) => a.name === BOT_APP_NAME);
   cachedApp = existing ?? initializeApp(firebaseConfig, BOT_APP_NAME);
   cachedAuth = getAuth(cachedApp);
@@ -155,7 +154,6 @@ async function ensureBotSignedIn(forceRefresh = false): Promise<{
   db: Firestore;
 }> {
   const { auth, db } = getBotInstances();
-
   if (!authReadyPromise) {
     authReadyPromise = setPersistence(auth, inMemoryPersistence).catch(() => {
       // Node.js runtimes already use in-memory persistence; keep flowing safely.
@@ -183,7 +181,6 @@ async function ensureBotSignedIn(forceRefresh = false): Promise<{
       false,
     );
   }
-
   return { auth, db };
 }
 
@@ -254,7 +251,6 @@ export async function activatePixOrderWithBot(
 ): Promise<ActivatePixOrderResult> {
   const runOnce = async (forceReauth: boolean): Promise<ActivatePixOrderResult> => {
     const { db } = await ensureBotSignedIn(forceReauth);
-
     const orderRef = doc(db, 'pix_orders', input.orderId);
 
     return runTransaction(db, async (tx) => {
@@ -289,7 +285,6 @@ export async function activatePixOrderWithBot(
 
       const userRef = doc(db, 'users', targetUserId);
       const subRef = doc(db, 'users', targetUserId, 'subscription', 'plan');
-
       const [userSnap, subSnap] = await Promise.all([
         tx.get(userRef),
         tx.get(subRef),
@@ -424,7 +419,6 @@ export async function rollbackPixOrderWithBot(
   input: RollbackPixOrderInput,
 ): Promise<RollbackPixOrderResult> {
   const cleanReason = sanitizeRefundReason(input.refundReason);
-
   const runOnce = async (forceReauth: boolean): Promise<RollbackPixOrderResult> => {
     const { db } = await ensureBotSignedIn(forceReauth);
     const orderRef = doc(db, 'pix_orders', input.orderId);
@@ -461,7 +455,6 @@ export async function rollbackPixOrderWithBot(
 
       const userRef = doc(db, 'users', targetUserId);
       const subRef = doc(db, 'users', targetUserId, 'subscription', 'plan');
-
       const [userSnap, subSnap] = await Promise.all([
         tx.get(userRef),
         tx.get(subRef),
@@ -514,7 +507,6 @@ export async function rollbackPixOrderWithBot(
           const freeLimits = PLAN_LIMITS.free;
           nextTier = 'free';
           nextExpiresAtMs = null;
-
           tx.update(subRef, {
             ownerId: targetUserId,
             tier: freeLimits.tier,
@@ -525,7 +517,6 @@ export async function rollbackPixOrderWithBot(
             durationDays: null,
             updatedAt: serverTimestamp(),
           });
-
           if (grantRef && grantSnap?.exists()) {
             const gData = grantSnap.data() as Record<string, unknown>;
             const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
@@ -544,7 +535,6 @@ export async function rollbackPixOrderWithBot(
           const nextExpiresTs = Timestamp.fromMillis(reducedMs);
           nextTier = currentTier;
           nextExpiresAtMs = reducedMs;
-
           tx.update(subRef, {
             ownerId: targetUserId,
             tier: nextLimits.tier,
@@ -555,7 +545,6 @@ export async function rollbackPixOrderWithBot(
             durationDays: input.durationDays,
             updatedAt: serverTimestamp(),
           });
-
           if (grantRef && grantSnap?.exists()) {
             const gData = grantSnap.data() as Record<string, unknown>;
             const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
@@ -630,15 +619,12 @@ export async function processVerifiedMercadoPagoOrder(
   if (!order.paid && !order.refunded) {
     return { status: 'not_paid', orderId: order.orderId };
   }
-
   if (order.currency.trim().toUpperCase() !== 'BRL') {
     return { status: 'currency_mismatch', orderId: order.orderId };
   }
-
   if (!order.inferredTier || !order.inferredDurationDays) {
     return { status: 'unrecognized_plan_reference', orderId: order.orderId };
   }
-
   const expectedOffer = getBillingOffer(
     order.inferredTier,
     order.inferredDurationDays,
