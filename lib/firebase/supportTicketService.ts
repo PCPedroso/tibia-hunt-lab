@@ -123,7 +123,6 @@ export async function createRefundSupportTicket(
 
   const ticketId = buildTicketId(cleanOrderId);
   const ref = doc(db, 'support_tickets', ticketId);
-
   await setDoc(ref, {
     ticketId,
     orderId: cleanOrderId,

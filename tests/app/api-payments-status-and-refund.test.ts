@@ -289,7 +289,6 @@ describe('POST /api/payments/[id]/refund', () => {
         'unprocessable_entity',
       ]),
     );
-
     const res = await REFUND_POST(
       new NextRequest('http://localhost:3000/api/payments/ORD_TEST_123456/refund', {
         method: 'POST',

@@ -130,6 +130,7 @@ export function SubscriptionHistoryCard({
         setLoading(true);
         setLoadError(null);
       }
+
       try {
         const token = await user.getIdToken();
         const res = await fetch('/api/payments/history', {
@@ -424,7 +425,6 @@ export function SubscriptionHistoryCard({
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
-
           {visibleFeedback.kind === 'error' && visibleFeedback.failedRefund && (
             <div className="flex flex-wrap items-center gap-2 pl-6">
               {existingOpenTicket ? (
@@ -523,7 +523,6 @@ export function SubscriptionHistoryCard({
                       </span>
                     )}
                   </div>
-
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--thl-text-muted)]">
                     <button
                       type="button"
@@ -556,7 +555,6 @@ export function SubscriptionHistoryCard({
                     )}
                   </div>
                 </div>
-
                 {order.refundEligible && (
                   <button
                     type="button"
@@ -602,7 +600,6 @@ export function SubscriptionHistoryCard({
                 ID: {refundTarget.orderId}
               </p>
             </div>
-
             <div className="space-y-1.5">
               <label
                 htmlFor="thl-refund-reason-input"
@@ -620,7 +617,6 @@ export function SubscriptionHistoryCard({
                 className="w-full min-h-[38px] px-3 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)]"
               />
             </div>
-
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -680,13 +676,11 @@ export function SubscriptionHistoryCard({
                 </p>
               )}
             </div>
-
             {ticketError && (
               <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/35 rounded-lg px-3 py-2">
                 {ticketError}
               </p>
             )}
-
             <div className="space-y-1.5">
               <label
                 htmlFor="thl-ticket-message-input"
@@ -704,7 +698,6 @@ export function SubscriptionHistoryCard({
                 className="w-full px-3 py-2 rounded-lg bg-[var(--thl-bg)] border border-[var(--thl-border)] text-xs text-[var(--thl-text)] focus:outline-none focus:border-[var(--thl-accent)] resize-none"
               />
             </div>
-
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"

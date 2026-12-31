@@ -170,7 +170,6 @@ export async function POST(
     let rollbackStatus = 'manual_required';
     let nextTier: string | undefined;
     let expiresAtMs: number | null = null;
-
     if (isPaymentBotConfigured()) {
       try {
         const processed = await processVerifiedMercadoPagoOrder(result.order, {
