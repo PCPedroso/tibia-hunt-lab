@@ -28,15 +28,6 @@ import {
 } from '@/lib/firebase/adminService';
 import type { SubscriptionPlan } from '@/lib/plans';
 
-export type PixActivationMode = 'auto_robot' | 'manual_starter_tier';
-
-export type PixActivationStatus =
-  | 'activated'
-  | 'already_activated'
-  | 'not_paid'
-  | 'manual_required'
-  | 'error';
-
 export interface ActivePixOrderState {
   orderId: string;
   tier: BillingTier;
@@ -51,12 +42,23 @@ export interface ActivePixOrderState {
   qrCodeBase64: string | null;
   ticketUrl: string | null;
   expiresAt: string | null;
-  activationMode?: PixActivationMode;
+  activationMode?: 'auto_robot' | 'manual_starter_tier';
   activated?: boolean;
   alreadyActivated?: boolean;
-  activationStatus?: PixActivationStatus;
+  refunded?: boolean;
+  refundRolledBack?: boolean;
+  alreadyRefunded?: boolean;
+  activationStatus?:
+    | 'activated'
+    | 'already_activated'
+    | 'rolled_back'
+    | 'already_refunded'
+    | 'not_paid'
+    | 'manual_required'
+    | 'error';
   activationReason?: string;
   expiresAtMs?: number | null;
+  planTier?: string;
 }
 
 interface PixCheckoutPanelProps {
@@ -71,18 +73,6 @@ interface PixCheckoutPanelProps {
   onCancelActive: () => void;
   onClose: () => void;
   onStatusChange: (next: Partial<ActivePixOrderState>) => void;
-}
-
-const POLL_FAST_MS = 5_000;
-const POLL_STEADY_MS = 12_000;
-const POLL_FAST_WINDOW_MS = 120_000;
-const POLL_MAX_BACKOFF_MS = 45_000;
-
-function computeNextPollDelayMs(elapsedMs: number, consecutiveErrors: number): number {
-  if (consecutiveErrors > 0) {
-    return Math.min(POLL_MAX_BACKOFF_MS, 15_000 * consecutiveErrors);
-  }
-  return elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_STEADY_MS;
 }
 
 function formatCountdown(expiresAtIso: string | null, nowMs: number): string | null {
@@ -115,34 +105,20 @@ export function PixCheckoutPanel({
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [pollIntervalSec, setPollIntervalSec] = useState<number>(POLL_FAST_MS / 1000);
-  const [isTabVisible, setIsTabVisible] = useState<boolean>(() =>
-    typeof document === 'undefined' ? true : document.visibilityState === 'visible',
-  );
-
   const inFlightRef = useRef(false);
-  const pollFailuresRef = useRef(0);
-  const pollStartedAtRef = useRef<number>(0);
-  const latestOrderRef = useRef<ActivePixOrderState | null>(order);
   const onStatusChangeRef = useRef(onStatusChange);
-  const didFinalExpiredCheckRef = useRef(false);
-
-  useEffect(() => {
-    latestOrderRef.current = order;
-  }, [order]);
+  const orderRef = useRef(order);
 
   useEffect(() => {
     onStatusChangeRef.current = onStatusChange;
   }, [onStatusChange]);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const handleVisibility = () => {
-      setIsTabVisible(document.visibilityState === 'visible');
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
+    orderRef.current = order;
+  }, [order]);
+
+  const isActivePending = Boolean(order && !order.paid && !order.closed);
+  const activeOrderId = isActivePending ? order?.orderId ?? null : null;
 
   useEffect(() => {
     if (!order?.expiresAt || order.paid || order.closed) return;
@@ -150,10 +126,10 @@ export function PixCheckoutPanel({
     return () => window.clearInterval(timer);
   }, [order?.expiresAt, order?.paid, order?.closed]);
 
-  const checkStatusInternal = useCallback(
-    async (silent: boolean): Promise<'ok' | 'stopped' | 'error'> => {
-      const currentOrder = latestOrderRef.current;
-      if (!currentOrder || !user || inFlightRef.current) return 'stopped';
+  const checkOrderStatus = useCallback(
+    async (silent: boolean) => {
+      const currentOrder = orderRef.current;
+      if (!currentOrder || !user || inFlightRef.current) return;
       inFlightRef.current = true;
       if (!silent) {
         setChecking(true);
@@ -161,55 +137,74 @@ export function PixCheckoutPanel({
       }
       try {
         const idToken = await user.getIdToken();
-        const res = await fetch(`/api/payments/${encodeURIComponent(currentOrder.orderId)}`, {
-          headers: { Authorization: `Bearer ${idToken}` },
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/payments/${encodeURIComponent(currentOrder.orderId)}`,
+          {
+            headers: { Authorization: `Bearer ${idToken}` },
+            cache: 'no-store',
+          },
+        );
         if (!res.ok) {
-          pollFailuresRef.current += 1;
           if (!silent) setCheckError(dict.plans.pixErrorGeneric);
-          return 'error';
+          return;
         }
         const data = (await res.json()) as {
           status?: string;
           statusDetail?: string;
           paid?: boolean;
+          refunded?: boolean;
           closed?: boolean;
           cancelable?: boolean;
           expiresAt?: string | null;
-          activationMode?: PixActivationMode;
+          activationMode?: 'auto_robot' | 'manual_starter_tier';
           activated?: boolean;
           alreadyActivated?: boolean;
-          activationStatus?: PixActivationStatus;
+          refundRolledBack?: boolean;
+          alreadyRefunded?: boolean;
+          activationStatus?: ActivePixOrderState['activationStatus'];
           activationReason?: string;
           expiresAtMs?: number | null;
+          planTier?: string;
         };
-        pollFailuresRef.current = 0;
-        if (!silent) setCheckError(null);
-        onStatusChangeRef.current({
-          status: data.status ?? currentOrder.status,
-          statusDetail: data.statusDetail ?? currentOrder.statusDetail,
-          paid: Boolean(data.paid),
-          closed: Boolean(data.closed),
-          cancelable:
-            typeof data.cancelable === 'boolean' ? data.cancelable : currentOrder.cancelable,
-          expiresAt: data.expiresAt ?? currentOrder.expiresAt,
-          activationMode: data.activationMode ?? currentOrder.activationMode,
-          activated: typeof data.activated === 'boolean' ? data.activated : currentOrder.activated,
-          alreadyActivated:
-            typeof data.alreadyActivated === 'boolean'
-              ? data.alreadyActivated
-              : currentOrder.alreadyActivated,
-          activationStatus: data.activationStatus ?? currentOrder.activationStatus,
-          activationReason: data.activationReason,
-          expiresAtMs:
-            typeof data.expiresAtMs === 'number' ? data.expiresAtMs : currentOrder.expiresAtMs,
-        });
-        return data.paid || data.closed ? 'stopped' : 'ok';
+        const nextPaid = Boolean(data.paid);
+        const nextRefunded = Boolean(data.refunded);
+        const nextClosed = Boolean(data.closed);
+        const nextStatus = data.status ?? currentOrder.status;
+        const nextStatusDetail = data.statusDetail ?? currentOrder.statusDetail;
+        const statusChanged =
+          nextPaid !== currentOrder.paid ||
+          nextRefunded !== Boolean(currentOrder.refunded) ||
+          nextClosed !== currentOrder.closed ||
+          nextStatus !== currentOrder.status ||
+          nextStatusDetail !== currentOrder.statusDetail ||
+          Boolean(data.activated) ||
+          Boolean(data.refundRolledBack);
+
+        if (!silent || statusChanged) {
+          onStatusChangeRef.current({
+            status: nextStatus,
+            statusDetail: nextStatusDetail,
+            paid: nextPaid,
+            refunded: nextRefunded,
+            closed: nextClosed,
+            cancelable:
+              typeof data.cancelable === 'boolean'
+                ? data.cancelable
+                : currentOrder.cancelable,
+            expiresAt: data.expiresAt ?? currentOrder.expiresAt,
+            activationMode: data.activationMode ?? currentOrder.activationMode,
+            activated: Boolean(data.activated),
+            alreadyActivated: Boolean(data.alreadyActivated),
+            refundRolledBack: Boolean(data.refundRolledBack),
+            alreadyRefunded: Boolean(data.alreadyRefunded),
+            activationStatus: data.activationStatus,
+            activationReason: data.activationReason,
+            expiresAtMs: data.expiresAtMs ?? null,
+            planTier: data.planTier,
+          });
+        }
       } catch {
-        pollFailuresRef.current += 1;
         if (!silent) setCheckError(dict.plans.pixErrorGeneric);
-        return 'error';
       } finally {
         inFlightRef.current = false;
         if (!silent) setChecking(false);
@@ -218,66 +213,28 @@ export function PixCheckoutPanel({
     [user, dict.plans.pixErrorGeneric],
   );
 
-  // Adaptive background polling while the Pix order is active/pending and the tab is visible.
-  const pollOrderId = order?.orderId ?? null;
-  const pollExpiresAt = order?.expiresAt ?? null;
-  const pollIsPending = Boolean(order && !order.paid && !order.closed && !loading && !cancelling);
-
-  const wasHiddenRef = useRef(false);
-
+  // Automatically poll live Mercado Pago status while a Pix order is awaiting payment.
   useEffect(() => {
-    if (!pollOrderId || !pollIsPending || !user) return;
-    if (pollStartedAtRef.current === 0) {
-      pollStartedAtRef.current = Date.now();
-    }
-    pollFailuresRef.current = 0;
-    didFinalExpiredCheckRef.current = false;
-
-    if (!isTabVisible) {
-      wasHiddenRef.current = true;
-      return;
-    }
-
-    const resumeImmediately = wasHiddenRef.current;
-    wasHiddenRef.current = false;
-
-    let cancelled = false;
-    let timerId: number | null = null;
-
-    const scheduleNext = (immediate = false) => {
-      if (cancelled) return;
-      const elapsed = Math.max(0, Date.now() - pollStartedAtRef.current);
-      const delayMs = immediate ? 0 : computeNextPollDelayMs(elapsed, pollFailuresRef.current);
-      timerId = window.setTimeout(async () => {
-        if (cancelled) return;
-        const expiresMs = pollExpiresAt ? Date.parse(pollExpiresAt) : NaN;
-        const expiredNow = Number.isFinite(expiresMs) && Date.now() >= expiresMs;
-        if (expiredNow && didFinalExpiredCheckRef.current) {
-          return;
-        }
-        if (expiredNow) {
-          didFinalExpiredCheckRef.current = true;
-        }
-        const outcome = await checkStatusInternal(true);
-        if (cancelled || outcome === 'stopped' || expiredNow) return;
-        const nextElapsed = Math.max(0, Date.now() - pollStartedAtRef.current);
-        const nextDelayMs = computeNextPollDelayMs(nextElapsed, pollFailuresRef.current);
-        setPollIntervalSec(Math.max(1, Math.round(nextDelayMs / 1000)));
-        scheduleNext(false);
-      }, delayMs);
+    if (!activeOrderId || !user) return;
+    const poll = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void checkOrderStatus(true);
     };
-
-    scheduleNext(resumeImmediately);
-
+    const intervalId = window.setInterval(poll, 4000);
+    const onVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void checkOrderStatus(true);
+    };
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
     return () => {
-      cancelled = true;
-      if (timerId !== null) window.clearTimeout(timerId);
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
     };
-  }, [pollOrderId, pollExpiresAt, pollIsPending, isTabVisible, user, checkStatusInternal]);
+  }, [activeOrderId, user, checkOrderStatus]);
 
   if (!loading && !errorMsg && !noticeMsg && !order) return null;
-
-  const isActivePending = Boolean(order && !order.paid && !order.closed);
 
   const handleCopy = async () => {
     if (!order?.qrCode) return;
@@ -291,7 +248,7 @@ export function PixCheckoutPanel({
   };
 
   const handleCheckStatus = async () => {
-    await checkStatusInternal(false);
+    await checkOrderStatus(false);
   };
 
   const countdown = isActivePending && order ? formatCountdown(order.expiresAt, nowMs) : null;
@@ -304,18 +261,6 @@ export function PixCheckoutPanel({
     isActivePending && order?.qrCodeBase64 && /^[A-Za-z0-9+/=]+$/.test(order.qrCodeBase64)
       ? order.qrCodeBase64
       : null;
-  const isAutoActivated = Boolean(
-    order?.paid &&
-      (order.activationStatus === 'activated' ||
-        order.activationStatus === 'already_activated' ||
-        order.activated ||
-        order.alreadyActivated),
-  );
-  const showManualNotice = Boolean(
-    order?.activationMode === 'manual_starter_tier' ||
-      order?.activationStatus === 'manual_required' ||
-      order?.activationStatus === 'error',
-  );
 
   return (
     <div
@@ -401,11 +346,7 @@ export function PixCheckoutPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-300">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-              <span>
-                {isAutoActivated
-                  ? formatMsg(dict.plans.pixAutoActivatedLabel, { tier: tierDisplay })
-                  : dict.plans.pixPaidLabel}
-              </span>
+              <span>{dict.plans.pixPaidLabel}</span>
             </span>
             <span className="font-mono text-base font-bold text-[var(--thl-accent)] tabular-nums">
               {formatBrl(order.amountBrl)}
@@ -417,79 +358,44 @@ export function PixCheckoutPanel({
           <p className="flex items-start gap-1.5 text-xs text-[var(--thl-text-muted)] leading-relaxed">
             <Info className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              {isAutoActivated
+              {order.activated ||
+              order.alreadyActivated ||
+              order.activationStatus === 'activated' ||
+              order.activationStatus === 'already_activated'
                 ? order.expiresAtMs
-                  ? formatMsg(dict.plans.pixAutoActivatedUntilNotice, {
+                  ? formatMsg(dict.plans.pixActivatedWithDateNotice, {
                       date: formatExpirationDate(order.expiresAtMs, locale),
                     })
-                  : dict.plans.pixAutoActivatedNotice
-                : showManualNotice
+                  : dict.plans.pixActivatedNotice
+                : order.activationMode === 'manual_starter_tier' ||
+                    order.activationStatus === 'manual_required' ||
+                    order.activationStatus === 'error'
                   ? dict.plans.pixManualNotice
-                  : dict.plans.pixAutoPendingNotice}
+                  : dict.plans.pixActivationPendingNote}
             </span>
           </p>
-          {!isAutoActivated && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={checking || cancelling}
-                onClick={() => void handleCheckStatus()}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {checking ? dict.plans.pixCheckingBtn : dict.plans.pixCheckStatusBtn}
-                </span>
-              </button>
-              {checkError && <p className="text-[11px] text-rose-400">{checkError}</p>}
-            </div>
-          )}
         </div>
       )}
 
-      {!loading && order && !order.paid && order.closed && (() => {
-        const normStatus = order.status.trim().toLowerCase();
-        const normDetail = (order.statusDetail ?? '').trim().toLowerCase();
-        const isRefunded = normStatus === 'refunded' || normDetail === 'refunded';
-        const isChargedBack = normStatus === 'charged_back' || normDetail === 'charged_back';
-        return (
-          <div className={`rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border ${
-            isRefunded || isChargedBack
-              ? 'bg-rose-500/10 border-rose-500/35'
-              : 'bg-[var(--thl-card)] border-[var(--thl-border)]'
-          }`}>
-            <div className="space-y-1">
-              <p className={`text-xs font-semibold ${
-                isRefunded || isChargedBack ? 'text-rose-200' : 'text-[var(--thl-text)]'
-              }`}>
-                {isRefunded
-                  ? 'Este Pix foi reembolsado (estornado no Mercado Pago).'
-                  : isChargedBack
-                    ? 'Este pagamento sofreu contestação/estorno no Mercado Pago.'
-                    : `Este Pix foi cancelado ou expirou (${order.status}).`}
-              </p>
-              {(isRefunded || isChargedBack) && (
-                <p className="text-[11px] text-[var(--thl-text-muted)]">
-                  Você pode gerar um novo Pix quando quiser.
-                </p>
-              )}
-              <p className="font-mono text-[11px] text-[var(--thl-text-muted)]">
-                ID: {order.orderId}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center min-h-[34px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer shrink-0"
-            >
-              Escolher plano
-            </button>
+      {!loading && order && !order.paid && order.closed && (
+        <div className="rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[var(--thl-text)]">
+              Este Pix foi cancelado ou expirou ({order.status}).
+            </p>
+            <p className="font-mono text-[11px] text-[var(--thl-text-muted)]">
+              ID: {order.orderId}
+            </p>
           </div>
-        );
-      })()}
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center justify-center min-h-[34px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer shrink-0"
+          >
+            Escolher plano
+          </button>
+        </div>
+      )}
 
       {!loading && order && isActivePending && (
         <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-4 items-center">
@@ -601,31 +507,13 @@ export function PixCheckoutPanel({
 
             {checkError && <p className="text-[11px] text-rose-400">{checkError}</p>}
 
-            <p className="flex items-center gap-1.5 text-[11px] text-[var(--thl-text-muted)]">
-              <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isTabVisible ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-                }`}
-                aria-hidden="true"
-              />
-              <span>
-                {isTabVisible
-                  ? formatMsg(dict.plans.pixAutoPollingLabel, { sec: pollIntervalSec })
-                  : dict.plans.pixAutoPollingPausedLabel}
-              </span>
-            </p>
-
             <p className="flex items-start gap-1.5 text-[11px] text-[var(--thl-text-muted)] leading-relaxed">
               <Info className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 {order.activationMode === 'manual_starter_tier'
                   ? dict.plans.pixManualNotice
-                  : dict.plans.pixAutoPendingNotice}
+                  : dict.plans.pixAutoNotice}
               </span>
-            </p>
-
-            <p className="text-[11px] text-[var(--thl-text-muted)]/90 leading-relaxed">
-              {dict.plans.pixRefundGuaranteeNote}
             </p>
           </div>
         </div>

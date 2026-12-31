@@ -5,12 +5,14 @@ import {
   verifyUserRequest,
 } from '@/lib/server/firebaseAdminAuth';
 import {
+  isPaymentBotConfigured,
+  processVerifiedMercadoPagoOrder,
+} from '@/lib/server/firebase-robot';
+import {
   fetchMercadoPagoOrder,
   isMercadoPagoConfigured,
   isValidMercadoPagoOrderId,
 } from '@/lib/server/mercadopago';
-import { validateAndActivatePaidPixOrder } from '@/lib/server/pixActivation';
-import { validateAndRevokeRefundedPixOrder } from '@/lib/server/pixRefund';
 
 export async function GET(
   req: NextRequest,
@@ -55,43 +57,68 @@ export async function GET(
       }
     }
 
-    const normStatus = order.status.trim().toLowerCase();
-    const isRefundedOrChargedBack =
-      normStatus === 'refunded' || normStatus === 'charged_back';
+    const botConfigured = isPaymentBotConfigured();
+    const activationMode = botConfigured ? 'auto_robot' : 'manual_starter_tier';
 
-    if (isRefundedOrChargedBack) {
-      const revocation = await validateAndRevokeRefundedPixOrder(order).catch(() => null);
-      return NextResponse.json({
-        orderId: order.orderId,
-        status: order.status,
-        statusDetail: order.statusDetail,
-        paid: false,
-        closed: true,
-        cancelable: false,
-        amountBrl: order.amountBrl,
-        currency: order.currency,
-        expiresAt: order.expiresAt,
-        createdAt: order.createdAt,
-        tier: order.inferredTier,
-        durationDays: order.inferredDurationDays,
-        activationMode: 'auto_robot',
-        activated: false,
-        alreadyActivated: false,
-        activationStatus: 'not_paid',
-        revoked: revocation?.revoked ?? false,
-        alreadyRefunded: revocation?.alreadyRefunded ?? false,
-        nextTier: revocation?.nextTier ?? null,
-        nextExpiresAtMs: revocation?.nextExpiresAtMs ?? null,
-        expiresAtMs: null,
-      });
-    }
+    let activated = false;
+    let alreadyActivated = false;
+    let refundRolledBack = false;
+    let alreadyRefunded = false;
+    let activationStatus:
+      | 'activated'
+      | 'already_activated'
+      | 'rolled_back'
+      | 'already_refunded'
+      | 'not_paid'
+      | 'manual_required'
+      | 'error' = order.paid || order.refunded ? 'manual_required' : 'not_paid';
+    let activationReason: string | undefined;
+    let expiresAtMs: number | null = null;
+    let planTier: string | undefined;
 
-    const activation = await validateAndActivatePaidPixOrder(order);
-    if (activation.activationStatus === 'error' && activation.errCode) {
-      console.error('[payments-status] bot activation failed softly', {
-        orderId: order.orderId,
-        code: activation.errCode,
-      });
+    if (order.paid || order.refunded) {
+      if (botConfigured) {
+        try {
+          const result = await processVerifiedMercadoPagoOrder(order);
+          if (result.status === 'activated') {
+            activated = true;
+            activationStatus = 'activated';
+            expiresAtMs = result.expiresAtMs ?? null;
+            planTier = result.tier;
+          } else if (result.status === 'already_activated') {
+            alreadyActivated = true;
+            activationStatus = 'already_activated';
+            expiresAtMs = result.expiresAtMs ?? null;
+            planTier = result.tier;
+          } else if (result.status === 'rolled_back') {
+            refundRolledBack = true;
+            activationStatus = 'rolled_back';
+            expiresAtMs = result.expiresAtMs ?? null;
+            planTier = result.tier;
+          } else if (result.status === 'already_refunded') {
+            alreadyRefunded = true;
+            activationStatus = 'already_refunded';
+            expiresAtMs = result.expiresAtMs ?? null;
+            planTier = result.tier;
+          } else if (result.status === 'not_paid') {
+            activationStatus = 'not_paid';
+          } else {
+            activationStatus = 'manual_required';
+            activationReason = result.status;
+          }
+        } catch (err) {
+          const code =
+            err && typeof err === 'object' && 'code' in err
+              ? String((err as { code?: unknown }).code ?? 'unknown')
+              : 'unknown';
+          console.error('[payments-status] bot sync failed', { orderId, code });
+          activationStatus = 'error';
+          activationReason = 'bot_sync_error';
+        }
+      } else {
+        activationStatus = 'manual_required';
+        activationReason = 'bot_not_configured';
+      }
     }
 
     return NextResponse.json({
@@ -99,6 +126,8 @@ export async function GET(
       status: order.status,
       statusDetail: order.statusDetail,
       paid: order.paid,
+      refunded: order.refunded,
+      refundedAmount: order.refundedAmount,
       closed: order.closed,
       cancelable: order.cancelable,
       amountBrl: order.amountBrl,
@@ -107,14 +136,15 @@ export async function GET(
       createdAt: order.createdAt,
       tier: order.inferredTier,
       durationDays: order.inferredDurationDays,
-      activationMode: activation.activationMode,
-      activated: activation.activated,
-      alreadyActivated: activation.alreadyActivated,
-      activationStatus: activation.activationStatus,
-      ...(activation.activationReason
-        ? { activationReason: activation.activationReason }
-        : {}),
-      expiresAtMs: activation.expiresAtMs,
+      activationMode,
+      activated,
+      alreadyActivated,
+      refundRolledBack,
+      alreadyRefunded,
+      activationStatus,
+      activationReason,
+      expiresAtMs,
+      planTier,
     });
   } catch {
     return NextResponse.json(

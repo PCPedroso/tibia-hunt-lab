@@ -9,27 +9,23 @@ import {
 } from 'firebase/auth';
 import {
   Timestamp,
-  collection,
   doc,
   getDoc,
-  getDocs,
   getFirestore,
-  limit,
-  query,
   runTransaction,
   serverTimestamp,
-  where,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '@/firebase-applet-config.json';
 import {
+  DAY_MS,
   type BillingDurationDays,
-  type BillingTier,
   computeNextExpirationMs,
-  computeRefundPlanAdjustment,
+  getBillingOffer,
 } from '@/lib/billing';
 import { normalizeEmail } from '@/lib/adminConstants';
 import { PLAN_LIMITS, type PlanTier } from '@/lib/plans';
+import type { NormalizedPixOrder } from '@/lib/server/mercadopago';
 
 if (typeof window !== 'undefined') {
   throw new Error('lib/server/firebase-robot.ts cannot be imported in client code.');
@@ -77,6 +73,44 @@ export interface ActivatePixOrderResult {
   userId: string;
   tier: 'pro' | 'elite';
   expiresAtMs: number | null;
+}
+
+export interface RollbackPixOrderInput {
+  orderId: string;
+  userId: string | null;
+  payerEmail: string | null;
+  tier: 'pro' | 'elite';
+  durationDays: BillingDurationDays;
+  amountBrl: number;
+  externalReference: string;
+  refundReason?: string | null;
+}
+
+export interface RollbackPixOrderResult {
+  outcome: 'rolled_back' | 'already_refunded';
+  orderId: string;
+  userId: string;
+  tier: PlanTier;
+  expiresAtMs: number | null;
+}
+
+export interface ProcessVerifiedOrderResult {
+  status:
+    | 'activated'
+    | 'already_activated'
+    | 'rolled_back'
+    | 'already_refunded'
+    | 'not_paid'
+    | 'currency_mismatch'
+    | 'unrecognized_plan_reference'
+    | 'amount_mismatch'
+    | 'missing_target_user'
+    | 'bot_uid_mismatch';
+  orderId: string;
+  userId?: string;
+  tier?: PlanTier;
+  durationDays?: BillingDurationDays;
+  expiresAtMs?: number | null;
 }
 
 let cachedApp: FirebaseApp | null = null;
@@ -183,7 +217,12 @@ function isAuthExpiredError(error: unknown): boolean {
  */
 export async function lookupLegacyPixOrderOwner(
   orderId: string,
-): Promise<{ ownerId: string; payerEmail: string | null } | null> {
+): Promise<{
+  ownerId: string;
+  payerEmail: string | null;
+  activatedAtMs: number | null;
+  refundedAtMs: number | null;
+} | null> {
   if (!/^[A-Za-z0-9_-]{4,80}$/.test(orderId)) return null;
   const { db } = await ensureBotSignedIn();
   const snap = await getDoc(doc(db, 'pix_orders', orderId));
@@ -195,7 +234,15 @@ export async function lookupLegacyPixOrderOwner(
   return {
     ownerId,
     payerEmail: emailRaw.includes('@') ? emailRaw : null,
+    activatedAtMs: readTimestampMs(data.activatedAt),
+    refundedAtMs: readTimestampMs(data.refundedAt),
   };
+}
+
+function sanitizeRefundReason(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const cleaned = raw.trim().replace(/\s+/g, ' ').slice(0, 200);
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 /**
@@ -369,111 +416,16 @@ export async function activatePixOrderWithBot(
   }
 }
 
-export interface BotPixOrderDoc {
-  orderId: string;
-  ownerId: string;
-  payerEmail: string | null;
-  tier: BillingTier;
-  durationDays: BillingDurationDays;
-  amountBrl: number;
-  externalReference: string;
-  activatedAtMs: number | null;
-  activatedBy: string | null;
-  refundedAtMs: number | null;
-  refundedBy: string | null;
-  refundId: string | null;
-  refundStatus: 'refunded' | 'processing' | 'charged_back' | 'failed' | null;
-  refundReason: string | null;
-  createdAtMs: number | null;
-}
-
-function mapBotPixOrderDoc(id: string, data: Record<string, unknown>): BotPixOrderDoc {
-  const tierRaw: BillingTier = data.tier === 'elite' ? 'elite' : 'pro';
-  const daysNum = Number(data.durationDays);
-  const durationDays: BillingDurationDays =
-    daysNum === 365 ? 365 : daysNum === 90 ? 90 : 30;
-  const emailRaw = typeof data.payerEmail === 'string' ? normalizeEmail(data.payerEmail) : '';
-  const refundStatusRaw = data.refundStatus;
-  const refundStatus =
-    refundStatusRaw === 'refunded' ||
-    refundStatusRaw === 'processing' ||
-    refundStatusRaw === 'charged_back' ||
-    refundStatusRaw === 'failed'
-      ? refundStatusRaw
-      : null;
-  return {
-    orderId: typeof data.orderId === 'string' ? data.orderId : id,
-    ownerId: typeof data.ownerId === 'string' ? data.ownerId : '',
-    payerEmail: emailRaw.includes('@') ? emailRaw : null,
-    tier: tierRaw,
-    durationDays,
-    amountBrl: Number(data.amountBrl ?? 0),
-    externalReference: typeof data.externalReference === 'string' ? data.externalReference : '',
-    activatedAtMs: readTimestampMs(data.activatedAt),
-    activatedBy: typeof data.activatedBy === 'string' ? data.activatedBy : null,
-    refundedAtMs: readTimestampMs(data.refundedAt),
-    refundedBy: typeof data.refundedBy === 'string' ? data.refundedBy : null,
-    refundId: typeof data.refundId === 'string' ? data.refundId : null,
-    refundStatus,
-    refundReason: typeof data.refundReason === 'string' ? data.refundReason : null,
-    createdAtMs: readTimestampMs(data.createdAt),
-  };
-}
-
-export async function getPixOrderWithBot(orderId: string): Promise<BotPixOrderDoc | null> {
-  if (!/^[A-Za-z0-9_-]{4,80}$/.test(orderId)) return null;
-  const { db } = await ensureBotSignedIn();
-  const snap = await getDoc(doc(db, 'pix_orders', orderId));
-  if (!snap.exists()) return null;
-  return mapBotPixOrderDoc(snap.id, snap.data() as Record<string, unknown>);
-}
-
-export async function listPixOrdersByOwnerWithBot(ownerId: string): Promise<BotPixOrderDoc[]> {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(ownerId)) return [];
-  const { db } = await ensureBotSignedIn();
-  const q = query(
-    collection(db, 'pix_orders'),
-    where('ownerId', '==', ownerId),
-    limit(50),
-  );
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => mapBotPixOrderDoc(d.id, d.data() as Record<string, unknown>))
-    .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-}
-
-export interface RevokePixOrderInput {
-  orderId: string;
-  userId: string | null;
-  payerEmail: string | null;
-  tier: BillingTier;
-  durationDays: BillingDurationDays;
-  amountBrl: number;
-  externalReference: string;
-  refundedBy: string;
-  refundId: string | null;
-  refundStatus: 'refunded' | 'processing' | 'charged_back' | 'failed';
-  refundReason?: string | null;
-}
-
-export interface RevokePixOrderResult {
-  outcome: 'revoked' | 'already_refunded';
-  orderId: string;
-  userId: string;
-  nextTier: PlanTier;
-  nextExpiresAtMs: number | null;
-  remainingDaysAfter: number;
-  planUpdated: boolean;
-}
-
 /**
- * Atomically records a refunded Pix order and subtracts only that order's
- * duration days from the user's active subscription (downgrading to free if <= 0 left).
+ * Idempotently rolls back subscription time for a verified Mercado Pago refund.
+ * Preserves lifetime admin grants (expiresAt == null) and never deletes user data.
  */
-export async function revokePixOrderWithBot(
-  input: RevokePixOrderInput,
-): Promise<RevokePixOrderResult> {
-  const runOnce = async (forceReauth: boolean): Promise<RevokePixOrderResult> => {
+export async function rollbackPixOrderWithBot(
+  input: RollbackPixOrderInput,
+): Promise<RollbackPixOrderResult> {
+  const cleanReason = sanitizeRefundReason(input.refundReason);
+
+  const runOnce = async (forceReauth: boolean): Promise<RollbackPixOrderResult> => {
     const { db } = await ensureBotSignedIn(forceReauth);
     const orderRef = doc(db, 'pix_orders', input.orderId);
 
@@ -483,15 +435,14 @@ export async function revokePixOrderWithBot(
         ? (orderSnap.data() as Record<string, unknown>)
         : null;
 
+      // Strict database-level idempotency: never roll back the same refund twice.
       if (orderData && orderData.refundedAt != null) {
         return {
           outcome: 'already_refunded',
           orderId: input.orderId,
           userId: String(orderData.ownerId ?? input.userId ?? ''),
-          nextTier: 'free',
-          nextExpiresAtMs: null,
-          remainingDaysAfter: 0,
-          planUpdated: false,
+          tier: 'free',
+          expiresAtMs: null,
         };
       }
 
@@ -510,7 +461,11 @@ export async function revokePixOrderWithBot(
 
       const userRef = doc(db, 'users', targetUserId);
       const subRef = doc(db, 'users', targetUserId, 'subscription', 'plan');
-      const [userSnap, subSnap] = await Promise.all([tx.get(userRef), tx.get(subRef)]);
+
+      const [userSnap, subSnap] = await Promise.all([
+        tx.get(userRef),
+        tx.get(subRef),
+      ]);
 
       const userData = userSnap.exists()
         ? (userSnap.data() as Record<string, unknown>)
@@ -531,6 +486,7 @@ export async function revokePixOrderWithBot(
           : null;
       const grantSnap = grantRef ? await tx.get(grantRef) : null;
 
+      const nowMs = Date.now();
       const subData = subSnap.exists()
         ? (subSnap.data() as Record<string, unknown>)
         : null;
@@ -541,66 +497,86 @@ export async function revokePixOrderWithBot(
           ? currentTierRaw
           : 'free';
       const currentExpiresAtMs = readTimestampMs(subData?.expiresAt);
-      const nowMs = Date.now();
+      const wasActivated = Boolean(orderData && orderData.activatedAt != null);
 
-      const adjustment = computeRefundPlanAdjustment({
-        currentTier,
-        currentExpiresAtMs,
-        refundedTier: input.tier,
-        refundedDurationDays: input.durationDays,
-        nowMs,
-      });
+      let nextTier: PlanTier = currentTier;
+      let nextExpiresAtMs: number | null = currentExpiresAtMs;
 
-      if (adjustment.shouldUpdatePlan) {
-        const nextLimits = PLAN_LIMITS[adjustment.nextTier];
-        const nextExpiresTs =
-          adjustment.nextExpiresAtMs !== null
-            ? Timestamp.fromMillis(adjustment.nextExpiresAtMs)
-            : null;
+      if (
+        wasActivated &&
+        (currentTier === 'pro' || currentTier === 'elite') &&
+        currentExpiresAtMs !== null
+      ) {
+        const reducedMs = currentExpiresAtMs - input.durationDays * DAY_MS;
+        const note = `Reembolso Pix (${input.orderId.slice(0, 48)})`;
 
-        tx.set(subRef, {
-          ownerId: targetUserId,
-          tier: nextLimits.tier,
-          maxCharacters: nextLimits.maxCharacters,
-          maxSimsPerTool: nextLimits.maxSimsPerTool,
-          source: 'mercadopago_pix',
-          expiresAt: nextExpiresTs,
-          durationDays: adjustment.nextTier === 'free' ? null : input.durationDays,
-          updatedAt: serverTimestamp(),
-        });
+        if (reducedMs <= nowMs + 60_000) {
+          const freeLimits = PLAN_LIMITS.free;
+          nextTier = 'free';
+          nextExpiresAtMs = null;
 
-        if (grantRef && grantSnap && grantSnap.exists()) {
-          const note =
-            adjustment.nextTier === 'free'
-              ? `Reembolso Pix (${input.orderId.slice(0, 48)})`
-              : `Ajuste reembolso Pix (${input.orderId.slice(0, 42)})`;
-          tx.update(grantRef, {
-            tier: nextLimits.tier,
-            note,
-            expiresAt: nextExpiresTs,
-            updatedBy: PAYMENT_BOT_ACTOR_LABEL,
+          tx.update(subRef, {
+            ownerId: targetUserId,
+            tier: freeLimits.tier,
+            maxCharacters: freeLimits.maxCharacters,
+            maxSimsPerTool: freeLimits.maxSimsPerTool,
+            source: 'mercadopago_pix',
+            expiresAt: null,
+            durationDays: null,
             updatedAt: serverTimestamp(),
           });
+
+          if (grantRef && grantSnap?.exists()) {
+            const gData = grantSnap.data() as Record<string, unknown>;
+            const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
+            if (grantExpiresAtMs !== null) {
+              tx.update(grantRef, {
+                tier: 'free',
+                note,
+                expiresAt: null,
+                updatedBy: PAYMENT_BOT_ACTOR_LABEL,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+        } else {
+          const nextLimits = PLAN_LIMITS[currentTier];
+          const nextExpiresTs = Timestamp.fromMillis(reducedMs);
+          nextTier = currentTier;
+          nextExpiresAtMs = reducedMs;
+
+          tx.update(subRef, {
+            ownerId: targetUserId,
+            tier: nextLimits.tier,
+            maxCharacters: nextLimits.maxCharacters,
+            maxSimsPerTool: nextLimits.maxSimsPerTool,
+            source: 'mercadopago_pix',
+            expiresAt: nextExpiresTs,
+            durationDays: input.durationDays,
+            updatedAt: serverTimestamp(),
+          });
+
+          if (grantRef && grantSnap?.exists()) {
+            const gData = grantSnap.data() as Record<string, unknown>;
+            const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
+            if (grantExpiresAtMs !== null) {
+              tx.update(grantRef, {
+                tier: nextLimits.tier,
+                note,
+                expiresAt: nextExpiresTs,
+                updatedBy: PAYMENT_BOT_ACTOR_LABEL,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
         }
       }
-
-      const safeRefundReason =
-        typeof input.refundReason === 'string' && input.refundReason.trim().length > 0
-          ? input.refundReason.trim().slice(0, 200)
-          : null;
-      const safeRefundBy = input.refundedBy.trim().slice(0, 254) || PAYMENT_BOT_ACTOR_LABEL;
-      const safeRefundId =
-        typeof input.refundId === 'string' && input.refundId.trim().length > 0
-          ? input.refundId.trim().slice(0, 80)
-          : null;
 
       if (orderSnap.exists()) {
         tx.update(orderRef, {
           refundedAt: serverTimestamp(),
-          refundedBy: safeRefundBy,
-          refundId: safeRefundId,
-          refundStatus: input.refundStatus,
-          refundReason: safeRefundReason,
+          refundedBy: PAYMENT_BOT_ACTOR_LABEL,
+          refundReason: cleanReason,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -613,25 +589,21 @@ export async function revokePixOrderWithBot(
           amountBrl: input.amountBrl,
           externalReference: input.externalReference.slice(0, 80),
           activatedAt: null,
-          activatedBy: PAYMENT_BOT_ACTOR_LABEL,
+          activatedBy: null,
           refundedAt: serverTimestamp(),
-          refundedBy: safeRefundBy,
-          refundId: safeRefundId,
-          refundStatus: input.refundStatus,
-          refundReason: safeRefundReason,
+          refundedBy: PAYMENT_BOT_ACTOR_LABEL,
+          refundReason: cleanReason,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
 
       return {
-        outcome: 'revoked',
+        outcome: 'rolled_back',
         orderId: input.orderId,
         userId: targetUserId,
-        nextTier: adjustment.nextTier,
-        nextExpiresAtMs: adjustment.nextExpiresAtMs,
-        remainingDaysAfter: adjustment.remainingDaysAfter,
-        planUpdated: adjustment.shouldUpdatePlan,
+        tier: nextTier,
+        expiresAtMs: nextExpiresAtMs,
       };
     });
   };
@@ -644,5 +616,96 @@ export async function revokePixOrderWithBot(
       return await runOnce(true);
     }
     throw error;
+  }
+}
+
+/**
+ * Shared server-side verifier and processor for both Mercado Pago webhook and polling.
+ * Enforces BRL currency, recognized plan reference, exact offer amount, and idempotency.
+ */
+export async function processVerifiedMercadoPagoOrder(
+  order: NormalizedPixOrder,
+  options: { refundReason?: string | null } = {},
+): Promise<ProcessVerifiedOrderResult> {
+  if (!order.paid && !order.refunded) {
+    return { status: 'not_paid', orderId: order.orderId };
+  }
+
+  if (order.currency.trim().toUpperCase() !== 'BRL') {
+    return { status: 'currency_mismatch', orderId: order.orderId };
+  }
+
+  if (!order.inferredTier || !order.inferredDurationDays) {
+    return { status: 'unrecognized_plan_reference', orderId: order.orderId };
+  }
+
+  const expectedOffer = getBillingOffer(
+    order.inferredTier,
+    order.inferredDurationDays,
+  );
+  if (Math.abs(order.amountBrl - expectedOffer.amountBrl) >= 0.01) {
+    return { status: 'amount_mismatch', orderId: order.orderId };
+  }
+
+  let targetUserId = order.inferredUserId;
+  let targetEmail = order.payerEmail;
+  if (!targetUserId) {
+    const legacy = await lookupLegacyPixOrderOwner(order.orderId);
+    if (legacy) {
+      targetUserId = legacy.ownerId;
+      targetEmail = legacy.payerEmail ?? targetEmail;
+    }
+  }
+
+  try {
+    if (order.refunded) {
+      const rollback = await rollbackPixOrderWithBot({
+        orderId: order.orderId,
+        userId: targetUserId,
+        payerEmail: targetEmail,
+        tier: expectedOffer.tier,
+        durationDays: expectedOffer.durationDays,
+        amountBrl: expectedOffer.amountBrl,
+        externalReference: order.externalReference,
+        refundReason: options.refundReason ?? null,
+      });
+      return {
+        status: rollback.outcome,
+        orderId: rollback.orderId,
+        userId: rollback.userId,
+        tier: rollback.tier,
+        durationDays: expectedOffer.durationDays,
+        expiresAtMs: rollback.expiresAtMs,
+      };
+    }
+
+    const activation = await activatePixOrderWithBot({
+      orderId: order.orderId,
+      userId: targetUserId,
+      payerEmail: targetEmail,
+      tier: expectedOffer.tier,
+      durationDays: expectedOffer.durationDays,
+      amountBrl: expectedOffer.amountBrl,
+      externalReference: order.externalReference,
+    });
+    return {
+      status: activation.outcome,
+      orderId: activation.orderId,
+      userId: activation.userId,
+      tier: activation.tier,
+      durationDays: expectedOffer.durationDays,
+      expiresAtMs: activation.expiresAtMs,
+    };
+  } catch (err) {
+    if (err instanceof RobotActivationError && !err.retryable) {
+      return {
+        status:
+          err.code === 'bot_uid_mismatch'
+            ? 'bot_uid_mismatch'
+            : 'missing_target_user',
+        orderId: order.orderId,
+      };
+    }
+    throw err;
   }
 }

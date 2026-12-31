@@ -545,6 +545,39 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Refund failure support ticket created exclusively by the affected buyer when an automatic refund fails. Triaged and resolved by admins.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{6,80}$" },
+        "orderId": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{4,80}$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "category": { "type": "string", "enum": ["refund_failure"] },
+        "amountBrl": { "type": "number", "minimum": 0 },
+        "errorCode": { "type": ["string", "null"], "maxLength": 80 },
+        "xRequestId": { "type": ["string", "null"], "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "resolutionNote": { "type": ["string", "null"], "maxLength": 500 },
+        "resolvedBy": { "type": ["string", "null"], "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketId",
+        "orderId",
+        "ownerId",
+        "ownerEmail",
+        "category",
+        "amountBrl",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -599,6 +632,10 @@
     "/pix_orders/{orderId}": {
       "schema": { "$ref": "#/entities/PixOrderRecord" },
       "description": "Metadata linking Mercado Pago order IDs to verified user emails, activation status, and refund audit fields. Owners can list their own orders; admins and payment bot can list/manage."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Refund failure support tickets. Verified owners can create and read their own tickets; only admins can list all tickets and update status/resolutionNote."
     }
   }
 }

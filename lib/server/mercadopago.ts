@@ -11,11 +11,18 @@ const ORDER_ID_REGEX = /^[A-Za-z0-9_-]{4,80}$/;
 export class MercadoPagoApiError extends Error {
   status: number;
   codes: string[];
-  constructor(message: string, status: number, codes: string[] = []) {
+  xRequestId?: string;
+  constructor(
+    message: string,
+    status: number,
+    codes: string[] = [],
+    xRequestId?: string,
+  ) {
     super(message);
     this.name = 'MercadoPagoApiError';
     this.status = status;
     this.codes = codes;
+    if (xRequestId) this.xRequestId = xRequestId;
   }
 }
 
@@ -42,11 +49,14 @@ async function readMercadoPagoError(res: Response, fallbackPrefix: string): Prom
   } catch {
     // Response body is not JSON
   }
+  const rawReqId = res.headers.get('x-request-id')?.trim() ?? '';
+  const xRequestId = rawReqId ? rawReqId.slice(0, 128) : undefined;
   const suffix = detail ? `: ${detail}` : '';
   return new MercadoPagoApiError(
     `${fallbackPrefix} (${res.status})${suffix}`,
     res.status,
     codes,
+    xRequestId,
   );
 }
 
@@ -55,7 +65,19 @@ export interface NormalizedPixOrder {
   externalReference: string;
   status: string;
   statusDetail: string;
+  orderStatus?: string;
+  orderStatusDetail?: string;
+  paymentStatus?: string;
+  paymentStatusDetail?: string;
+  refundsSummary?: Array<{
+    id: string;
+    status: string;
+    statusDetail: string;
+    amount: string;
+  }>;
   paid: boolean;
+  refunded: boolean;
+  refundedAmount: number;
   closed: boolean;
   cancelable: boolean;
   amountBrl: number;
@@ -82,14 +104,10 @@ export interface CancelPixOrderResult {
   order: NormalizedPixOrder;
 }
 
-export type RefundOrderOutcome = 'refunded' | 'processing' | 'already_refunded' | 'not_paid';
-
-export type PixRefundStatus = 'refunded' | 'processing' | 'charged_back' | 'failed';
+export type RefundOrderOutcome = 'refunded' | 'already_refunded' | 'not_paid';
 
 export interface RefundPixOrderResult {
   outcome: RefundOrderOutcome;
-  refundId: string | null;
-  refundStatus: PixRefundStatus;
   order: NormalizedPixOrder;
 }
 
@@ -100,8 +118,7 @@ export function isMercadoPagoOrderClosed(status: string): boolean {
     norm === 'cancelled' ||
     norm === 'expired' ||
     norm === 'failed' ||
-    norm === 'refunded' ||
-    norm === 'charged_back'
+    norm === 'refunded'
   );
 }
 
@@ -201,6 +218,52 @@ function readPaymentFromOrder(data: Record<string, unknown>): Record<string, unk
   return payments[0] ?? {};
 }
 
+function readRefundedAmount(
+  data: Record<string, unknown>,
+  payment: Record<string, unknown>,
+): number {
+  const fromPayment = Number.parseFloat(String(payment.refunded_amount ?? ''));
+  if (Number.isFinite(fromPayment) && fromPayment > 0) return fromPayment;
+
+  const transactions = data.transactions as Record<string, unknown> | undefined;
+  const refunds = Array.isArray(transactions?.refunds)
+    ? (transactions.refunds as Array<Record<string, unknown>>)
+    : [];
+  let sum = 0;
+  for (const r of refunds) {
+    const rStatus = String(r.status ?? '').trim().toLowerCase();
+    if (rStatus === 'rejected' || rStatus === 'cancelled' || rStatus === 'canceled') {
+      continue;
+    }
+    const amt = Number.parseFloat(String(r.amount ?? '0'));
+    if (Number.isFinite(amt) && amt > 0) sum += amt;
+  }
+  return Math.round(sum * 100) / 100;
+}
+
+export function isMercadoPagoOrderRefunded(
+  orderStatus: string,
+  paymentStatus: string,
+  statusDetail: string,
+  refundedAmount: number,
+  totalAmount: number,
+): boolean {
+  const normOrder = orderStatus.trim().toLowerCase();
+  const normPayment = paymentStatus.trim().toLowerCase();
+  const normDetail = statusDetail.trim().toLowerCase();
+  if (
+    normOrder === 'refunded' ||
+    normPayment === 'refunded' ||
+    normDetail === 'refunded' ||
+    normOrder === 'charged_back' ||
+    normPayment === 'charged_back' ||
+    normDetail === 'charged_back'
+  ) {
+    return true;
+  }
+  return totalAmount > 0 && refundedAmount >= totalAmount - 0.01;
+}
+
 export function normalizeMercadoPagoOrder(
   raw: Record<string, unknown>,
   fallbackExternalRef = '',
@@ -215,22 +278,36 @@ export function normalizeMercadoPagoOrder(
 
   const orderId = String(raw.id ?? '');
   const externalReference = String(raw.external_reference ?? fallbackExternalRef ?? '');
-  const rawStatus = String(raw.status ?? '').trim().toLowerCase();
-  const paymentStatus = String(payment.status ?? '').trim().toLowerCase();
-  const isRefundedOrChargedBack =
-    rawStatus === 'refunded' ||
-    paymentStatus === 'refunded' ||
-    rawStatus === 'charged_back' ||
-    paymentStatus === 'charged_back';
-  const status = isRefundedOrChargedBack
-    ? rawStatus === 'refunded' || paymentStatus === 'refunded'
-      ? 'refunded'
-      : 'charged_back'
-    : String(payment.status ?? raw.status ?? 'pending');
-  const statusDetail = String(payment.status_detail ?? raw.status_detail ?? '');
+  const rawOrderStatus = String(raw.status ?? 'pending');
+  const rawOrderStatusDetail = String(raw.status_detail ?? '');
+  const rawPaymentStatus = String(payment.status ?? rawOrderStatus);
+  const rawPaymentStatusDetail = String(payment.status_detail ?? '');
+  const status = rawOrderStatus.trim().toLowerCase() === 'refunded' ? rawOrderStatus : rawPaymentStatus;
+  const statusDetail = rawPaymentStatusDetail || rawOrderStatusDetail;
   const totalAmountStr = String(raw.total_amount ?? payment.amount ?? '0');
   const parsedAmount = Number.parseFloat(totalAmountStr);
   const amountBrl = Number.isFinite(parsedAmount) ? parsedAmount : 0;
+  const refundedAmount = readRefundedAmount(raw, payment);
+  const transactionsObj = raw.transactions as Record<string, unknown> | undefined;
+  const rawRefunds = Array.isArray(transactionsObj?.refunds)
+    ? (transactionsObj.refunds as Array<Record<string, unknown>>)
+    : [];
+  const refundsSummary =
+    rawRefunds.length > 0
+      ? rawRefunds.slice(0, 5).map((r) => ({
+          id: String(r.id ?? '').slice(0, 80),
+          status: String(r.status ?? '').slice(0, 40),
+          statusDetail: String(r.status_detail ?? '').slice(0, 80),
+          amount: String(r.amount ?? '').slice(0, 20),
+        }))
+      : undefined;
+  const refunded = isMercadoPagoOrderRefunded(
+    rawOrderStatus,
+    rawPaymentStatus,
+    statusDetail,
+    refundedAmount,
+    amountBrl,
+  );
 
   const qrCodeRaw = paymentMethod.qr_code ?? poiTxData.qr_code ?? null;
   const qrCodeBase64Raw =
@@ -247,9 +324,9 @@ export function normalizeMercadoPagoOrder(
   const descriptionRaw = raw.description ?? null;
   const paymentIdRaw = payment.id ?? null;
   const paymentMethodIdRaw = paymentMethod.id ?? null;
-  const closed = isMercadoPagoOrderClosed(status);
-  const paid = !closed && !isRefundedOrChargedBack && isMercadoPagoOrderPaid(status, statusDetail);
-  const cancelable = !paid && !closed && isMercadoPagoOrderCancelable(status);
+  const paid = !refunded && isMercadoPagoOrderPaid(status, statusDetail);
+  const closed = refunded || isMercadoPagoOrderClosed(status);
+  const cancelable = !paid && !refunded && !closed && isMercadoPagoOrderCancelable(status);
   const refMeta = parseExternalReferenceMeta(externalReference);
 
   return {
@@ -257,7 +334,14 @@ export function normalizeMercadoPagoOrder(
     externalReference,
     status,
     statusDetail,
+    orderStatus: rawOrderStatus,
+    orderStatusDetail: rawOrderStatusDetail,
+    paymentStatus: rawPaymentStatus,
+    paymentStatusDetail: rawPaymentStatusDetail,
+    ...(refundsSummary ? { refundsSummary } : {}),
     paid,
+    refunded,
+    refundedAmount,
     closed,
     cancelable,
     amountBrl,
@@ -435,136 +519,83 @@ export async function cancelMercadoPagoOrder(
   };
 }
 
-function readRefundFromPayload(payload: Record<string, unknown>): {
-  refundId: string | null;
-  status: string;
-} {
-  const tx = (payload.transactions ?? {}) as Record<string, unknown>;
-  const txRefunds = Array.isArray(tx.refunds)
-    ? (tx.refunds as Array<Record<string, unknown>>)
-    : [];
-  const topRefunds = Array.isArray(payload.refunds)
-    ? (payload.refunds as Array<Record<string, unknown>>)
-    : [];
-  const first = txRefunds[0] ?? topRefunds[0] ?? null;
-  const rawId = first?.id ?? payload.refund_id ?? null;
-  const refundId =
-    typeof rawId === 'string' || typeof rawId === 'number'
-      ? String(rawId).trim().slice(0, 80) || null
-      : null;
-  const rawStatus = String(first?.status ?? payload.status ?? '').trim().toLowerCase();
-  return { refundId, status: rawStatus };
-}
-
 /**
- * Issues a full refund for a paid Mercado Pago order via POST /v1/orders/{id}/refund
- * using a deterministic idempotency key to prevent duplicate refunds on retry/double-click.
+ * Issues a full refund for a paid Mercado Pago order using an empty JSON object body (`{}`)
+ * and a fresh X-Idempotency-Key (per Mercado Pago Orders API Pix refund documentation).
  */
 export async function refundMercadoPagoOrder(
   orderId: string,
-  options?: { idempotencyKey?: string },
 ): Promise<RefundPixOrderResult> {
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
 
   const current = await fetchMercadoPagoOrder(orderId);
-  const currentStatus = current.status.trim().toLowerCase();
-  if (currentStatus === 'refunded' || currentStatus === 'charged_back') {
-    return {
-      outcome: 'already_refunded',
-      refundId: null,
-      refundStatus: currentStatus === 'charged_back' ? 'charged_back' : 'refunded',
-      order: current,
-    };
+  if (current.refunded) {
+    return { outcome: 'already_refunded', order: current };
   }
   if (!current.paid) {
-    return {
-      outcome: 'not_paid',
-      refundId: null,
-      refundStatus: 'failed',
-      order: current,
-    };
+    return { outcome: 'not_paid', order: current };
   }
 
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
-  const idempotencyKey = (options?.idempotencyKey?.trim() || `thl-refund-v2-${orderId}`).slice(0, 64);
-
-  // Full refunds on Mercado Pago Orders API expect an empty request body (omit transactions / {}).
   const res = await fetch(
     `${baseUrl}/v1/orders/${encodeURIComponent(orderId)}/refund`,
     {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'X-Idempotency-Key': idempotencyKey,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': randomUUID(),
+        'X-Render-In-Process-Refunds': 'true',
       },
+      body: '{}',
       cache: 'no-store',
     },
   );
 
   if (!res.ok) {
+    // Re-check live state in case the refund completed concurrently or returned 409 idempotency conflict.
     const latest = await fetchMercadoPagoOrder(orderId).catch(() => null);
-    const latestStatus = latest?.status.trim().toLowerCase() ?? '';
-    if (latest && (latestStatus === 'refunded' || latestStatus === 'charged_back')) {
-      return {
-        outcome: 'already_refunded',
-        refundId: null,
-        refundStatus: latestStatus === 'charged_back' ? 'charged_back' : 'refunded',
-        order: latest,
-      };
+    if (latest?.refunded) {
+      return { outcome: 'already_refunded', order: latest };
     }
+    const diag = latest ?? current;
+    console.error('[mercadopago-refund] upstream refund state diagnostic', {
+      orderId,
+      httpStatus: res.status,
+      xRequestId: res.headers.get('x-request-id') ?? null,
+      orderStatus: diag.orderStatus ?? diag.status,
+      orderStatusDetail: diag.orderStatusDetail ?? diag.statusDetail,
+      paymentStatus: diag.paymentStatus ?? diag.status,
+      paymentStatusDetail: diag.paymentStatusDetail ?? diag.statusDetail,
+      paymentId: diag.paymentId,
+      refundedAmount: diag.refundedAmount,
+      refunds: diag.refundsSummary ?? [],
+    });
     throw await readMercadoPagoError(res, 'Mercado Pago Order refund failed');
   }
 
   const payload = (await res.json()) as Record<string, unknown>;
-  const { refundId, status: refundRespStatus } = readRefundFromPayload(payload);
-  const normalized = normalizeMercadoPagoOrder(payload);
-  const isProcessing =
-    refundRespStatus === 'in_process' ||
-    refundRespStatus === 'processing' ||
-    refundRespStatus === 'pending' ||
-    normalized.status.trim().toLowerCase() === 'in_process';
-
-  const finalOrder: NormalizedPixOrder = isProcessing
-    ? {
-        ...normalized,
-        orderId: normalized.orderId || orderId,
-        externalReference: normalized.externalReference || current.externalReference,
-        amountBrl: normalized.amountBrl > 0 ? normalized.amountBrl : current.amountBrl,
-        amountFormatted:
-          normalized.amountBrl > 0 ? normalized.amountFormatted : current.amountFormatted,
-        inferredTier: normalized.inferredTier ?? current.inferredTier,
-        inferredDurationDays:
-          normalized.inferredDurationDays ?? current.inferredDurationDays,
-        inferredUserId: normalized.inferredUserId ?? current.inferredUserId,
-        payerEmail: normalized.payerEmail ?? current.payerEmail,
-      }
-    : {
-        ...current,
-        ...normalized,
-        orderId: normalized.orderId || orderId,
-        externalReference: normalized.externalReference || current.externalReference,
-        amountBrl: normalized.amountBrl > 0 ? normalized.amountBrl : current.amountBrl,
-        amountFormatted:
-          normalized.amountBrl > 0 ? normalized.amountFormatted : current.amountFormatted,
-        inferredTier: normalized.inferredTier ?? current.inferredTier,
-        inferredDurationDays:
-          normalized.inferredDurationDays ?? current.inferredDurationDays,
-        inferredUserId: normalized.inferredUserId ?? current.inferredUserId,
-        payerEmail: normalized.payerEmail ?? current.payerEmail,
-        status: 'refunded',
-        paid: false,
-        closed: true,
-        cancelable: false,
-      };
-
+  const refundedOrder = normalizeMercadoPagoOrder(payload);
   return {
-    outcome: isProcessing ? 'processing' : 'refunded',
-    refundId,
-    refundStatus: isProcessing ? 'processing' : 'refunded',
-    order: finalOrder,
+    outcome: 'refunded',
+    order: {
+      ...refundedOrder,
+      refunded: true,
+      refundedAmount: refundedOrder.refundedAmount || current.amountBrl,
+      paid: false,
+      closed: true,
+      cancelable: false,
+      externalReference: refundedOrder.externalReference || current.externalReference,
+      payerEmail: refundedOrder.payerEmail ?? current.payerEmail,
+      inferredTier: refundedOrder.inferredTier ?? current.inferredTier,
+      inferredDurationDays:
+        refundedOrder.inferredDurationDays ?? current.inferredDurationDays,
+      inferredUserId: refundedOrder.inferredUserId ?? current.inferredUserId,
+    },
   };
 }
 
@@ -648,6 +679,8 @@ export async function listMercadoPagoOrders(
       status: full.status || order.status,
       statusDetail: full.statusDetail || order.statusDetail,
       paid: full.paid,
+      refunded: full.refunded,
+      refundedAmount: full.refundedAmount || order.refundedAmount,
       closed: full.closed,
       cancelable: full.cancelable,
       payerEmail: full.payerEmail ?? order.payerEmail,
