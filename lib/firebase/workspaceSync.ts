@@ -36,10 +36,10 @@ import type { ServerPresetId, ThemeId } from '@/lib/theme';
 import type { LocaleId } from '@/lib/i18n/types';
 import {
   DEFAULT_FREE_PLAN,
-  PLAN_LIMITS,
   type PlanTier,
   type SubscriptionPlan,
 } from '@/lib/plans';
+import { resolveEffectivePlan } from '@/lib/billing';
 import {
   characterFromCombatStats,
   type CharacterProfile,
@@ -981,7 +981,24 @@ export async function fetchUserPlan(uid: string): Promise<SubscriptionPlan> {
       raw.tier === 'visitor' || raw.tier === 'pro' || raw.tier === 'elite'
         ? raw.tier
         : 'free';
-    return PLAN_LIMITS[tier];
+    const rawExpires = raw.expiresAt as { toMillis?: () => number } | null | undefined;
+    const expiresAtMs =
+      rawExpires && typeof rawExpires.toMillis === 'function'
+        ? rawExpires.toMillis()
+        : null;
+    const source =
+      raw.source === 'admin' ||
+      raw.source === 'promo_code' ||
+      raw.source === 'mercadopago_pix'
+        ? raw.source
+        : undefined;
+    const promoCode =
+      typeof raw.promoCode === 'string' ? raw.promoCode : undefined;
+    return resolveEffectivePlan(tier, {
+      expiresAtMs,
+      source,
+      promoCode,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }

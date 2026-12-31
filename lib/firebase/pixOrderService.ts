@@ -73,6 +73,9 @@ export async function savePixOrderMetadata(
     externalReference: (params.externalReference ?? '').slice(0, 80),
     activatedAt: null,
     activatedBy: null,
+    refundedAt: null,
+    refundedBy: null,
+    refundReason: null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

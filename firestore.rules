@@ -304,6 +304,39 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSupportTicketId(ticketId) {
+      return ticketId is string && ticketId.matches('^[A-Za-z0-9_\\-]{6,80}$');
+    }
+
+    function isValidSupportTicketDoc(data, ticketId) {
+      return data.keys().hasAll([
+          'ticketId', 'orderId', 'ownerId', 'ownerEmail',
+          'category', 'amountBrl', 'reason', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ticketId', 'orderId', 'ownerId', 'ownerEmail',
+          'category', 'amountBrl', 'errorCode', 'xRequestId',
+          'reason', 'status', 'resolutionNote', 'resolvedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidSupportTicketId(ticketId) &&
+        data.ticketId == ticketId &&
+        isValidPixOrderId(data.orderId) &&
+        isValidId(data.ownerId) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+        data.category == 'refund_failure' &&
+        data.amountBrl is number && data.amountBrl > 0 && data.amountBrl <= 10000 &&
+        (!('errorCode' in data) || data.errorCode == null || (data.errorCode is string && data.errorCode.size() <= 80)) &&
+        (!('xRequestId' in data) || data.xRequestId == null || (data.xRequestId is string && data.xRequestId.size() <= 128)) &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 600 &&
+        data.status in ['open', 'in_review', 'resolved'] &&
+        (!('resolutionNote' in data) || data.resolutionNote == null || (data.resolutionNote is string && data.resolutionNote.size() <= 500)) &&
+        (!('resolvedBy' in data) || data.resolvedBy == null || (data.resolvedBy is string && data.resolvedBy.size() >= 3 && data.resolvedBy.size() <= 254)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidPotionEntry(item) {
       return item is map &&
         item.size() <= 40 &&
@@ -607,7 +640,27 @@ service cloud.firestore {
           isPaymentBot()
         );
         allow list: if false;
-        allow create, update: if isValidId(userId) &&
+        allow create: if isValidId(userId) &&
+          planId == 'plan' &&
+          isValidSubscriptionPlan(incoming(), userId) &&
+          incoming().updatedAt == request.time && (
+            (isVerifiedEmail() && (
+              (isOwner(userId) && (
+                isAdmin() ||
+                canSyncOwnPlanGrant(incoming()) ||
+                isValidPromoSubscriptionWrite(userId, incoming())
+              )) ||
+              (isAdmin() && !isOwner(userId) && targetUserExistsAndNonRoot(userId))
+            )) ||
+            (isPaymentBot() &&
+              incoming().tier in ['pro', 'elite'] &&
+              incoming().source == 'mercadopago_pix' &&
+              ('expiresAt' in incoming()) &&
+              incoming().expiresAt is timestamp &&
+              incoming().expiresAt > request.time
+            )
+          );
+        allow update: if isValidId(userId) &&
           planId == 'plan' &&
           isValidSubscriptionPlan(incoming(), userId) &&
           incoming().updatedAt == request.time && (
@@ -627,7 +680,11 @@ service cloud.firestore {
                   incoming().expiresAt > request.time
                 ) ||
                 (incoming().tier == 'free' &&
-                  (!('expiresAt' in incoming()) || incoming().expiresAt == null)
+                  (!('expiresAt' in incoming()) || incoming().expiresAt == null) &&
+                  (!('durationDays' in incoming()) || incoming().durationDays == null) &&
+                  existing().tier in ['pro', 'elite'] &&
+                  ('expiresAt' in existing()) &&
+                  existing().expiresAt is timestamp
                 )
               )
             )
@@ -876,7 +933,10 @@ service cloud.firestore {
                 incoming().expiresAt > request.time
               ) ||
               (incoming().tier == 'free' &&
-                (!('expiresAt' in incoming()) || incoming().expiresAt == null)
+                (!('expiresAt' in incoming()) || incoming().expiresAt == null) &&
+                existing().tier in ['pro', 'elite'] &&
+                ('expiresAt' in existing()) &&
+                existing().expiresAt is timestamp
               )
             )
           )
@@ -1017,14 +1077,18 @@ service cloud.firestore {
             (!('activatedAt' in incoming()) || incoming().activatedAt == null) &&
             (!('activatedBy' in incoming()) || incoming().activatedBy == null) &&
             (!('refundedAt' in incoming()) || incoming().refundedAt == null) &&
-            (!('refundedBy' in incoming()) || incoming().refundedBy == null)
+            (!('refundedBy' in incoming()) || incoming().refundedBy == null) &&
+            (!('refundReason' in incoming()) || incoming().refundReason == null)
           ) ||
-          (isPaymentBot() &&
-            incoming().activatedBy == 'bot:mercadopago_pix' && (
-              incoming().activatedAt == request.time ||
-              incoming().refundedAt == request.time
+          (isPaymentBot() && (
+            (incoming().activatedAt == request.time &&
+              incoming().activatedBy == 'bot:mercadopago_pix'
+            ) ||
+            ((!('activatedAt' in incoming()) || incoming().activatedAt == null) &&
+              incoming().refundedAt == request.time &&
+              incoming().refundedBy == 'bot:mercadopago_pix'
             )
-          )
+          ))
         );
 
       allow update: if isValidPixOrderDoc(incoming(), orderId) &&
@@ -1046,13 +1110,55 @@ service cloud.firestore {
           (isPaymentBot() &&
             (!('refundedAt' in existing()) || existing().refundedAt == null) &&
             incoming().refundedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'refundedAt', 'refundedBy', 'refundId', 'refundStatus', 'refundReason', 'updatedAt'
-            ])
+            incoming().refundedBy == 'bot:mercadopago_pix' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['refundedAt', 'refundedBy', 'refundReason', 'updatedAt'])
           )
         );
 
       allow delete: if isAdmin() && isValidPixOrderId(orderId);
+    }
+
+    // 16. Refund Failure Support Tickets (Owner-created on real refund errors; Admin-triaged)
+    match /support_tickets/{ticketId} {
+      allow get: if isValidSupportTicketId(ticketId) &&
+        isVerifiedUser() && (
+          isAdmin() ||
+          (resource != null && resource.data.ownerId == request.auth.uid)
+        );
+      allow list: if isVerifiedUser() && (
+        isAdmin() ||
+        resource.data.ownerId == request.auth.uid
+      );
+
+      allow create: if isValidSupportTicketId(ticketId) &&
+        isValidSupportTicketDoc(incoming(), ticketId) &&
+        isVerifiedUser() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().ownerEmail == authEmail() &&
+        incoming().status == 'open' &&
+        (!('resolutionNote' in incoming()) || incoming().resolutionNote == null) &&
+        (!('resolvedBy' in incoming()) || incoming().resolvedBy == null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidSupportTicketId(ticketId) &&
+        isValidSupportTicketDoc(incoming(), ticketId) &&
+        isAdmin() &&
+        incoming().ticketId == existing().ticketId &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().category == existing().category &&
+        incoming().amountBrl == existing().amountBrl &&
+        incoming().errorCode == existing().errorCode &&
+        incoming().xRequestId == existing().xRequestId &&
+        incoming().reason == existing().reason &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().resolvedBy == authEmail() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedBy', 'updatedAt']);
+
+      allow delete: if false;
     }
   }
 }

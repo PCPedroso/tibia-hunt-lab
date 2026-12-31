@@ -234,4 +234,3 @@ export function computeRefundPlanAdjustment(
     remainingDaysAfter: 0,
   };
 }
-

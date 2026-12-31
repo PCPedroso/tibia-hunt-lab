@@ -8,6 +8,7 @@ import {
   FolderGit2,
   Gift,
   History,
+  LifeBuoy,
   Lock,
   QrCode,
   RefreshCw,
@@ -23,6 +24,7 @@ import {
 import { GitHubSyncTab } from '@/components/GitHubSyncTab';
 import { AdminPromoCodesTab } from '@/components/AdminPromoCodesTab';
 import { AdminPixOrdersTab } from '@/components/AdminPixOrdersTab';
+import { AdminSupportTicketsTab } from '@/components/AdminSupportTicketsTab';
 import { formatExpirationDate } from '@/lib/billing';
 import { useI18n } from '@/lib/i18n/context';
 import {
@@ -53,7 +55,7 @@ interface AdminPanelProps {
   onOwnPlanUpdated?: (plan: SubscriptionPlan) => void;
 }
 
-type AdminTab = 'users' | 'pix' | 'promos' | 'admins' | 'audit' | 'github';
+type AdminTab = 'users' | 'pix' | 'tickets' | 'promos' | 'admins' | 'audit' | 'github';
 
 export function AdminPanel({
   currentUser,
@@ -451,6 +453,7 @@ export function AdminPanel({
           [
             { id: 'users' as const, label: dict.admin.tabUsers, Icon: Users },
             { id: 'pix' as const, label: 'Pagamentos Pix', Icon: QrCode },
+            { id: 'tickets' as const, label: 'Tickets', Icon: LifeBuoy },
             { id: 'promos' as const, label: 'Promoções', Icon: Gift },
             { id: 'admins' as const, label: dict.admin.tabAdmins, Icon: ShieldCheck },
             { id: 'audit' as const, label: dict.admin.tabAudit, Icon: History },
@@ -846,6 +849,18 @@ export function AdminPanel({
             setToastMsg(
               `Formulário preenchido com ${tier.toUpperCase()} (${durationDays}d) · ${orderId}. Confira o e-mail e clique para salvar.`,
             );
+          }}
+        />
+      ) : activeTab === 'tickets' ? (
+        <AdminSupportTicketsTab
+          currentUser={currentUser}
+          onToast={(msg) => {
+            setErrorMsg(null);
+            setToastMsg(msg);
+          }}
+          onError={(msg) => {
+            setToastMsg(null);
+            setErrorMsg(msg);
           }}
         />
       ) : activeTab === 'promos' ? (

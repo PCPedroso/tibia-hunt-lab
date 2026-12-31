@@ -143,7 +143,10 @@ describe('firestore.rules structural & payload contract', () => {
     expect(rulesText).toContain("request.auth.uid == 'nLCCfISOnQcCbxYdsFB1h4gQPAD2'");
     expect(rulesText).not.toMatch(/function isAdmin\(\)\s*\{[^}]*isPaymentBot/);
     expect(rulesText).toMatch(/match \/pix_orders\/\{orderId\}[\s\S]*?existing\(\)\.activatedAt == null/);
+    expect(rulesText).toContain('existing().refundedAt == null');
+    expect(rulesText).toContain("'refundedAt', 'refundedBy', 'refundReason'");
     expect(rulesText).toContain("incoming().activatedBy == 'bot:mercadopago_pix'");
+    expect(rulesText).toContain("incoming().refundedBy == 'bot:mercadopago_pix'");
     expect(rulesText).toContain("incoming().updatedBy == 'bot:mercadopago_pix'");
     expect(rulesText).toContain("incoming().source == 'mercadopago_pix'");
     expect(rulesText).toContain("'refund_pix_order'");
@@ -151,6 +154,8 @@ describe('firestore.rules structural & payload contract', () => {
     expect(rulesText).toContain('incoming().refundedAt == request.time');
     expect(rulesText).toMatch(/match \/pix_orders\/\{orderId\}[\s\S]*?resource\.data\.ownerId == request\.auth\.uid/);
     expect(rulesText).toContain("incoming().tier == 'free'");
+    expect(rulesText).toContain('match /support_tickets/{ticketId}');
+    expect(rulesText).toContain("data.category == 'refund_failure'");
   });
 
   it('supports all 4 simulation tools including reports and enforces plan-gated slot IDs', () => {

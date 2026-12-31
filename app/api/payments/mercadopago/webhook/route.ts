@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  isPaymentBotConfigured,
+  processVerifiedMercadoPagoOrder,
+} from '@/lib/server/firebase-robot';
+import {
   fetchMercadoPagoOrder,
   isMercadoPagoConfigured,
   isMercadoPagoWebhookConfigured,
   isValidMercadoPagoOrderId,
   verifyMercadoPagoWebhookSignature,
 } from '@/lib/server/mercadopago';
-import { validateAndActivatePaidPixOrder } from '@/lib/server/pixActivation';
-import { validateAndRevokeRefundedPixOrder } from '@/lib/server/pixRefund';
 
 export async function POST(req: NextRequest) {
   if (!isMercadoPagoWebhookConfigured() || !isMercadoPagoConfigured()) {
@@ -60,40 +62,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const normStatus = order.status.trim().toLowerCase();
-  if (normStatus === 'refunded' || normStatus === 'charged_back') {
-    const revocation = await validateAndRevokeRefundedPixOrder(order);
-    if (revocation.retryable) {
-      console.error('[mercadopago-webhook] temporary revocation error', {
-        orderId: order.orderId,
-        code: revocation.errorCode ?? 'unknown',
-      });
-      return NextResponse.json(
-        { error: 'revocation_temporary_failure' },
-        { status: 500 },
-      );
-    }
+  if (!order.paid && !order.refunded) {
     return NextResponse.json({
       received: true,
       verified: true,
       activated: false,
-      revoked: revocation.revoked,
-      alreadyRefunded: revocation.alreadyRefunded,
-      orderId: order.orderId,
-      status: order.status,
-      paid: false,
-      nextTier: revocation.nextTier,
-      nextExpiresAtMs: revocation.nextExpiresAtMs,
-    });
-  }
-
-  const result = await validateAndActivatePaidPixOrder(order);
-
-  if (result.activationReason === 'not_paid') {
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: false,
+      refunded: false,
       reason: 'not_paid',
       orderId: order.orderId,
       status: order.status,
@@ -101,7 +75,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (result.activationReason === 'bot_not_configured') {
+  if (!isPaymentBotConfigured()) {
     console.error('[mercadopago-webhook] payment bot credentials missing', {
       orderId: order.orderId,
     });
@@ -111,48 +85,83 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (result.retryable) {
-    console.error('[mercadopago-webhook] temporary activation error', {
+  try {
+    const result = await processVerifiedMercadoPagoOrder(order);
+
+    if (
+      result.status === 'currency_mismatch' ||
+      result.status === 'unrecognized_plan_reference' ||
+      result.status === 'amount_mismatch' ||
+      result.status === 'missing_target_user' ||
+      result.status === 'bot_uid_mismatch'
+    ) {
+      console.warn('[mercadopago-webhook] skipped order processing', {
+        orderId: order.orderId,
+        reason: result.status,
+      });
+      return NextResponse.json({
+        received: true,
+        verified: true,
+        activated: false,
+        refunded: order.refunded,
+        reason: result.status,
+        orderId: order.orderId,
+      });
+    }
+
+    if (result.status === 'rolled_back' || result.status === 'already_refunded') {
+      console.info('[mercadopago-webhook] processed verified Pix refund', {
+        orderId: order.orderId,
+        outcome: result.status,
+        nextTier: result.tier,
+        activationMode: 'auto_robot',
+      });
+      return NextResponse.json({
+        received: true,
+        verified: true,
+        activated: false,
+        refunded: true,
+        refundRolledBack: result.status === 'rolled_back',
+        alreadyRefunded: result.status === 'already_refunded',
+        activationMode: 'auto_robot',
+        orderId: order.orderId,
+        tier: result.tier,
+        durationDays: result.durationDays,
+        expiresAtMs: result.expiresAtMs ?? null,
+      });
+    }
+
+    console.info('[mercadopago-webhook] processed verified Pix order', {
       orderId: order.orderId,
-      code: result.errCode ?? result.activationReason ?? 'unknown',
+      outcome: result.status,
+      tier: result.tier,
+      durationDays: result.durationDays,
+      activationMode: 'auto_robot',
+    });
+
+    return NextResponse.json({
+      received: true,
+      verified: true,
+      activated: result.status === 'activated',
+      alreadyActivated: result.status === 'already_activated',
+      activationMode: 'auto_robot',
+      orderId: order.orderId,
+      tier: result.tier,
+      durationDays: result.durationDays,
+      expiresAtMs: result.expiresAtMs ?? null,
+    });
+  } catch (err) {
+    const errCode =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code ?? 'unknown')
+        : 'unknown';
+    console.error('[mercadopago-webhook] temporary processing error', {
+      orderId: order.orderId,
+      code: errCode,
     });
     return NextResponse.json(
       { error: 'activation_temporary_failure' },
       { status: 500 },
     );
   }
-
-  if (!result.activated && !result.alreadyActivated) {
-    console.warn('[mercadopago-webhook] permanent activation skip', {
-      orderId: order.orderId,
-      code: result.activationReason ?? 'unknown',
-    });
-    return NextResponse.json({
-      received: true,
-      verified: true,
-      activated: false,
-      reason: result.activationReason,
-      orderId: order.orderId,
-    });
-  }
-
-  console.info('[mercadopago-webhook] processed verified Pix order', {
-    orderId: order.orderId,
-    outcome: result.activationStatus,
-    tier: result.tier,
-    durationDays: result.durationDays,
-    activationMode: result.activationMode,
-  });
-
-  return NextResponse.json({
-    received: true,
-    verified: true,
-    activated: result.activated,
-    alreadyActivated: result.alreadyActivated,
-    activationMode: result.activationMode,
-    orderId: order.orderId,
-    tier: result.tier,
-    durationDays: result.durationDays,
-    expiresAtMs: result.expiresAtMs,
-  });
 }

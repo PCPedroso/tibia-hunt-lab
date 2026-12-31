@@ -50,6 +50,7 @@ import {
   deleteCharacterSlot,
   deleteSimulationSlot,
   ensureStarterCharacterOnLogin,
+  fetchUserPlan,
   loadUserCharacters,
   loadUserSimulations,
   saveCharacterSlot,
@@ -2862,8 +2863,16 @@ export function PotionLabWorkspace() {
                   plan={plan}
                   isSignedIn={Boolean(user)}
                   onOpenPlans={() => setIsPlansModalOpen(true)}
-                  onPlanUpdated={(nextPlan) => setPlanState(nextPlan)}
                   onNavigate={handleNavigate}
+                  onRefreshPlan={async () => {
+                    if (!user) return;
+                    try {
+                      const fresh = await fetchUserPlan(user.uid);
+                      setPlanState(fresh);
+                    } catch {
+                      // Leave current plan state untouched on transient error.
+                    }
+                  }}
                 />
               ) : safeActiveSection === 'admin' && isAdmin && user ? (
                 <AdminPanel
@@ -2961,6 +2970,15 @@ export function PotionLabWorkspace() {
           onRequestSignIn={() => setShowLoginView(true)}
           initialPromoCode={initialPromoCode}
           onPlanUpdated={(nextPlan) => setPlanState(nextPlan)}
+          onRefreshPlan={async () => {
+            if (!user) return;
+            try {
+              const fresh = await fetchUserPlan(user.uid);
+              setPlanState(fresh);
+            } catch {
+              // Leave current plan state untouched on transient error.
+            }
+          }}
         />
 
         {charEditorState.character && (
