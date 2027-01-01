@@ -170,6 +170,7 @@ export async function POST(
     let rollbackStatus = 'manual_required';
     let nextTier: string | undefined;
     let expiresAtMs: number | null = null;
+
     if (isPaymentBotConfigured()) {
       try {
         const processed = await processVerifiedMercadoPagoOrder(result.order, {
@@ -178,6 +179,15 @@ export async function POST(
         rollbackStatus = processed.status;
         nextTier = processed.tier;
         expiresAtMs = processed.expiresAtMs ?? null;
+        if (
+          rollbackStatus !== 'rolled_back' &&
+          rollbackStatus !== 'already_refunded'
+        ) {
+          console.warn('[mercadopago-refund] rollback skipped after MP refund', {
+            orderId,
+            rollbackStatus,
+          });
+        }
       } catch (err) {
         const code =
           err && typeof err === 'object' && 'code' in err

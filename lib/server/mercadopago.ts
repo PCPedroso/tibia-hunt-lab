@@ -12,7 +12,6 @@ export class MercadoPagoApiError extends Error {
   status: number;
   codes: string[];
   xRequestId?: string;
-
   constructor(
     message: string,
     status: number,
@@ -93,6 +92,8 @@ export interface NormalizedPixOrder {
   description: string | null;
   paymentId: string | null;
   paymentMethodId: string | null;
+  paymentTypeId?: string | null;
+  installments?: number | null;
   inferredTier: BillingTier | null;
   inferredDurationDays: BillingDurationDays | null;
   inferredUserId: string | null;
@@ -119,6 +120,7 @@ export function isMercadoPagoOrderClosed(status: string): boolean {
     norm === 'cancelled' ||
     norm === 'expired' ||
     norm === 'failed' ||
+    norm === 'rejected' ||
     norm === 'refunded'
   );
 }
@@ -225,6 +227,7 @@ function readRefundedAmount(
 ): number {
   const fromPayment = Number.parseFloat(String(payment.refunded_amount ?? ''));
   if (Number.isFinite(fromPayment) && fromPayment > 0) return fromPayment;
+
   const transactions = data.transactions as Record<string, unknown> | undefined;
   const refunds = Array.isArray(transactions?.refunds)
     ? (transactions.refunds as Array<Record<string, unknown>>)
@@ -284,7 +287,6 @@ export function normalizeMercadoPagoOrder(
   const rawPaymentStatusDetail = String(payment.status_detail ?? '');
   const status = rawOrderStatus.trim().toLowerCase() === 'refunded' ? rawOrderStatus : rawPaymentStatus;
   const statusDetail = rawPaymentStatusDetail || rawOrderStatusDetail;
-
   const totalAmountStr = String(raw.total_amount ?? payment.amount ?? '0');
   const parsedAmount = Number.parseFloat(totalAmountStr);
   const amountBrl = Number.isFinite(parsedAmount) ? parsedAmount : 0;
@@ -325,7 +327,12 @@ export function normalizeMercadoPagoOrder(
   const descriptionRaw = raw.description ?? null;
   const paymentIdRaw = payment.id ?? null;
   const paymentMethodIdRaw = paymentMethod.id ?? null;
-
+  const paymentTypeIdRaw = paymentMethod.type ?? null;
+  const installmentsRaw = Number(paymentMethod.installments);
+  const installments =
+    Number.isInteger(installmentsRaw) && installmentsRaw >= 1 && installmentsRaw <= 24
+      ? installmentsRaw
+      : null;
   const paid = !refunded && isMercadoPagoOrderPaid(status, statusDetail);
   const closed = refunded || isMercadoPagoOrderClosed(status);
   const cancelable = !paid && !refunded && !closed && isMercadoPagoOrderCancelable(status);
@@ -376,10 +383,22 @@ export function normalizeMercadoPagoOrder(
       typeof paymentMethodIdRaw === 'string' && paymentMethodIdRaw.length > 0
         ? paymentMethodIdRaw.slice(0, 40)
         : null,
+    paymentTypeId:
+      typeof paymentTypeIdRaw === 'string' && paymentTypeIdRaw.length > 0
+        ? paymentTypeIdRaw.slice(0, 40)
+        : null,
+    installments,
     inferredTier: refMeta.tier,
     inferredDurationDays: refMeta.durationDays,
     inferredUserId: refMeta.userId,
   };
+}
+
+export type CardPaymentType = 'credit_card' | 'debit_card';
+
+export interface PayerIdentificationInput {
+  type: string;
+  number: string;
 }
 
 export interface CreatePixOrderInput {
@@ -389,20 +408,74 @@ export interface CreatePixOrderInput {
   userId?: string;
 }
 
+export interface CreateCardOrderInput {
+  tier: BillingTier;
+  durationDays: BillingDurationDays;
+  payerEmail: string;
+  userId?: string;
+  token: string;
+  paymentMethodId: string;
+  paymentTypeId: CardPaymentType;
+  installments: number;
+  identification?: PayerIdentificationInput;
+}
+
+const CARD_TOKEN_REGEX = /^[A-Za-z0-9_-]{8,128}$/;
+const PAYMENT_METHOD_ID_REGEX = /^[A-Za-z0-9_]{2,40}$/;
+const ID_TYPE_REGEX = /^[A-Z]{2,10}$/;
+export const MAX_CARD_INSTALLMENTS = 12;
+
+export function isValidCardToken(token: string): boolean {
+  return CARD_TOKEN_REGEX.test(token);
+}
+
+export function isValidPaymentMethodId(id: string): boolean {
+  return PAYMENT_METHOD_ID_REGEX.test(id);
+}
+
+export function isValidCardPaymentType(value: unknown): value is CardPaymentType {
+  return value === 'credit_card' || value === 'debit_card';
+}
+
+export function sanitizePayerIdentification(
+  raw: unknown,
+): PayerIdentificationInput | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Record<string, unknown>;
+  const type = typeof rec.type === 'string' ? rec.type.trim().toUpperCase() : '';
+  const numRaw =
+    typeof rec.number === 'string' || typeof rec.number === 'number'
+      ? String(rec.number)
+      : '';
+  const number = numRaw.replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+  if (!ID_TYPE_REGEX.test(type) || number.length < 5) return undefined;
+  return { type, number };
+}
+
+function buildOrderExternalReference(
+  tier: BillingTier,
+  durationDays: BillingDurationDays,
+  userId?: string,
+): string {
+  const cleanUid =
+    userId && /^[A-Za-z0-9]{20,40}$/.test(userId.trim()) ? userId.trim() : '';
+  const shortNonce = randomUUID().replace(/-/g, '').slice(0, 8);
+  return cleanUid
+    ? `thl_${tier}_${durationDays}d_${cleanUid}_${shortNonce}`
+    : `thl_${tier}_${durationDays}d_${randomUUID().slice(0, 12)}`;
+}
+
 export async function createMercadoPagoPixOrder(
   input: CreatePixOrderInput,
 ): Promise<NormalizedPixOrder> {
   const offer = getBillingOffer(input.tier, input.durationDays);
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
-  const cleanUid =
-    input.userId && /^[A-Za-z0-9]{20,40}$/.test(input.userId.trim())
-      ? input.userId.trim()
-      : '';
-  const shortNonce = randomUUID().replace(/-/g, '').slice(0, 8);
-  const externalReference = cleanUid
-    ? `thl_${input.tier}_${input.durationDays}d_${cleanUid}_${shortNonce}`
-    : `thl_${input.tier}_${input.durationDays}d_${randomUUID().slice(0, 12)}`;
+  const externalReference = buildOrderExternalReference(
+    input.tier,
+    input.durationDays,
+    input.userId,
+  );
   const idempotencyKey = randomUUID();
 
   const body: Record<string, unknown> = {
@@ -447,12 +520,104 @@ export async function createMercadoPagoPixOrder(
   return normalizeMercadoPagoOrder(payload, externalReference);
 }
 
+/**
+ * Creates and processes a credit or debit card order via Mercado Pago Orders API.
+ * Strictly computes the charge amount server-side from lib/billing.ts and never
+ * logs or persists the single-use card token or payer document number.
+ */
+export async function createMercadoPagoCardOrder(
+  input: CreateCardOrderInput,
+): Promise<NormalizedPixOrder> {
+  if (!isValidCardToken(input.token)) {
+    throw new Error('Invalid card token.');
+  }
+  if (!isValidPaymentMethodId(input.paymentMethodId)) {
+    throw new Error('Invalid card payment method ID.');
+  }
+  if (!isValidCardPaymentType(input.paymentTypeId)) {
+    throw new Error('Invalid card payment method type.');
+  }
+
+  const installments =
+    input.paymentTypeId === 'debit_card'
+      ? 1
+      : Math.floor(Number(input.installments));
+  if (
+    !Number.isInteger(installments) ||
+    installments < 1 ||
+    installments > MAX_CARD_INSTALLMENTS
+  ) {
+    throw new Error('Invalid card installments.');
+  }
+
+  const offer = getBillingOffer(input.tier, input.durationDays);
+  const baseUrl = getMercadoPagoBaseUrl();
+  const accessToken = getAccessToken();
+  const externalReference = buildOrderExternalReference(
+    input.tier,
+    input.durationDays,
+    input.userId,
+  );
+  const idempotencyKey = randomUUID();
+  const identification = sanitizePayerIdentification(input.identification);
+
+  const payer: Record<string, unknown> = {
+    email: input.payerEmail,
+  };
+  if (identification) {
+    payer.identification = identification;
+  }
+
+  // Note: Per Mercado Pago Orders API docs, `expiration_time` must NOT be sent
+  // on the order root when `processing_mode` is `automatic`.
+  const body: Record<string, unknown> = {
+    type: 'online',
+    processing_mode: 'automatic',
+    total_amount: offer.amountFormattedApi,
+    external_reference: externalReference,
+    description: `Tibia HuntLab ${input.tier.toUpperCase()} (${input.durationDays} dias)`,
+    payer,
+    transactions: {
+      payments: [
+        {
+          amount: offer.amountFormattedApi,
+          payment_method: {
+            id: input.paymentMethodId.trim().toLowerCase(),
+            type: input.paymentTypeId,
+            token: input.token,
+            installments,
+          },
+        },
+      ],
+    },
+  };
+
+  const res = await fetch(`${baseUrl}/v1/orders`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw await readMercadoPagoError(res, 'Mercado Pago Card Orders API failed');
+  }
+
+  const payload = (await res.json()) as Record<string, unknown>;
+  return normalizeMercadoPagoOrder(payload, externalReference);
+}
+
 export async function fetchMercadoPagoOrder(orderId: string): Promise<NormalizedPixOrder> {
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
+
   const res = await fetch(`${baseUrl}/v1/orders/${encodeURIComponent(orderId)}`, {
     method: 'GET',
     headers: {
@@ -461,9 +626,11 @@ export async function fetchMercadoPagoOrder(orderId: string): Promise<Normalized
     },
     cache: 'no-store',
   });
+
   if (!res.ok) {
     throw await readMercadoPagoError(res, 'Mercado Pago Order lookup failed');
   }
+
   const payload = (await res.json()) as Record<string, unknown>;
   return normalizeMercadoPagoOrder(payload);
 }
@@ -478,6 +645,7 @@ export async function cancelMercadoPagoOrder(
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
+
   const current = await fetchMercadoPagoOrder(orderId);
   if (current.paid) {
     return { outcome: 'already_paid', order: current };
@@ -527,6 +695,7 @@ export async function refundMercadoPagoOrder(
   if (!isValidMercadoPagoOrderId(orderId)) {
     throw new Error('Invalid Mercado Pago order ID.');
   }
+
   const current = await fetchMercadoPagoOrder(orderId);
   if (current.refunded) {
     return { outcome: 'already_refunded', order: current };
@@ -581,6 +750,16 @@ export async function refundMercadoPagoOrder(
     outcome: 'refunded',
     order: {
       ...refundedOrder,
+      orderId: refundedOrder.orderId || current.orderId,
+      amountBrl:
+        refundedOrder.amountBrl > 0
+          ? refundedOrder.amountBrl
+          : current.amountBrl,
+      amountFormatted:
+        refundedOrder.amountBrl > 0
+          ? refundedOrder.amountFormatted
+          : current.amountFormatted,
+      currency: refundedOrder.currency || current.currency,
       refunded: true,
       refundedAmount: refundedOrder.refundedAmount || current.amountBrl,
       paid: false,
@@ -618,6 +797,7 @@ export async function listMercadoPagoOrders(
 
   const baseUrl = getMercadoPagoBaseUrl();
   const accessToken = getAccessToken();
+
   const res = await fetch(`${baseUrl}/v1/orders?${params.toString()}`, {
     method: 'GET',
     headers: {
@@ -626,6 +806,7 @@ export async function listMercadoPagoOrders(
     },
     cache: 'no-store',
   });
+
   if (!res.ok) {
     throw await readMercadoPagoError(res, 'Mercado Pago Orders list failed');
   }
@@ -671,6 +852,11 @@ export async function listMercadoPagoOrders(
     if (!full) return order;
     return {
       ...order,
+      externalReference: full.externalReference || order.externalReference,
+      amountBrl: full.amountBrl > 0 ? full.amountBrl : order.amountBrl,
+      amountFormatted:
+        full.amountBrl > 0 ? full.amountFormatted : order.amountFormatted,
+      currency: full.currency || order.currency,
       status: full.status || order.status,
       statusDetail: full.statusDetail || order.statusDetail,
       paid: full.paid,
@@ -684,6 +870,12 @@ export async function listMercadoPagoOrders(
       description: full.description ?? order.description,
       paymentId: full.paymentId ?? order.paymentId,
       paymentMethodId: full.paymentMethodId ?? order.paymentMethodId,
+      paymentTypeId: full.paymentTypeId ?? order.paymentTypeId,
+      installments: full.installments ?? order.installments,
+      inferredTier: full.inferredTier ?? order.inferredTier,
+      inferredDurationDays:
+        full.inferredDurationDays ?? order.inferredDurationDays,
+      inferredUserId: full.inferredUserId ?? order.inferredUserId,
     };
   });
 }

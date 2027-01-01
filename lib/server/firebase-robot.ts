@@ -33,8 +33,8 @@ if (typeof window !== 'undefined') {
 
 export const PAYMENT_BOT_UID = 'nLCCfISOnQcCbxYdsFB1h4gQPAD2';
 export const PAYMENT_BOT_ACTOR_LABEL = 'bot:mercadopago_pix';
-
 const BOT_APP_NAME = 'payment-bot';
+
 const ROOT_ADMIN_EMAILS = new Set([
   'pclpedroso@gmail.com',
   'pclpmarketing@gmail.com',
@@ -141,6 +141,7 @@ function getBotInstances(): { auth: Auth; db: Firestore } {
   if (cachedApp && cachedAuth && cachedDb) {
     return { auth: cachedAuth, db: cachedDb };
   }
+
   const existing = getApps().find((a) => a.name === BOT_APP_NAME);
   cachedApp = existing ?? initializeApp(firebaseConfig, BOT_APP_NAME);
   cachedAuth = getAuth(cachedApp);
@@ -154,6 +155,7 @@ async function ensureBotSignedIn(forceRefresh = false): Promise<{
   db: Firestore;
 }> {
   const { auth, db } = getBotInstances();
+
   if (!authReadyPromise) {
     authReadyPromise = setPersistence(auth, inMemoryPersistence).catch(() => {
       // Node.js runtimes already use in-memory persistence; keep flowing safely.
@@ -181,6 +183,7 @@ async function ensureBotSignedIn(forceRefresh = false): Promise<{
       false,
     );
   }
+
   return { auth, db };
 }
 
@@ -251,6 +254,7 @@ export async function activatePixOrderWithBot(
 ): Promise<ActivatePixOrderResult> {
   const runOnce = async (forceReauth: boolean): Promise<ActivatePixOrderResult> => {
     const { db } = await ensureBotSignedIn(forceReauth);
+
     const orderRef = doc(db, 'pix_orders', input.orderId);
 
     return runTransaction(db, async (tx) => {
@@ -285,6 +289,7 @@ export async function activatePixOrderWithBot(
 
       const userRef = doc(db, 'users', targetUserId);
       const subRef = doc(db, 'users', targetUserId, 'subscription', 'plan');
+
       const [userSnap, subSnap] = await Promise.all([
         tx.get(userRef),
         tx.get(subRef),
@@ -419,6 +424,7 @@ export async function rollbackPixOrderWithBot(
   input: RollbackPixOrderInput,
 ): Promise<RollbackPixOrderResult> {
   const cleanReason = sanitizeRefundReason(input.refundReason);
+
   const runOnce = async (forceReauth: boolean): Promise<RollbackPixOrderResult> => {
     const { db } = await ensureBotSignedIn(forceReauth);
     const orderRef = doc(db, 'pix_orders', input.orderId);
@@ -431,12 +437,30 @@ export async function rollbackPixOrderWithBot(
 
       // Strict database-level idempotency: never roll back the same refund twice.
       if (orderData && orderData.refundedAt != null) {
+        const ownerId = String(orderData.ownerId ?? input.userId ?? '').trim();
+        let actualTier: PlanTier = 'free';
+        let actualExpiresAtMs: number | null = null;
+        if (ownerId && /^[A-Za-z0-9_-]{1,128}$/.test(ownerId)) {
+          const existingSubSnap = await tx.get(
+            doc(db, 'users', ownerId, 'subscription', 'plan'),
+          );
+          if (existingSubSnap.exists()) {
+            const existingSub = existingSubSnap.data() as Record<string, unknown>;
+            const rawTier =
+              typeof existingSub.tier === 'string' ? existingSub.tier : 'free';
+            actualTier =
+              rawTier === 'elite' || rawTier === 'pro' || rawTier === 'visitor'
+                ? rawTier
+                : 'free';
+            actualExpiresAtMs = readTimestampMs(existingSub.expiresAt);
+          }
+        }
         return {
           outcome: 'already_refunded',
           orderId: input.orderId,
-          userId: String(orderData.ownerId ?? input.userId ?? ''),
-          tier: 'free',
-          expiresAtMs: null,
+          userId: ownerId,
+          tier: actualTier,
+          expiresAtMs: actualExpiresAtMs,
         };
       }
 
@@ -455,6 +479,7 @@ export async function rollbackPixOrderWithBot(
 
       const userRef = doc(db, 'users', targetUserId);
       const subRef = doc(db, 'users', targetUserId, 'subscription', 'plan');
+
       const [userSnap, subSnap] = await Promise.all([
         tx.get(userRef),
         tx.get(subRef),
@@ -507,6 +532,7 @@ export async function rollbackPixOrderWithBot(
           const freeLimits = PLAN_LIMITS.free;
           nextTier = 'free';
           nextExpiresAtMs = null;
+
           tx.update(subRef, {
             ownerId: targetUserId,
             tier: freeLimits.tier,
@@ -517,6 +543,7 @@ export async function rollbackPixOrderWithBot(
             durationDays: null,
             updatedAt: serverTimestamp(),
           });
+
           if (grantRef && grantSnap?.exists()) {
             const gData = grantSnap.data() as Record<string, unknown>;
             const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
@@ -535,6 +562,7 @@ export async function rollbackPixOrderWithBot(
           const nextExpiresTs = Timestamp.fromMillis(reducedMs);
           nextTier = currentTier;
           nextExpiresAtMs = reducedMs;
+
           tx.update(subRef, {
             ownerId: targetUserId,
             tier: nextLimits.tier,
@@ -545,6 +573,7 @@ export async function rollbackPixOrderWithBot(
             durationDays: input.durationDays,
             updatedAt: serverTimestamp(),
           });
+
           if (grantRef && grantSnap?.exists()) {
             const gData = grantSnap.data() as Record<string, unknown>;
             const grantExpiresAtMs = readTimestampMs(gData.expiresAt);
@@ -559,6 +588,29 @@ export async function rollbackPixOrderWithBot(
             }
           }
         }
+      } else if (currentTier === 'pro' || currentTier === 'elite') {
+        const reason = !wasActivated
+          ? 'order_not_activated_in_firestore'
+          : 'lifetime_grant_preserved';
+        console.warn('[mercadopago-rollback] paid plan left unchanged on refund', {
+          orderId: input.orderId,
+          reason,
+          currentTier,
+          hasExpiresAt: currentExpiresAtMs !== null,
+          durationDays: input.durationDays,
+        });
+      }
+
+      if (wasActivated && nextTier !== 'free') {
+        console.warn('[mercadopago-rollback] plan remains paid after subtracting refund days', {
+          orderId: input.orderId,
+          nextTier,
+          durationDays: input.durationDays,
+          remainingDaysApprox:
+            nextExpiresAtMs !== null
+              ? Math.max(0, Math.ceil((nextExpiresAtMs - nowMs) / DAY_MS))
+              : null,
+        });
       }
 
       if (orderSnap.exists()) {
@@ -619,12 +671,15 @@ export async function processVerifiedMercadoPagoOrder(
   if (!order.paid && !order.refunded) {
     return { status: 'not_paid', orderId: order.orderId };
   }
+
   if (order.currency.trim().toUpperCase() !== 'BRL') {
     return { status: 'currency_mismatch', orderId: order.orderId };
   }
+
   if (!order.inferredTier || !order.inferredDurationDays) {
     return { status: 'unrecognized_plan_reference', orderId: order.orderId };
   }
+
   const expectedOffer = getBillingOffer(
     order.inferredTier,
     order.inferredDurationDays,

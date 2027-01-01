@@ -66,7 +66,6 @@ describe('PlansModalExtras', () => {
       const onCloseModal = vi.fn();
       const onRequestSignIn = vi.fn();
       const user = userEvent.setup();
-
       renderWithI18n(
         <PromoCodeRedeemCard
           initialCode="DISCORDPRO"
@@ -74,7 +73,6 @@ describe('PlansModalExtras', () => {
           onRequestSignIn={onRequestSignIn}
         />,
       );
-
       await user.click(screen.getByRole('button', { name: 'Resgatar' }));
       expect(onCloseModal).toHaveBeenCalledTimes(1);
       expect(onRequestSignIn).toHaveBeenCalledTimes(1);
@@ -86,7 +84,6 @@ describe('PlansModalExtras', () => {
       renderWithI18n(
         <PromoCodeRedeemCard onCloseModal={vi.fn()} onRequestSignIn={vi.fn()} />,
       );
-
       await user.type(screen.getByPlaceholderText('Ex.: DISCORDPRO'), 'ab');
       await user.click(screen.getByRole('button', { name: 'Resgatar' }));
       expect(
@@ -106,7 +103,6 @@ describe('PlansModalExtras', () => {
         expiresAtMs: Date.now() + 7 * 86400_000,
         plan: { ...PLAN_LIMITS.pro, source: 'promo_code', promoCode: 'DISCORDPRO' },
       });
-
       renderWithI18n(
         <PromoCodeRedeemCard
           initialCode="discordpro"
@@ -115,7 +111,6 @@ describe('PlansModalExtras', () => {
           onRedeemed={onRedeemed}
         />,
       );
-
       await user.click(screen.getByRole('button', { name: 'Resgatar' }));
       await waitFor(() => {
         expect(mocks.redeemPromoCode).toHaveBeenCalledWith(mocks.user, 'DISCORDPRO');
@@ -132,7 +127,6 @@ describe('PlansModalExtras', () => {
         ok: false,
         error: 'already_redeemed',
       });
-
       renderWithI18n(
         <PromoCodeRedeemCard
           initialCode="DISCORDPRO"
@@ -140,7 +134,6 @@ describe('PlansModalExtras', () => {
           onRequestSignIn={vi.fn()}
         />,
       );
-
       await user.click(screen.getByRole('button', { name: 'Resgatar' }));
       await waitFor(() => {
         expect(
@@ -166,7 +159,6 @@ describe('PlansModalExtras', () => {
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
       );
-
       renderWithI18n(
         <PixCheckoutPanel
           order={{ ...pendingOrder, qrCodeBase64: 'not-valid-base64"><script>' }}
@@ -182,9 +174,7 @@ describe('PlansModalExtras', () => {
           onStatusChange={onStatusChange}
         />,
       );
-
       expect(screen.queryByRole('img')).not.toBeInTheDocument();
-
       await user.click(screen.getByRole('button', { name: 'Verificar pagamento' }));
       await waitFor(() => {
         expect(fetch).toHaveBeenCalledWith(
@@ -202,7 +192,6 @@ describe('PlansModalExtras', () => {
     it('requires confirmation before calling cancel callback', async () => {
       const user = userEvent.setup();
       const onCancelActive = vi.fn();
-
       renderWithI18n(
         <PixCheckoutPanel
           order={pendingOrder}
@@ -218,10 +207,8 @@ describe('PlansModalExtras', () => {
           onStatusChange={vi.fn()}
         />,
       );
-
       await user.click(screen.getByRole('button', { name: 'Cancelar Pix' }));
       expect(onCancelActive).not.toHaveBeenCalled();
-
       await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
       expect(onCancelActive).toHaveBeenCalledTimes(1);
     });
@@ -243,7 +230,6 @@ describe('PlansModalExtras', () => {
         />,
       );
       expect(screen.getByText('Pagamento confirmado no Mercado Pago!')).toBeInTheDocument();
-
       rerender(
         <PixCheckoutPanel
           order={pendingOrder}
