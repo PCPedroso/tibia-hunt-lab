@@ -49,6 +49,7 @@ export async function GET(
     const isOwner =
       order.inferredUserId === actor.uid ||
       (order.inferredUserId === null && order.payerEmail === actor.email);
+
     if (!isOwner) {
       const role = await isAdminActor(actor);
       if (!role.isAdmin) {
@@ -135,6 +136,9 @@ export async function GET(
       createdAt: order.createdAt,
       tier: order.inferredTier,
       durationDays: order.inferredDurationDays,
+      paymentMethodId: order.paymentMethodId,
+      paymentTypeId: order.paymentTypeId ?? null,
+      installments: order.installments ?? null,
       activationMode,
       activated,
       alreadyActivated,

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => {
   const docs = new Map<string, Record<string, unknown>>();
   const authObj = { currentUser: null as { uid: string } | null };
-
   class FakeTimestamp {
     private readonly ms: number;
     constructor(ms: number) {
@@ -17,7 +16,6 @@ const state = vi.hoisted(() => {
       return new FakeTimestamp(ms);
     }
   }
-
   return {
     docs,
     authObj,
@@ -83,14 +81,11 @@ describe('firebase-robot payment activation', () => {
     state.authObj.currentUser = null;
     process.env.PAYMENT_BOT_EMAIL = 'robo@example.test';
     process.env.PAYMENT_BOT_PASSWORD = 'test-only-password';
-
     state.signInWithEmailAndPassword.mockImplementation(async () => {
       state.authObj.currentUser = { uid: PAYMENT_BOT_UID };
       return { user: { uid: PAYMENT_BOT_UID } };
     });
-
     state.getDoc.mockImplementation(async (ref: { path: string }) => makeSnap(ref.path));
-
     state.runTransaction.mockImplementation(async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         get: async (ref: { path: string }) => makeSnap(ref.path),
@@ -123,7 +118,6 @@ describe('firebase-robot payment activation', () => {
     state.signInWithEmailAndPassword.mockResolvedValueOnce({
       user: { uid: 'WRONG_UID_NOT_BOT' },
     });
-
     await expect(
       activatePixOrderWithBot({
         orderId: 'ORD_BOT_01',
@@ -138,14 +132,12 @@ describe('firebase-robot payment activation', () => {
       code: 'bot_uid_mismatch',
       retryable: false,
     });
-
     expect(state.signOut).toHaveBeenCalledTimes(1);
     expect(state.docs.size).toBe(0);
   });
 
   it('activates a paid order atomically and ignores duplicate webhooks idempotently', async () => {
     state.docs.set('users/USER_01', { email: 'Player@Example.com' });
-
     const first = await activatePixOrderWithBot({
       orderId: 'ORD_IDEMP_01',
       userId: 'USER_01',
@@ -155,20 +147,16 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 14.9,
       externalReference: 'thl_pro_30d_USER_01_abcd',
     });
-
     expect(first.outcome).toBe('activated');
     expect(first.tier).toBe('pro');
     expect(first.expiresAtMs).not.toBeNull();
-
     const subDoc = state.docs.get('users/USER_01/subscription/plan');
     expect(subDoc?.source).toBe('mercadopago_pix');
     expect(subDoc?.tier).toBe('pro');
     expect(subDoc?.maxCharacters).toBe(5);
-
     const grantDoc = state.docs.get('plan_grants/player@example.com');
     expect(grantDoc?.updatedBy).toBe(PAYMENT_BOT_ACTOR_LABEL);
     expect(grantDoc?.tier).toBe('pro');
-
     const orderDoc = state.docs.get('pix_orders/ORD_IDEMP_01');
     expect(orderDoc?.activatedBy).toBe(PAYMENT_BOT_ACTOR_LABEL);
     expect(orderDoc?.activatedAt).toBeDefined();
@@ -183,7 +171,6 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 14.9,
       externalReference: 'thl_pro_30d_USER_01_abcd',
     });
-
     expect(second.outcome).toBe('already_activated');
     expect(second.expiresAtMs).toBeNull();
     expect(
@@ -200,7 +187,6 @@ describe('firebase-robot payment activation', () => {
       tier: 'pro',
       expiresAt: state.FakeTimestamp.fromMillis(existingExpiry),
     });
-
     const renewed = await activatePixOrderWithBot({
       orderId: 'ORD_RENEW_01',
       userId: 'USER_02',
@@ -210,7 +196,6 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 14.9,
       externalReference: 'thl_pro_30d_USER_02_abcd',
     });
-
     expect(renewed.expiresAtMs).toBeGreaterThanOrEqual(existingExpiry + 30 * DAY_MS - 1000);
 
     // Upgrading to elite starts fresh from now instead of stacking on pro days.
@@ -223,14 +208,12 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 29.9,
       externalReference: 'thl_elite_30d_USER_02_abcd',
     });
-
     expect(upgraded.tier).toBe('elite');
     expect(upgraded.expiresAtMs!).toBeLessThan(existingExpiry + 40 * DAY_MS);
   });
 
   it('never writes plan_grants for root admin emails', async () => {
     state.docs.set('users/ROOT_UID', { email: 'pclpmarketing@gmail.com' });
-
     const res = await activatePixOrderWithBot({
       orderId: 'ORD_ROOT_01',
       userId: 'ROOT_UID',
@@ -240,7 +223,6 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 29.9,
       externalReference: 'thl_elite_30d_ROOT_UID_abcd',
     });
-
     expect(res.outcome).toBe('activated');
     expect(state.docs.has('plan_grants/pclpmarketing@gmail.com')).toBe(false);
     expect(state.docs.get('users/ROOT_UID/subscription/plan')?.tier).toBe('elite');
@@ -265,7 +247,6 @@ describe('firebase-robot payment activation', () => {
     state.runTransaction.mockRejectedValueOnce(
       Object.assign(new Error('expired'), { code: 'auth/id-token-expired' }),
     );
-
     const res = await activatePixOrderWithBot({
       orderId: 'ORD_RETRY_01',
       userId: 'USER_03',
@@ -275,7 +256,6 @@ describe('firebase-robot payment activation', () => {
       amountBrl: 14.9,
       externalReference: 'thl_pro_30d_USER_03_abcd',
     });
-
     expect(res.outcome).toBe('activated');
     expect(state.runTransaction).toHaveBeenCalledTimes(2);
     expect(state.signOut).toHaveBeenCalledTimes(1);
@@ -284,7 +264,6 @@ describe('firebase-robot payment activation', () => {
   it('looks up legacy pix_orders owner and rejects malformed order IDs', async () => {
     expect(await lookupLegacyPixOrderOwner('../bad')).toBeNull();
     expect(await lookupLegacyPixOrderOwner('MISSING_ORDER')).toBeNull();
-
     state.docs.set('pix_orders/ORD_LEGACY_01', {
       ownerId: 'LEG_UID',
       payerEmail: 'Legacy@Example.com',
@@ -292,6 +271,8 @@ describe('firebase-robot payment activation', () => {
     expect(await lookupLegacyPixOrderOwner('ORD_LEGACY_01')).toEqual({
       ownerId: 'LEG_UID',
       payerEmail: 'legacy@example.com',
+      activatedAtMs: null,
+      refundedAtMs: null,
     });
   });
 });

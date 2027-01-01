@@ -73,6 +73,8 @@ function makeOrder(overrides: Partial<NormalizedPixOrder> = {}): NormalizedPixOr
     status: 'action_required',
     statusDetail: 'waiting_transfer',
     paid: false,
+    refunded: false,
+    refundedAmount: 0,
     closed: false,
     cancelable: true,
     amountBrl: 14.9,

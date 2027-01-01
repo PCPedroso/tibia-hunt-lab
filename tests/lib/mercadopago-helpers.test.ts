@@ -33,16 +33,12 @@ describe('Mercado Pago server client hardening', () => {
 
   it('enforces strict HTTPS allowlist on MP_API_BASE_URL', () => {
     expect(getMercadoPagoBaseUrl()).toBe('https://api.mercadopago.com');
-
     process.env.MP_API_BASE_URL = 'https://sandbox.mercadopago.com';
     expect(getMercadoPagoBaseUrl()).toBe('https://sandbox.mercadopago.com');
-
     process.env.MP_API_BASE_URL = 'http://api.mercadopago.com';
     expect(() => getMercadoPagoBaseUrl()).toThrow();
-
     process.env.MP_API_BASE_URL = 'https://mercadopago.com.evil.example';
     expect(() => getMercadoPagoBaseUrl()).toThrow();
-
     process.env.MP_API_BASE_URL = 'not-a-url';
     expect(() => getMercadoPagoBaseUrl()).toThrow();
   });
@@ -69,7 +65,6 @@ describe('Mercado Pago server client hardening', () => {
         },
       }),
     );
-
     const uid = 'AbCdEfGhIjKlMnOpQrSt1234';
     const order = await createMercadoPagoPixOrder({
       tier: 'pro',
@@ -77,15 +72,12 @@ describe('Mercado Pago server client hardening', () => {
       payerEmail: 'buyer@example.com',
       userId: uid,
     });
-
     expect(order.orderId).toBe('ORD_CREATED_01');
     expect(order.amountBrl).toBe(36.9);
     expect(order.inferredUserId).toBe(uid);
-
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.mercadopago.com/v1/orders');
     expect((init?.headers as Record<string, string>)['X-Idempotency-Key']).toBeTruthy();
-
     const sentBody = JSON.parse(String(init?.body));
     expect(sentBody.total_amount).toBe('36.90');
     expect(sentBody.external_reference).toMatch(new RegExp(`^thl_pro_90d_${uid}_[a-f0-9]{8}$`));
@@ -106,7 +98,6 @@ describe('Mercado Pago server client hardening', () => {
         },
       }),
     );
-
     const res = await cancelMercadoPagoOrder('ORD_PAID_01');
     expect(res.outcome).toBe('already_paid');
     expect(res.order.paid).toBe(true);
@@ -132,7 +123,6 @@ describe('Mercado Pago server client hardening', () => {
           currency: 'BRL',
         }),
       );
-
     const res = await cancelMercadoPagoOrder('ORD_OPEN_01');
     expect(res.outcome).toBe('cancelled');
     expect(res.order.closed).toBe(true);
@@ -185,12 +175,10 @@ describe('Mercado Pago server client hardening', () => {
           },
         }),
       );
-
     const orders = await listMercadoPagoOrders({ days: 99, limit: 10 });
     expect(orders.map((o) => o.orderId)).toEqual(['ORD_NEW', 'ORD_OLD']);
     expect(orders[0].payerEmail).toBe('enriched@example.com');
     expect(orders[0].paymentId).toBe('P2');
-
     const listUrl = new URL(String(fetchMock.mock.calls[0][0]));
     const diffHours =
       (Date.parse(listUrl.searchParams.get('end_date')!) -
