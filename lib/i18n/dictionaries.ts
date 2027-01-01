@@ -900,6 +900,36 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pixErrorGeneric: 'Não foi possível gerar ou consultar o Pix agora. Tente novamente.',
       pixExpiresInLabel: 'Expira em {time}',
       pixCloseBtn: 'Fechar Pix',
+      ctaPayWithCard: 'Pagar com cartão',
+      cardTitle: 'Pagamento com Cartão · {tier} ({days} dias)',
+      cardSwitchToPixBtn: 'Preferir Pix',
+      cardCloseBtn: 'Fechar cartão',
+      cardLoadingSdk: 'Carregando formulário seguro de cartão...',
+      cardProcessing: 'Processando pagamento no Mercado Pago...',
+      cardNotConfiguredMsg:
+        'Pagamento com cartão ainda não configurado (NEXT_PUBLIC_MP_PUBLIC_KEY ausente neste ambiente). Você pode pagar normalmente com Pix.',
+      cardSdkErrorMsg:
+        'Não foi possível carregar o formulário seguro do Mercado Pago. Verifique sua conexão ou use Pix.',
+      cardPendingLabel: 'Pagamento em análise / processamento',
+      cardPendingNotice:
+        'Seu cartão está sendo validado pelo emissor. Assim que aprovado, seu plano é ativado automaticamente.',
+      cardPaidLabel: 'Pagamento com cartão aprovado!',
+      cardDeclinedTitle: 'Pagamento não aprovado',
+      cardDeclinedGeneric:
+        'A operadora não autorizou o pagamento. Confira os dados ou tente outro cartão ou Pix.',
+      cardDeclinedInsufficient:
+        'Saldo ou limite insuficiente no cartão. Tente outro cartão ou use Pix.',
+      cardDeclinedSecurityCode:
+        'Código de segurança (CVV) inválido. Confira e tente novamente.',
+      cardDeclinedData:
+        'Dados do cartão inválidos ou vencidos. Revise as informações e tente novamente.',
+      cardDeclinedHighRisk:
+        'Transação recusada pela análise de segurança. Tente outro cartão ou pague com Pix.',
+      cardRetryBtn: 'Tentar outro cartão',
+      cardErrorGeneric:
+        'Não foi possível processar o cartão agora. Tente novamente ou use Pix.',
+      cardSecurityNote:
+        'Seus dados de cartão são criptografados direto pelo Mercado Pago e nunca passam pelo nosso servidor.',
       promoTitle: 'Código Promocional (Discord)',
       promoSubtitle: 'Recebeu um código em nosso Discord? Resgate aqui para ativar seu período bônus.',
       promoPlaceholder: 'Ex.: DISCORDPRO',
@@ -1960,6 +1990,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingRefundProcessingBtn: 'Processando estorno...',
       billingRefundSuccessToast: 'Reembolso confirmado! Seu plano foi atualizado.',
       billingRefundAlreadyDoneToast: 'Este pedido já estava reembolsado.',
+      billingRefundRollbackPendingToast:
+        'O estorno foi concluído no Mercado Pago, mas a atualização automática do seu plano está pendente ({code}). Clique em Atualizar ou abra um ticket.',
+      billingRefundKeptPlanToast:
+        'Reembolso confirmado no Mercado Pago. Seu plano permanece {tier} (dias restantes acumulados ou liberação manual).',
       billingRefundErrorGeneric: 'Não foi possível concluir o reembolso agora. Tente novamente.',
       billingDismissAlertBtn: 'Fechar aviso',
       billingOpenTicketBtn: 'Abrir ticket de suporte',
@@ -1972,6 +2006,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingTicketSubmittingBtn: 'Enviando...',
       billingTicketCreatedToast: 'Ticket aberto com sucesso ({id}). Nossa equipe vai analisar este pedido.',
       billingTicketErrorToast: 'Não foi possível abrir o ticket agora. Tente novamente em instantes.',
+      billingMethodPix: 'Pix',
+      billingMethodCreditCard: 'Cartão de crédito',
+      billingMethodDebitCard: 'Cartão de débito',
+      billingMethodCard: 'Cartão',
     },
   },
 
@@ -2872,6 +2910,36 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pixErrorGeneric: 'Could not generate or check the Pix order right now. Please try again.',
       pixExpiresInLabel: 'Expires in {time}',
       pixCloseBtn: 'Close Pix',
+      ctaPayWithCard: 'Pay with card',
+      cardTitle: 'Card Payment · {tier} ({days} days)',
+      cardSwitchToPixBtn: 'Switch to Pix',
+      cardCloseBtn: 'Close card',
+      cardLoadingSdk: 'Loading secure card form...',
+      cardProcessing: 'Processing payment on Mercado Pago...',
+      cardNotConfiguredMsg:
+        'Card checkout is not configured yet (NEXT_PUBLIC_MP_PUBLIC_KEY is missing in this environment). You can still pay with Pix.',
+      cardSdkErrorMsg:
+        'Could not load the secure Mercado Pago form. Check your connection or use Pix.',
+      cardPendingLabel: 'Payment in review / processing',
+      cardPendingNotice:
+        'Your card is being verified by the issuer. As soon as it is approved, your plan activates automatically.',
+      cardPaidLabel: 'Card payment approved!',
+      cardDeclinedTitle: 'Payment declined',
+      cardDeclinedGeneric:
+        'The issuer did not authorize this payment. Check your card details or try another card or Pix.',
+      cardDeclinedInsufficient:
+        'Insufficient funds or limit on this card. Try another card or use Pix.',
+      cardDeclinedSecurityCode:
+        'Invalid security code (CVV). Check it and try again.',
+      cardDeclinedData:
+        'Invalid or expired card details. Please review and try again.',
+      cardDeclinedHighRisk:
+        'Transaction declined by security review. Try another card or pay with Pix.',
+      cardRetryBtn: 'Try another card',
+      cardErrorGeneric:
+        'Could not process the card right now. Please try again or use Pix.',
+      cardSecurityNote:
+        'Your card details are encrypted directly by Mercado Pago and never touch our server.',
       promoTitle: 'Promo Code (Discord)',
       promoSubtitle: 'Got a code from our Discord? Redeem it here to activate your bonus period.',
       promoPlaceholder: 'e.g. DISCORDPRO',
@@ -3932,6 +4000,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingRefundProcessingBtn: 'Processing refund...',
       billingRefundSuccessToast: 'Refund confirmed! Your plan has been updated.',
       billingRefundAlreadyDoneToast: 'This order was already refunded.',
+      billingRefundRollbackPendingToast:
+        'The refund succeeded on Mercado Pago, but updating your plan automatically is pending ({code}). Click Refresh or open a ticket.',
+      billingRefundKeptPlanToast:
+        'Refund confirmed on Mercado Pago. Your plan remains {tier} (remaining stacked days or manual grant).',
       billingRefundErrorGeneric: 'Could not complete the refund right now. Please try again.',
       billingDismissAlertBtn: 'Dismiss notice',
       billingOpenTicketBtn: 'Open support ticket',
@@ -3944,6 +4016,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingTicketSubmittingBtn: 'Submitting...',
       billingTicketCreatedToast: 'Support ticket opened ({id}). Our team will review this order.',
       billingTicketErrorToast: 'Could not open the support ticket right now. Please try again.',
+      billingMethodPix: 'Pix',
+      billingMethodCreditCard: 'Credit card',
+      billingMethodDebitCard: 'Debit card',
+      billingMethodCard: 'Card',
     },
   },
 
@@ -4847,6 +4923,36 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       pixErrorGeneric: 'No fue posible generar o consultar el Pix ahora. Intenta nuevamente.',
       pixExpiresInLabel: 'Expira en {time}',
       pixCloseBtn: 'Cerrar Pix',
+      ctaPayWithCard: 'Pagar con tarjeta',
+      cardTitle: 'Pago con Tarjeta · {tier} ({days} días)',
+      cardSwitchToPixBtn: 'Preferir Pix',
+      cardCloseBtn: 'Cerrar tarjeta',
+      cardLoadingSdk: 'Cargando formulario seguro de tarjeta...',
+      cardProcessing: 'Procesando pago en Mercado Pago...',
+      cardNotConfiguredMsg:
+        'El pago con tarjeta aún no está configurado (falta NEXT_PUBLIC_MP_PUBLIC_KEY en este entorno). Puedes pagar normalmente con Pix.',
+      cardSdkErrorMsg:
+        'No fue posible cargar el formulario seguro de Mercado Pago. Revisa tu conexión o usa Pix.',
+      cardPendingLabel: 'Pago en análisis / procesamiento',
+      cardPendingNotice:
+        'Tu tarjeta está siendo validada por el emisor. Apenas se apruebe, tu plan se activa automáticamente.',
+      cardPaidLabel: '¡Pago con tarjeta aprobado!',
+      cardDeclinedTitle: 'Pago no aprobado',
+      cardDeclinedGeneric:
+        'El emisor no autorizó el pago. Revisa los datos o intenta con otra tarjeta o Pix.',
+      cardDeclinedInsufficient:
+        'Saldo o límite insuficiente en la tarjeta. Intenta otra tarjeta o usa Pix.',
+      cardDeclinedSecurityCode:
+        'Código de seguridad (CVV) inválido. Verifícalo e intenta de nuevo.',
+      cardDeclinedData:
+        'Datos de tarjeta inválidos o vencidos. Revísalos e intenta de nuevo.',
+      cardDeclinedHighRisk:
+        'Transacción rechazada por análisis de seguridad. Intenta otra tarjeta o paga con Pix.',
+      cardRetryBtn: 'Intentar otra tarjeta',
+      cardErrorGeneric:
+        'No fue posible procesar la tarjeta ahora. Intenta de nuevo o usa Pix.',
+      cardSecurityNote:
+        'Los datos de tu tarjeta se cifran directamente por Mercado Pago y nunca pasan por nuestro servidor.',
       promoTitle: 'Código Promocional (Discord)',
       promoSubtitle: '¿Recibiste un código en nuestro Discord? Canjéalo aquí para activar tu período.',
       promoPlaceholder: 'Ej.: DISCORDPRO',
@@ -5907,6 +6013,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingRefundProcessingBtn: 'Procesando reembolso...',
       billingRefundSuccessToast: '¡Reembolso confirmado! Tu plan fue actualizado.',
       billingRefundAlreadyDoneToast: 'Este pedido ya había sido reembolsado.',
+      billingRefundRollbackPendingToast:
+        'El reembolso se completó en Mercado Pago, pero la actualización automática de tu plan está pendiente ({code}). Haz clic en Actualizar o abre un ticket.',
+      billingRefundKeptPlanToast:
+        'Reembolso confirmado en Mercado Pago. Tu plan sigue en {tier} (días acumulados restantes o concesión manual).',
       billingRefundErrorGeneric: 'No fue posible completar el reembolso ahora. Intenta nuevamente.',
       billingDismissAlertBtn: 'Cerrar aviso',
       billingOpenTicketBtn: 'Abrir ticket de soporte',
@@ -5919,6 +6029,10 @@ export const DICTIONARIES: Record<LocaleId, TranslationDictionary> = {
       billingTicketSubmittingBtn: 'Enviando...',
       billingTicketCreatedToast: 'Ticket abierto con éxito ({id}). Nuestro equipo revisará este pedido.',
       billingTicketErrorToast: 'No fue posible abrir el ticket ahora. Intenta nuevamente.',
+      billingMethodPix: 'Pix',
+      billingMethodCreditCard: 'Tarjeta de crédito',
+      billingMethodDebitCard: 'Tarjeta de débito',
+      billingMethodCard: 'Tarjeta',
     },
   },
 };

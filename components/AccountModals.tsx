@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
+  CreditCard,
   Crown,
   QrCode,
   ScanLine,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/billing';
 import {
   type ActivePixOrderState,
+  CardCheckoutPanel,
   PixCheckoutPanel,
   PromoCodeRedeemCard,
 } from '@/components/PlansModalExtras';
@@ -291,6 +293,7 @@ function PlansModalContent({
     durationDays: BillingDurationDays;
     priceLabel: string;
   } | null>(null);
+  const [cardCheckoutTier, setCardCheckoutTier] = useState<BillingTier | null>(null);
   const cooldownUntilRef = useRef<number>(0);
 
   const proOffer = getBillingOffer('pro', selectedDuration);
@@ -458,12 +461,35 @@ function PlansModalContent({
     }
   };
 
+  const scrollToCardPanel = () => {
+    if (typeof document === 'undefined') return;
+    window.setTimeout(() => {
+      document
+        .getElementById('thl-card-checkout-panel')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
+
+  const handleStartCardCheckout = (tier: BillingTier) => {
+    if (!user?.email) {
+      onClose();
+      onRequestSignIn();
+      return;
+    }
+    setCardCheckoutTier(tier);
+    setPendingSwitchTarget(null);
+    setPixError(null);
+    setPixNotice(null);
+    scrollToCardPanel();
+  };
+
   const handleStartPixCheckout = async (tier: BillingTier) => {
     if (!user?.email) {
       onClose();
       onRequestSignIn();
       return;
     }
+    setCardCheckoutTier(null);
 
     if (pixOrder && !pixOrder.paid && !pixOrder.closed) {
       if (pixOrder.tier === tier && pixOrder.durationDays === selectedDuration) {
@@ -972,19 +998,34 @@ function PlansModalContent({
                       </button>
                     ) : t.id === 'pro' || t.id === 'elite' ? (
                       isSignedIn ? (
-                        <button
-                          type="button"
-                          disabled={pixLoading || pixCancelling}
-                          onClick={() => void handleStartPixCheckout(t.id)}
-                          className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
-                        >
-                          <QrCode className="w-4 h-4" aria-hidden="true" />
-                          <span>
-                            {pixOrder && !pixOrder.paid && !pixOrder.closed && pixOrder.tier === t.id && pixOrder.durationDays === selectedDuration
-                              ? 'Ver Pix ativo'
-                              : formatMsg(dict.plans.ctaPayWithPix, { price: t.price })}
-                          </span>
-                        </button>
+                        <div className="flex flex-col gap-2">
+                          <button
+                            type="button"
+                            disabled={pixLoading || pixCancelling}
+                            onClick={() => void handleStartPixCheckout(t.id)}
+                            className="w-full min-h-[42px] px-4 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                          >
+                            <QrCode className="w-4 h-4" aria-hidden="true" />
+                            <span>
+                              {pixOrder && !pixOrder.paid && !pixOrder.closed && pixOrder.tier === t.id && pixOrder.durationDays === selectedDuration
+                                ? 'Ver Pix ativo'
+                                : formatMsg(dict.plans.ctaPayWithPix, { price: t.price })}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pixLoading || pixCancelling}
+                            onClick={() => handleStartCardCheckout(t.id)}
+                            className={`w-full min-h-[38px] px-4 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5 ${
+                              cardCheckoutTier === t.id
+                                ? 'bg-[var(--thl-accent-soft)] border-[var(--thl-accent)] text-[var(--thl-accent)]'
+                                : 'bg-[var(--thl-card)] border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[var(--thl-text)]'
+                            }`}
+                          >
+                            <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{dict.plans.ctaPayWithCard}</span>
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
@@ -1019,45 +1060,63 @@ function PlansModalContent({
           </div>
         </div>
 
-        {/* 3b. Active Pix Checkout Panel */}
-        <PixCheckoutPanel
-          order={pixOrder}
-          loading={pixLoading}
-          cancelling={pixCancelling}
-          errorMsg={pixError}
-          noticeMsg={pixNotice}
-          pendingSwitchTarget={pendingSwitchTarget}
-          onDismissSwitch={() => setPendingSwitchTarget(null)}
-          onConfirmCancelAndSwitch={() => void handleConfirmCancelAndSwitch()}
-          onCancelActive={() => void handleCancelActiveOnly()}
-          onClose={() => {
-            setPendingSwitchTarget(null);
-            setPixError(null);
-            setPixNotice(null);
-            if (!pixOrder || pixOrder.paid || pixOrder.closed) {
-              updatePixOrder(null);
-            }
-          }}
-          onStatusChange={(next) => {
-            if (!pixOrder) return;
-            const merged = { ...pixOrder, ...next };
-            updatePixOrder(merged);
-            if (merged.paid) {
-              setPendingSwitchTarget(null);
-              setPixNotice(null);
-            }
-            if (
-              next.activated ||
-              next.alreadyActivated ||
-              next.refundRolledBack ||
-              next.alreadyRefunded
-            ) {
-              void onRefreshPlan?.();
-            }
-          }}
-        />
+        {/* 3b. Active Card Checkout Panel */}
+        {isSignedIn && cardCheckoutTier && (
+          <CardCheckoutPanel
+            key={`${cardCheckoutTier}_${selectedDuration}`}
+            tier={cardCheckoutTier}
+            durationDays={selectedDuration}
+            onClose={() => setCardCheckoutTier(null)}
+            onSwitchToPix={() => {
+              const tier = cardCheckoutTier;
+              setCardCheckoutTier(null);
+              void handleStartPixCheckout(tier);
+            }}
+            onRefreshPlan={onRefreshPlan}
+          />
+        )}
 
-        {/* 3c. Discord Promo Code Redemption */}
+        {/* 3c. Active Pix Checkout Panel */}
+        {!cardCheckoutTier && (
+          <PixCheckoutPanel
+            order={pixOrder}
+            loading={pixLoading}
+            cancelling={pixCancelling}
+            errorMsg={pixError}
+            noticeMsg={pixNotice}
+            pendingSwitchTarget={pendingSwitchTarget}
+            onDismissSwitch={() => setPendingSwitchTarget(null)}
+            onConfirmCancelAndSwitch={() => void handleConfirmCancelAndSwitch()}
+            onCancelActive={() => void handleCancelActiveOnly()}
+            onClose={() => {
+              setPendingSwitchTarget(null);
+              setPixError(null);
+              setPixNotice(null);
+              if (!pixOrder || pixOrder.paid || pixOrder.closed) {
+                updatePixOrder(null);
+              }
+            }}
+            onStatusChange={(next) => {
+              if (!pixOrder) return;
+              const merged = { ...pixOrder, ...next };
+              updatePixOrder(merged);
+              if (merged.paid) {
+                setPendingSwitchTarget(null);
+                setPixNotice(null);
+              }
+              if (
+                next.activated ||
+                next.alreadyActivated ||
+                next.refundRolledBack ||
+                next.alreadyRefunded
+              ) {
+                void onRefreshPlan?.();
+              }
+            }}
+          />
+        )}
+
+        {/* 3d. Discord Promo Code Redemption */}
         <PromoCodeRedeemCard
           initialCode={initialPromoCode}
           onRequestSignIn={onRequestSignIn}

@@ -5,20 +5,25 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   Gift,
   Info,
   Loader2,
+  Lock,
   QrCode,
   RefreshCw,
+  ShieldAlert,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useAuth } from '@/lib/firebase/auth-context';
+import { savePixOrderMetadata } from '@/lib/firebase/pixOrderService';
 import {
   type BillingDurationDays,
   type BillingTier,
   formatBrl,
   formatExpirationDate,
+  getBillingOffer,
   isValidPromoCodeFormat,
   normalizePromoCode,
 } from '@/lib/billing';
@@ -654,6 +659,663 @@ export function PromoCodeRedeemCard({
           <span>{successMsg}</span>
         </p>
       )}
+    </div>
+  );
+}
+
+interface MpBrickController {
+  unmount: () => Promise<void> | void;
+}
+
+interface MpBricksBuilder {
+  create: (
+    brickType: 'cardPayment',
+    containerId: string,
+    settings: Record<string, unknown>,
+  ) => Promise<MpBrickController>;
+}
+
+interface MpSdkInstance {
+  bricks: () => MpBricksBuilder;
+}
+
+interface MpSdkConstructor {
+  new (publicKey: string, options?: { locale?: string }): MpSdkInstance;
+}
+
+interface MpCardFormData {
+  token?: string;
+  payment_method_id?: string;
+  payment_type_id?: string;
+  installments?: number;
+  payer?: {
+    email?: string;
+    identification?: {
+      type?: string;
+      number?: string;
+    };
+  };
+}
+
+interface MpCardAdditionalData {
+  paymentTypeId?: string;
+}
+
+declare global {
+  interface Window {
+    MercadoPago?: MpSdkConstructor;
+  }
+}
+
+const MP_SDK_SCRIPT_URL = 'https://sdk.mercadopago.com/js/v2';
+const CARD_BRICK_CONTAINER_ID = 'thl-mp-card-payment-brick';
+let mpSdkLoadPromise: Promise<MpSdkConstructor> | null = null;
+
+function loadMercadoPagoSdk(): Promise<MpSdkConstructor> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('MercadoPago SDK requires a browser context.'));
+  }
+  if (window.MercadoPago) {
+    return Promise.resolve(window.MercadoPago);
+  }
+  if (mpSdkLoadPromise) {
+    return mpSdkLoadPromise;
+  }
+  mpSdkLoadPromise = new Promise<MpSdkConstructor>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${MP_SDK_SCRIPT_URL}"]`,
+    );
+    const handleLoad = () => {
+      if (window.MercadoPago) {
+        resolve(window.MercadoPago);
+      } else {
+        mpSdkLoadPromise = null;
+        reject(new Error('MercadoPago SDK loaded without global constructor.'));
+      }
+    };
+    const handleError = () => {
+      mpSdkLoadPromise = null;
+      reject(new Error('Failed to load MercadoPago SDK script.'));
+    };
+    if (existing) {
+      existing.addEventListener('load', handleLoad, { once: true });
+      existing.addEventListener('error', handleError, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = MP_SDK_SCRIPT_URL;
+    script.async = true;
+    script.addEventListener('load', handleLoad, { once: true });
+    script.addEventListener('error', handleError, { once: true });
+    document.head.appendChild(script);
+  });
+  return mpSdkLoadPromise;
+}
+
+export interface CardOrderResult {
+  orderId: string;
+  tier: BillingTier;
+  durationDays: BillingDurationDays;
+  amountBrl: number;
+  status: string;
+  statusDetail: string;
+  paid: boolean;
+  closed: boolean;
+  paymentMethodId?: string | null;
+  paymentTypeId?: string | null;
+  installments?: number | null;
+  activationMode?: 'auto_robot' | 'manual_starter_tier';
+  activated?: boolean;
+  alreadyActivated?: boolean;
+  activationStatus?: ActivePixOrderState['activationStatus'];
+  activationReason?: string;
+  expiresAtMs?: number | null;
+  planTier?: string;
+}
+
+function resolveCardDeclinedMessage(
+  statusDetail: string | undefined,
+  plansDict: ReturnType<typeof useI18n>['dict']['plans'],
+): string {
+  const code = (statusDetail ?? '').trim().toLowerCase();
+  if (code.includes('insufficient_amount') || code.includes('insufficient_funds')) {
+    return plansDict.cardDeclinedInsufficient;
+  }
+  if (code.includes('security_code') || code.includes('cvv')) {
+    return plansDict.cardDeclinedSecurityCode;
+  }
+  if (
+    code.includes('bad_filled') ||
+    code.includes('invalid') ||
+    code.includes('expired') ||
+    code.includes('card_number') ||
+    code.includes('date')
+  ) {
+    return plansDict.cardDeclinedData;
+  }
+  if (code.includes('high_risk') || code.includes('fraud') || code.includes('blacklist')) {
+    return plansDict.cardDeclinedHighRisk;
+  }
+  return plansDict.cardDeclinedGeneric;
+}
+
+function resolveMpLocale(locale: string): string {
+  if (locale === 'en') return 'en-US';
+  if (locale === 'es') return 'es-AR';
+  return 'pt-BR';
+}
+
+interface CardCheckoutPanelProps {
+  tier: BillingTier;
+  durationDays: BillingDurationDays;
+  onClose: () => void;
+  onSwitchToPix: () => void;
+  onRefreshPlan?: () => Promise<void> | void;
+}
+
+export function CardCheckoutPanel({
+  tier,
+  durationDays,
+  onClose,
+  onSwitchToPix,
+  onRefreshPlan,
+}: CardCheckoutPanelProps) {
+  const { locale, dict, formatMsg } = useI18n();
+  const { user } = useAuth();
+  const offer = getBillingOffer(tier, durationDays);
+  const publicKey = (process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? '').trim();
+
+  const [sdkStatus, setSdkStatus] = useState<'loading' | 'ready' | 'missing_key' | 'error'>(
+    () => (publicKey ? 'loading' : 'missing_key'),
+  );
+  const [brickAttempt, setBrickAttempt] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [result, setResult] = useState<CardOrderResult | null>(null);
+
+  const controllerRef = useRef<MpBrickController | null>(null);
+  const inFlightPollRef = useRef(false);
+  const resultRef = useRef<CardOrderResult | null>(null);
+  const onRefreshPlanRef = useRef(onRefreshPlan);
+
+  useEffect(() => {
+    resultRef.current = result;
+  }, [result]);
+
+  useEffect(() => {
+    onRefreshPlanRef.current = onRefreshPlan;
+  }, [onRefreshPlan]);
+
+  const tierDisplay =
+    tier === 'elite' ? dict.plans.tierEliteTitle : dict.plans.tierProTitle;
+  const shouldMountBrick = Boolean(publicKey) && !result;
+
+  useEffect(() => {
+    if (!publicKey || !shouldMountBrick) return;
+
+    let disposed = false;
+
+    const mountBrick = async () => {
+      try {
+        const MercadoPagoCtor = await loadMercadoPagoSdk();
+        if (disposed) return;
+
+        const container = document.getElementById(CARD_BRICK_CONTAINER_ID);
+        if (!container) return;
+        container.innerHTML = '';
+
+        const mp = new MercadoPagoCtor(publicKey, {
+          locale: resolveMpLocale(locale),
+        });
+        const bricksBuilder = mp.bricks();
+
+        const controller = await bricksBuilder.create(
+          'cardPayment',
+          CARD_BRICK_CONTAINER_ID,
+          {
+            initialization: {
+              amount: offer.amountBrl,
+              payer: {
+                email: user?.email ?? undefined,
+              },
+            },
+            customization: {
+              visual: {
+                style: {
+                  theme: 'dark',
+                },
+              },
+              paymentMethods: {
+                maxInstallments: 12,
+              },
+            },
+            callbacks: {
+              onReady: () => {
+                if (!disposed) setSdkStatus('ready');
+              },
+              onError: () => {
+                if (!disposed) {
+                  setErrorMsg(dict.plans.cardErrorGeneric);
+                  setSdkStatus((prev) => (prev === 'loading' ? 'error' : prev));
+                }
+              },
+              onSubmit: (
+                formData: MpCardFormData,
+                additionalData?: MpCardAdditionalData,
+              ) =>
+                new Promise<void>((resolve, reject) => {
+                  void (async () => {
+                    if (!user) {
+                      reject(new Error('auth_required'));
+                      return;
+                    }
+                    setSubmitting(true);
+                    setErrorMsg(null);
+                    try {
+                      const idToken = await user.getIdToken();
+                      const rawType =
+                        additionalData?.paymentTypeId ??
+                        formData.payment_type_id ??
+                        'credit_card';
+                      const paymentTypeId =
+                        rawType === 'debit_card' ? 'debit_card' : 'credit_card';
+
+                      const res = await fetch('/api/payments/card', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${idToken}`,
+                        },
+                        body: JSON.stringify({
+                          tier,
+                          durationDays,
+                          token: formData.token ?? '',
+                          paymentMethodId: formData.payment_method_id ?? '',
+                          paymentTypeId,
+                          installments:
+                            paymentTypeId === 'debit_card'
+                              ? 1
+                              : Number(formData.installments ?? 1),
+                          identification: formData.payer?.identification,
+                        }),
+                        cache: 'no-store',
+                      });
+
+                      if (res.status === 503) {
+                        setErrorMsg(dict.plans.cardNotConfiguredMsg);
+                        reject(new Error('not_configured'));
+                        return;
+                      }
+                      if (!res.ok) {
+                        setErrorMsg(dict.plans.cardErrorGeneric);
+                        reject(new Error('card_order_failed'));
+                        return;
+                      }
+
+                      const data = (await res.json()) as CardOrderResult & {
+                        externalReference?: string;
+                      };
+                      setResult(data);
+
+                      if (
+                        data.orderId &&
+                        !data.activated &&
+                        !data.alreadyActivated &&
+                        !(data.closed && !data.paid)
+                      ) {
+                        void savePixOrderMetadata(user, {
+                          orderId: data.orderId,
+                          tier: data.tier,
+                          durationDays: data.durationDays,
+                          amountBrl: data.amountBrl,
+                          externalReference: data.externalReference,
+                        }).catch(() => {
+                          // Best-effort metadata record; never block card checkout.
+                        });
+                      }
+
+                      if (data.activated || data.alreadyActivated) {
+                        void onRefreshPlanRef.current?.();
+                      }
+                      resolve();
+                    } catch {
+                      setErrorMsg(dict.plans.cardErrorGeneric);
+                      reject(new Error('network_error'));
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  })();
+                }),
+            },
+          },
+        );
+
+        if (disposed) {
+          await controller.unmount();
+          return;
+        }
+        controllerRef.current = controller;
+        setSdkStatus('ready');
+      } catch {
+        if (!disposed) {
+          setSdkStatus('error');
+        }
+      }
+    };
+
+    void mountBrick();
+
+    return () => {
+      disposed = true;
+      const current = controllerRef.current;
+      controllerRef.current = null;
+      if (current) {
+        void Promise.resolve(current.unmount()).catch(() => {
+          // Ignore unmount race during modal close
+        });
+      }
+      const container = document.getElementById(CARD_BRICK_CONTAINER_ID);
+      if (container) container.innerHTML = '';
+    };
+  }, [
+    publicKey,
+    shouldMountBrick,
+    brickAttempt,
+    tier,
+    durationDays,
+    offer.amountBrl,
+    locale,
+    user,
+    dict.plans.cardErrorGeneric,
+    dict.plans.cardNotConfiguredMsg,
+  ]);
+
+  const checkPendingOrder = useCallback(
+    async (silent: boolean) => {
+      const current = resultRef.current;
+      if (!current || current.paid || current.closed || !user || inFlightPollRef.current) {
+        return;
+      }
+      inFlightPollRef.current = true;
+      if (!silent) {
+        setChecking(true);
+        setErrorMsg(null);
+      }
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch(
+          `/api/payments/${encodeURIComponent(current.orderId)}`,
+          {
+            headers: { Authorization: `Bearer ${idToken}` },
+            cache: 'no-store',
+          },
+        );
+        if (!res.ok) {
+          if (!silent) setErrorMsg(dict.plans.cardErrorGeneric);
+          return;
+        }
+        const data = (await res.json()) as Partial<CardOrderResult>;
+        const merged: CardOrderResult = {
+          ...current,
+          status: data.status ?? current.status,
+          statusDetail: data.statusDetail ?? current.statusDetail,
+          paid: Boolean(data.paid),
+          closed: Boolean(data.closed),
+          activationMode: data.activationMode ?? current.activationMode,
+          activated: Boolean(data.activated),
+          alreadyActivated: Boolean(data.alreadyActivated),
+          activationStatus: data.activationStatus,
+          activationReason: data.activationReason,
+          expiresAtMs: data.expiresAtMs ?? null,
+          planTier: data.planTier,
+        };
+        if (
+          !silent ||
+          merged.paid !== current.paid ||
+          merged.closed !== current.closed ||
+          merged.status !== current.status ||
+          merged.activated
+        ) {
+          setResult(merged);
+        }
+        if (merged.activated || merged.alreadyActivated) {
+          void onRefreshPlanRef.current?.();
+        }
+      } catch {
+        if (!silent) setErrorMsg(dict.plans.cardErrorGeneric);
+      } finally {
+        inFlightPollRef.current = false;
+        if (!silent) setChecking(false);
+      }
+    },
+    [user, dict.plans.cardErrorGeneric],
+  );
+
+  const pendingOrderId =
+    result && !result.paid && !result.closed ? result.orderId : null;
+
+  useEffect(() => {
+    if (!pendingOrderId || !user) return;
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void checkPendingOrder(true);
+    }, 5000);
+    return () => window.clearInterval(intervalId);
+  }, [pendingOrderId, user, checkPendingOrder]);
+
+  return (
+    <div
+      id="thl-card-checkout-panel"
+      className="rounded-xl bg-[var(--thl-bg)] border border-[var(--thl-accent)]/50 p-4 space-y-3"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <CreditCard className="w-4 h-4 text-[var(--thl-accent)] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <span className="font-display text-sm font-bold text-[var(--thl-text)] block truncate">
+              {formatMsg(dict.plans.cardTitle, {
+                tier: tierDisplay,
+                days: durationDays,
+              })}
+            </span>
+            <span className="font-mono text-xs font-semibold text-[var(--thl-accent)] tabular-nums">
+              {formatBrl(offer.amountBrl)}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onSwitchToPix}
+            className="min-h-[28px] px-2.5 rounded-md bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-[11px] font-medium text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer"
+          >
+            {dict.plans.cardSwitchToPixBtn}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={dict.plans.cardCloseBtn}
+            className="w-7 h-7 rounded-md border border-[var(--thl-border)] flex items-center justify-center text-[var(--thl-text-muted)] hover:text-[var(--thl-text)] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {sdkStatus === 'missing_key' && (
+        <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 flex items-start gap-2">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" aria-hidden="true" />
+          <span className="leading-relaxed">{dict.plans.cardNotConfiguredMsg}</span>
+        </div>
+      )}
+
+      {sdkStatus === 'error' && !result && (
+        <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3.5 py-3 text-xs text-rose-200 flex flex-col gap-2">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" aria-hidden="true" />
+            <span className="leading-relaxed">{dict.plans.cardSdkErrorMsg}</span>
+          </div>
+          <div className="flex flex-wrap gap-2 pl-6">
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                setSdkStatus('loading');
+                setBrickAttempt((n) => n + 1);
+              }}
+              className="min-h-[32px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text)] cursor-pointer"
+            >
+              {dict.plans.cardRetryBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onSwitchToPix}
+              className="min-h-[32px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer"
+            >
+              {dict.plans.cardSwitchToPixBtn}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {errorMsg && (
+        <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/35 rounded-lg px-3 py-2">
+          {errorMsg}
+        </p>
+      )}
+
+      {result && result.paid && (
+        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/35 p-4 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-300">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              <span>{dict.plans.cardPaidLabel}</span>
+            </span>
+            <span className="font-mono text-base font-bold text-[var(--thl-accent)] tabular-nums">
+              {formatBrl(result.amountBrl)}
+            </span>
+          </div>
+          <p className="font-mono text-[11px] text-[var(--thl-text-muted)]">
+            ID: {result.orderId}
+          </p>
+          <p className="flex items-start gap-1.5 text-xs text-[var(--thl-text-muted)] leading-relaxed">
+            <Info className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {result.activated ||
+              result.alreadyActivated ||
+              result.activationStatus === 'activated' ||
+              result.activationStatus === 'already_activated'
+                ? result.expiresAtMs
+                  ? formatMsg(dict.plans.pixActivatedWithDateNotice, {
+                      date: formatExpirationDate(result.expiresAtMs, locale),
+                    })
+                  : dict.plans.pixActivatedNotice
+                : result.activationMode === 'manual_starter_tier' ||
+                    result.activationStatus === 'manual_required' ||
+                    result.activationStatus === 'error'
+                  ? dict.plans.pixManualNotice
+                  : dict.plans.pixActivationPendingNote}
+            </span>
+          </p>
+        </div>
+      )}
+
+      {result && !result.paid && !result.closed && (
+        <div className="rounded-lg bg-amber-500/10 border border-amber-500/35 p-4 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-200">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              <span>{dict.plans.cardPendingLabel}</span>
+            </span>
+            <span className="font-mono text-xs text-[var(--thl-text-muted)]">
+              ID: {result.orderId}
+            </span>
+          </div>
+          <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+            {dict.plans.cardPendingNotice}
+          </p>
+          <div>
+            <button
+              type="button"
+              disabled={checking}
+              onClick={() => void checkPendingOrder(false)}
+              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] hover:border-[var(--thl-accent)] text-xs font-medium text-[var(--thl-text)] cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {checking ? dict.plans.pixCheckingBtn : dict.plans.pixCheckStatusBtn}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {result && !result.paid && result.closed && (
+        <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 p-4 flex flex-col gap-2.5">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-rose-200">
+                {dict.plans.cardDeclinedTitle}
+              </p>
+              <p className="text-xs text-[var(--thl-text-muted)] leading-relaxed">
+                {resolveCardDeclinedMessage(result.statusDetail, dict.plans)}
+              </p>
+              <p className="font-mono text-[11px] text-[var(--thl-text-muted)]">
+                ID: {result.orderId}
+                {result.statusDetail ? ` · ${result.statusDetail}` : ''}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            <button
+              type="button"
+              onClick={() => {
+                setResult(null);
+                setErrorMsg(null);
+                setSdkStatus('loading');
+                setBrickAttempt((n) => n + 1);
+              }}
+              className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-accent)] text-[var(--thl-on-accent)] text-xs font-semibold cursor-pointer"
+            >
+              {dict.plans.cardRetryBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onSwitchToPix}
+              className="min-h-[34px] px-3 rounded-lg bg-[var(--thl-card)] border border-[var(--thl-border)] text-xs font-medium text-[var(--thl-text)] cursor-pointer"
+            >
+              {dict.plans.cardSwitchToPixBtn}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {shouldMountBrick && sdkStatus !== 'error' && (
+        <div className="space-y-2">
+          {(sdkStatus === 'loading' || submitting) && (
+            <div className="flex items-center gap-2 py-2 text-xs text-[var(--thl-text-muted)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--thl-accent)]" aria-hidden="true" />
+              <span>
+                {submitting ? dict.plans.cardProcessing : dict.plans.cardLoadingSdk}
+              </span>
+            </div>
+          )}
+          <div
+            id={CARD_BRICK_CONTAINER_ID}
+            className="min-h-[240px] rounded-lg overflow-hidden"
+          />
+        </div>
+      )}
+
+      <p className="flex items-start gap-1.5 text-[11px] text-[var(--thl-text-muted)] leading-relaxed">
+        <Lock className="w-3.5 h-3.5 text-[var(--thl-accent)] shrink-0 mt-0.5" aria-hidden="true" />
+        <span>{dict.plans.cardSecurityNote}</span>
+      </p>
     </div>
   );
 }

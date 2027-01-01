@@ -792,6 +792,26 @@ export interface TranslationDictionary {
     pixErrorGeneric: string;
     pixExpiresInLabel: string;
     pixCloseBtn: string;
+    ctaPayWithCard: string;
+    cardTitle: string;
+    cardSwitchToPixBtn: string;
+    cardCloseBtn: string;
+    cardLoadingSdk: string;
+    cardProcessing: string;
+    cardNotConfiguredMsg: string;
+    cardSdkErrorMsg: string;
+    cardPendingLabel: string;
+    cardPendingNotice: string;
+    cardPaidLabel: string;
+    cardDeclinedTitle: string;
+    cardDeclinedGeneric: string;
+    cardDeclinedInsufficient: string;
+    cardDeclinedSecurityCode: string;
+    cardDeclinedData: string;
+    cardDeclinedHighRisk: string;
+    cardRetryBtn: string;
+    cardErrorGeneric: string;
+    cardSecurityNote: string;
     promoTitle: string;
     promoSubtitle: string;
     promoPlaceholder: string;
@@ -1701,6 +1721,8 @@ export interface TranslationDictionary {
     billingRefundProcessingBtn: string;
     billingRefundSuccessToast: string;
     billingRefundAlreadyDoneToast: string;
+    billingRefundRollbackPendingToast: string;
+    billingRefundKeptPlanToast: string;
     billingRefundErrorGeneric: string;
     billingDismissAlertBtn: string;
     billingOpenTicketBtn: string;
@@ -1713,5 +1735,9 @@ export interface TranslationDictionary {
     billingTicketSubmittingBtn: string;
     billingTicketCreatedToast: string;
     billingTicketErrorToast: string;
+    billingMethodPix: string;
+    billingMethodCreditCard: string;
+    billingMethodDebitCard: string;
+    billingMethodCard: string;
   };
 }

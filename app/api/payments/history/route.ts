@@ -88,6 +88,9 @@ export async function GET(req: NextRequest) {
         createdAt: order.createdAt,
         tier: order.inferredTier,
         durationDays: order.inferredDurationDays,
+        paymentMethodId: order.paymentMethodId,
+        paymentTypeId: order.paymentTypeId ?? null,
+        installments: order.installments ?? null,
         refundEligible,
         refundDeadlineIso: deadlineMs ? new Date(deadlineMs).toISOString() : null,
       };
